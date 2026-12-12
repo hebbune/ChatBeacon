@@ -74,9 +74,17 @@ internal sealed class BeaconMessenger
             }
             bool compact = c.BeaconCompactMessenger;
             // A dedicated Party/FC/etc. tab already tells the user which channel it is.
-            bool mixed = tab.SelectedChannels.Keys.Count(t =>
+            static ChatType ChannelFamily(ChatType t) => t switch
+            {
+                ChatType.CrossParty or ChatType.Alliance => ChatType.Party,
+                ChatType.TellOutgoing => ChatType.TellIncoming,
+                _ => t
+            };
+            bool mixed = tab.SelectedChannels.Keys.Where(t =>
                 new ChatCode((XivChatType)t, (XivChatRelationKind)0, (XivChatRelationKind)0).IsPlayerMessage()
-                || t == ChatType.PvpTeam) > 1 || tab.ExtraChatAll || tab.ExtraChatChannels.Count > 0;
+                || t == ChatType.PvpTeam).Select(ChannelFamily).Distinct().Skip(1).Any()
+                || tab.ExtraChatAll || tab.ExtraChatChannels.Count > 0;
+            (ChatType Type, Guid Extra)? lastChannel = null;
             DateTimeOffset? lastTime = null;
             float rowStart = ImGui.GetCursorPosX();
             for (int i = start; i < end; i++)
@@ -115,8 +123,11 @@ internal sealed class BeaconMessenger
                         (message.Code.Type != ChatType.TellIncoming &&
                             (message.Code.Source == XivChatRelationKind.LocalPlayer ||
                              (message.Receiver != 0 && message.ContentId == message.Receiver)));
-                    DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact,
-                        !tab.BeaconConversation && (!compact || (mixed && c.BeaconCompactChannelLabels)), inlineTime);
+                    var channelKey = (message.Code.Type, message.ExtraChatChannel);
+                    bool showChannel = !tab.BeaconConversation && (!compact ||
+                        (mixed && c.BeaconCompactChannelLabels && lastChannel != channelKey));
+                    DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact, showChannel, inlineTime);
+                    lastChannel = channelKey;
                 }
                 else
                 {
