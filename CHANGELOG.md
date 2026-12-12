@@ -1,5 +1,10 @@
 # ChatBeacon changelog
 
+## 0.2.20 — Release preparation (test candidate)
+- Replace the legacy SQLite native dependency with SQLitePCLRaw 3.0.5 and SourceGear.sqlite3 3.53.4; retain the existing Microsoft.Data.Sqlite API and database schema.
+- Add a release readiness check and fast-forward-only update helper.
+- This candidate has not been compiled or tested in game. ImageSharp security and licensing remain blockers. No public feed or binary release is enabled.
+
 ## 0.2.19 — New notification sounds
 - Replaced the three bundled chimes with community-contributed Dreamy (incoming tell), Glass (mention), and Droplet (friend message).
 - Sound picker and playback status display the new names. Existing custom sound selections, volume and enable toggles are preserved.
