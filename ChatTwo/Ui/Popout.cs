@@ -172,7 +172,7 @@ public class Popout : Window, IChatWindow
         var tellSpecial = false;
         var available = ImGui.GetContentRegionAvail().X;
         var pickerWidth = ImGuiUtil.CalcIconButtonSize().X + ImGui.GetStyle().ItemSpacing.X;
-        bool showEmoji = Plugin.Config.ShowEmotes && !Tab.InputDisabled && available > pickerWidth + 32f;
+        bool showEmoji = !Tab.InputDisabled && available > pickerWidth + 32f;
         InputHandler.DrawInputArea(Tab, available - (showEmoji ? pickerWidth : 0f), ref tellSpecial);
         if (showEmoji)
         {
