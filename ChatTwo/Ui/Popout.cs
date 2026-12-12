@@ -246,7 +246,7 @@ public class Popout : Window, IChatWindow
         ImGui.SetCursorPosX(MathF.Max(0f, (ImGui.GetContentRegionAvail().X - 220f) / 2f));
         ImGui.BeginGroup();
         ImGui.TextColored(Plugin.Social.NameColor(name, Tab.TellTarget.World) ?? Plugin.Config.BeaconAccent, string.IsNullOrWhiteSpace(name) ? Tab.Name : name);
-        if (!string.IsNullOrWhiteSpace(worldName))
+        if (Plugin.Config.BeaconConversationWorlds && !string.IsNullOrWhiteSpace(worldName))
             ImGui.TextDisabled(worldName);
         ImGui.EndGroup();
         ImGui.SetCursorPosX(0f);

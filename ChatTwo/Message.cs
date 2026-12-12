@@ -21,6 +21,54 @@ public partial class Message
     public DateTimeOffset Date { get; }
     public ChatCode Code { get; }
     public List<Chunk> Sender { get; }
+
+    // A view-only, lazily cached alternative. Never change Sender, SenderSource,
+    // player payloads or persisted messages when the world visibility option changes.
+    private IReadOnlyList<Chunk>? senderWithoutWorlds;
+
+    internal IReadOnlyList<Chunk> DisplaySender(bool showWorlds)
+    {
+        if (showWorlds) return Sender;
+        return senderWithoutWorlds ??= BuildSenderWithoutWorlds();
+    }
+
+    private IReadOnlyList<Chunk> BuildSenderWithoutWorlds()
+    {
+        if (!Sender.Any(c => c is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld))
+            return Sender;
+        var result = new List<Chunk>(Sender.Count);
+        PlayerPayload? player = SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        for (int i = 0; i < Sender.Count; i++)
+        {
+            var chunk = Sender[i];
+            if (chunk.Link is PlayerPayload linked) player = linked;
+            if (chunk is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld &&
+                chunk.Source == ChunkSource.Sender && player != null &&
+                Sheets.WorldSheet.TryGetRow(player.World.RowId, out var world) &&
+                i + 1 < Sender.Count && Sender[i + 1] is TextChunk text &&
+                text.Source == ChunkSource.Sender)
+            {
+                string name = world.Name.ToString();
+                string value = (text.Content ?? "").TrimStart();
+                // Remove only a verified world suffix, never arbitrary sender text.
+                if (name.Length > 0 && value.StartsWith(name, StringComparison.OrdinalIgnoreCase) &&
+                    (value.Length == name.Length || !char.IsLetterOrDigit(value[name.Length])))
+                {
+                    string remainder = value[name.Length..];
+                    if (!string.IsNullOrWhiteSpace(remainder))
+                    {
+                        var display = text.NewWithStyle(text, remainder);
+                        display.Message = this;
+                        result.Add(display);
+                    }
+                    i++;
+                    continue;
+                }
+            }
+            result.Add(chunk);
+        }
+        return result.Count == Sender.Count ? Sender : result;
+    }
     public List<Chunk> Content { get; private set; }
 
     public SeString SenderSource { get; }

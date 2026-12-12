@@ -176,7 +176,7 @@ internal sealed class BeaconMessenger
                     }
                     if (message.Sender.Count > 0)
                     {
-                        chunks.DrawChunks(message.Sender, true, handler, width);
+                        chunks.DrawChunks(message.DisplaySender(c.BeaconConversationWorlds), true, handler, width);
                         ImGui.SameLine();
                     }
                     chunks.DrawChunks(message.Content.Count > 0 ? message.Content :
@@ -284,7 +284,8 @@ internal sealed class BeaconMessenger
                 : ImGui.CalcTextSize(part.StringValue()).X);
         float bodyWidth = Measure(message.Content);
         var label = message.Code.Type.Name();
-        float headerWidth = Measure(message.Sender);
+        var sender = message.DisplaySender(Plugin.Config.BeaconConversationWorlds);
+        float headerWidth = Measure(sender);
         if (message.Sender.Count > 0)
         {
             int flags = plugin.Social.Flags(message);
@@ -354,7 +355,7 @@ internal sealed class BeaconMessenger
                         try
                         {
                             plugin.Social.DrawTags(message, handler, chunks, inner);
-                            chunks.DrawChunks(message.Sender, true, handler, inner, right);
+                            chunks.DrawChunks(sender, true, handler, inner, right);
                         }
                         finally { ImGui.EndGroup(); }
                         ContinueInline(bodyWidth);

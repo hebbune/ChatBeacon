@@ -18,6 +18,7 @@
 - Fix Messenger self-alignment for ordinary channels by checking original linked sender name and home world when relation/content-ID metadata is missing. Incoming/outgoing tells retain their explicit direction. Preserve the chosen main input channel when native callbacks lag; never request an unnamed Tell channel. Pending runtime verification.
 - Subtle idle Messenger bubble colors with a brighter highlight only on the hovered message, in main chat and private pop-outs. Custom idle colors remain unchanged.
 - Exclude the removed Boss emote asset by ID, fall back to text on missing CDN images without error stack traces, and avoid logging the full BetterTTV catalog. Add rate-limited timing breakdowns for slow UI frames; the source of the observed startup hitch still needs runtime measurement.
+- The existing conversation world visibility setting now also controls displayed world suffixes in old and new message headers and private conversation headers. Rendering uses a separate cached view of the original sender chunks; world IDs, player links and database contents are unchanged. Classic message height caches are invalidated when the setting changes. Pending in-game verification.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility
