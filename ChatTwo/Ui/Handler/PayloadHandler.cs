@@ -531,6 +531,29 @@ public sealed class PayloadHandler
             }
             InputHandler.Plugin.ChatLog.ChangeTab(index);
         }
+        if (!PlayerUtil.ScreenshotMode && !InputHandler.Plugin.SettingsWindow.IsOpen && world.RowId != 0 && world.Value.IsPublic)
+        {
+            using var colorMenu = ImRaii.Menu("Personal chat name color");
+            if (colorMenu.Success)
+            {
+                var config = Plugin.Config;
+                config.BeaconPersonalNameColors ??= new(StringComparer.Ordinal);
+                var key = BeaconSoundChoice.ConversationKey(player.PlayerName, world.RowId);
+                var hasColor = config.BeaconPersonalNameColors.TryGetValue(key, out var personal);
+                if (!hasColor) personal = InputHandler.Plugin.Social.NameColor(player.PlayerName, world.RowId) ?? config.BeaconAccent;
+                if (ImGui.ColorEdit4("##personal-chat-color", ref personal, ImGuiColorEditFlags.NoAlpha))
+                {
+                    config.BeaconPersonalNameColors[key] = personal with { W = 1f };
+                    InputHandler.Plugin.DeferredSaveFrames = 60;
+                }
+                if (hasColor && ImGui.Button("Reset to normal"))
+                {
+                    config.BeaconPersonalNameColors.Remove(key);
+                    InputHandler.Plugin.SaveConfig();
+                }
+                ImGui.TextDisabled("Only changes this character's name in ChatBeacon.");
+            }
+        }
         var validContentId = chunk.Message?.ContentId is not (null or 0);
         if (ImGui.Selectable(Language.Context_SendTell))
         {
