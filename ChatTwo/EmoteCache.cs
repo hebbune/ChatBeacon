@@ -92,7 +92,7 @@ public static class EmoteCache
 
     public static bool Exists(string code)
     {
-        return State is LoadingState.Done && SortedCodeArray.Contains(code);
+        return State is LoadingState.Done && Cache.ContainsKey(code);
     }
 
     public static bool IsAnimated(string code) =>
