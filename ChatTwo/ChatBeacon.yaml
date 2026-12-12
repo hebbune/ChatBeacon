@@ -14,6 +14,7 @@ changelog: |-
   - Separate ordinary message text and name colors, with optional individual character colors.
   - Explicit :emote: syntax, regular static emoji and searchable smiley picker in chat and PMs.
   - Choose any of the three built-in chimes for every alert or personal tell sound.
+  - Message length indicator below chat and PM input, with near-limit warnings.
 accepts_feedback: false
 tags:
   - Social
