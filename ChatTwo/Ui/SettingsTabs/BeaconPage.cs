@@ -98,9 +98,11 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                 if (ImGui.RadioButton("Compact (recommended)", c.BeaconCompactMessenger)) c.BeaconCompactMessenger = true;
                 ImGui.SameLine();
                 if (ImGui.RadioButton("Roomy", !c.BeaconCompactMessenger)) c.BeaconCompactMessenger = false;
-                ImGuiUtil.HelpText("Compact fits names, messages and time on one line when there is room, with tighter bubbles that use more of the available chat width. Roomy keeps the larger, stacked look. Private PM pop-outs keep their own layout.");
+                ImGuiUtil.HelpText("Compact fits names and messages on one line when there is room, with tighter bubbles and centered date/time dividers. Roomy keeps the larger, stacked look. Private PM pop-outs keep their own layout.");
                 if (c.BeaconCompactMessenger)
                 {
+                    ImGui.Checkbox("Inline timestamps", ref c.BeaconInlineMessengerTimes);
+                    ImGuiUtil.HelpText("Keep timestamps inside compact bubbles instead of centered between message groups. Dates always stay centered.");
                     ImGui.Checkbox("Channel labels in mixed tabs", ref c.BeaconCompactChannelLabels);
                     ImGuiUtil.HelpText("Show channel labels in tabs such as All. Dedicated Party or FC tabs do not repeat their channel name on every bubble.");
                 }
