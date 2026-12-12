@@ -240,10 +240,16 @@ public sealed class Plugin : IDalamudPlugin
             ChatLog.CurrentHideState = ChatTwo.GameFunctions.Types.HideState.None;
     }
 
+    private long lastSlowDrawReport;
+
     private void Draw()
     {
+        long drawStart = Stopwatch.GetTimestamp();
         FontManager.RebuildIfRequested();
         ChatLog.BeginFrame();
+        long fontEnd = Stopwatch.GetTimestamp();
+        long prepEnd = fontEnd;
+        long windowEnd = fontEnd;
 
         if ((Config.HideWhenUiHidden && GameGui.GameUiHidden) ||
             (Config.HideInLoadingScreens && Condition[ConditionFlag.BetweenAreas]))
@@ -263,13 +269,22 @@ public sealed class Plugin : IDalamudPlugin
                 try { MessageManager.DrainTellPopouts(); }
                 catch (Exception ex) { Log.Error(ex, "Could not open automatic tell window"); }
                 ChatLog.AddPopOutsToDraw();
+                prepEnd = Stopwatch.GetTimestamp();
                 WindowSystem.Draw();
+                windowEnd = Stopwatch.GetTimestamp();
             }
 
         ChatLog.FinalizeFrame();
         TypingIpc.Update();
 
         FileDialogManager.Draw();
+        double totalMs = Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
+        long now = Environment.TickCount64;
+        if (totalMs >= 100 && (lastSlowDrawReport == 0 || now - lastSlowDrawReport >= 10000))
+        {
+            lastSlowDrawReport = now;
+            Log.Warning($"ChatBeacon slow draw: total={totalMs:F1}ms, fonts={Stopwatch.GetElapsedTime(drawStart, fontEnd).TotalMilliseconds:F1}ms, preparation={Stopwatch.GetElapsedTime(fontEnd, prepEnd).TotalMilliseconds:F1}ms, windows={Stopwatch.GetElapsedTime(prepEnd, windowEnd).TotalMilliseconds:F1}ms");
+        }
     }
 
     public void SaveConfig()

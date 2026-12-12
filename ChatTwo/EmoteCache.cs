@@ -22,6 +22,9 @@ public static class EmoteCache
         "DogLookingSussyAndCold", "DICKS"
     ];
 
+    // Removed upstream assets, keyed by ID so a replacement with the same code can still work.
+    private static readonly HashSet<string> MissingAssetIds = ["6a7344035ca9a7833c6ddedc"];
+
     private const string BetterTTV = "https://api.betterttv.net/3";
     private const string GlobalEmotes = $"{BetterTTV}/cached/emotes/global";
     private const string EmotePath = "https://cdn.betterttv.net/emote/{0}/3x";
@@ -62,20 +65,22 @@ public static class EmoteCache
         State = LoadingState.Loading;
         try
         {
-            var global = await ServerCore.HttpClient.GetAsync(GlobalEmotes);
+            using var global = await ServerCore.HttpClient.GetAsync(GlobalEmotes);
+            global.EnsureSuccessStatusCode();
             var globalList = await global.Content.ReadAsStringAsync();
 
             foreach (var emote in JsonSerializer.Deserialize<Emote[]>(globalList)!)
-                if (!NotWorking.Contains(emote.Code))
+                if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
                     Cache.TryAdd(emote.Code, emote);
 
             var jsonString = await File.ReadAllTextAsync(Path.Combine(Plugin.Interface.AssemblyLocation.Directory!.FullName, "SharedEmoteList.json"));
-            Plugin.Log.Information(jsonString);
+
             foreach (var emote in JsonSerializer.Deserialize<Emote[]>(jsonString)!)
-                if (!NotWorking.Contains(emote.Code))
+                if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
                     Cache.TryAdd(emote.Code, emote);
 
             SortedCodeArray = Cache.Keys.Order().ToArray();
+            Plugin.Log.Debug($"Loaded {SortedCodeArray.Length} BetterTTV emote codes.");
             State = LoadingState.Done;
         }
         catch (Exception ex)
@@ -132,8 +137,18 @@ public static class EmoteCache
 
     public abstract class EmoteBase
     {
-        public bool Failed;
-        public bool IsLoaded;
+        public volatile bool Failed;
+        public volatile bool IsLoaded;
+
+        protected static void ReportLoadFailure(Emote emote, Exception ex)
+        {
+            if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone })
+            {
+                Plugin.Log.Debug($"Emote {emote.Code} is unavailable upstream; showing text instead.");
+                return;
+            }
+            Plugin.Log.Error(ex, $"Unable to load {emote.Code} with id {emote.Id}");
+        }
 
         public byte[] RawData = [];
 
@@ -197,7 +212,7 @@ public static class EmoteCache
             {
                 var image = await LoadAsync(emote);
                 if (image.Length <= 0)
-                    return;
+                    throw new InvalidDataException("Emote image is empty.");
 
                 Texture = await Plugin.TextureProvider.CreateFromImageAsync(image);
                 IsLoaded = true;
@@ -205,7 +220,7 @@ public static class EmoteCache
             catch (Exception ex)
             {
                 Failed = true;
-                Plugin.Log.Error(ex, $"Unable to load {emote.Code} with id {emote.Id}");
+                ReportLoadFailure(emote, ex);
             }
         }
 
@@ -311,7 +326,7 @@ public static class EmoteCache
                 foreach (var frame in frames)
                     frame.Texture.Dispose();
                 Failed = true;
-                Plugin.Log.Error(ex, $"Unable to load {emote.Code} with id {emote.Id}");
+                ReportLoadFailure(emote, ex);
             }
         }
     }
