@@ -23,6 +23,10 @@ changelog: |-
   - Correct outgoing group-chat alignment and hover-only bubble highlights.
   - Named Tell recipients in the main chat input and safer channel selection.
   - Graceful missing-emote fallback and slow UI frame diagnostics.
+  - Per-channel Hybrid layout for busy chats, adjustable smaller sender names and independent sender grouping on each side.
+  - Optional own-name hiding in Hybrid (off by default), and world display for linked same-world players.
+  - More reliable input channel initialization after reload and standalone channel commands.
+  - Reorganized settings into focused, keyword-searchable sidebar pages.
 accepts_feedback: false
 tags:
   - Social

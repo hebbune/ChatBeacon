@@ -96,7 +96,7 @@ public sealed class SettingsWindow : Window
             Initialise();
         }
 
-        ImGui.TextColored(Mutable.BeaconAccent, $"CHATBEACON   /   {Plugin.Interface.Manifest.AssemblyVersion.ToString(3)}");
+        ImGui.TextColored(Mutable.BeaconAccent, $"CHATBEACON   /   {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "unknown"}");
         ImGui.TextDisabled("Professional yapper equipment.");
         ImGui.Separator();
         var scale = Math.Max(0.5f, ImGuiHelpers.GlobalScale);
