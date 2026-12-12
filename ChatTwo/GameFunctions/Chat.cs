@@ -251,11 +251,16 @@ public sealed unsafe class Chat : IDisposable
             Plugin.Log.Debug($"Detected tell target '{playerName}'@{worldId}");
         }
 
+        var previous = Plugin.CurrentTab.CurrentChannel;
+        var nextTarget = playerName != null ? new TellTarget(playerName, worldId, 0, 0) : null;
+        // Native callbacks may return the same target without a content ID.
+        if (nextTarget?.IsSet() == true && previous.TellTarget?.CompareNames(nextTarget) == true)
+            nextTarget = previous.TellTarget;
         Plugin.CurrentTab.CurrentChannel = new UsedChannel
         {
             Channel = (InputChannel) channel,
             Name = nameChunks,
-            TellTarget = playerName != null ? new TellTarget(playerName, worldId, 0, 0) : null
+            TellTarget = nextTarget?.IsSet() == true ? nextTarget : null
         };
 
         return ret;
@@ -432,8 +437,16 @@ public sealed unsafe class Chat : IDisposable
             return;
         }
 
-        var target = Plugin.CurrentTab.CurrentChannel.TempTellTarget ?? Plugin.CurrentTab.CurrentChannel.TellTarget;
+        var target = channel == InputChannel.Tell
+            ? Plugin.CurrentTab.CurrentChannel.TellTarget
+            : null;
+        // Never ask the native client to enter Tell without a named recipient.
+        if (channel == InputChannel.Tell && target?.IsSet() != true) return;
         Plugin.Functions.Chat.SetChannel(channel.Value, target);
+        // Native channel-name callbacks are not guaranteed to fire synchronously.
+        // Retain the explicitly selected input channel and named target locally.
+        Plugin.CurrentTab.CurrentChannel.SetChannel(channel.Value);
+        Plugin.CurrentTab.CurrentChannel.TellTarget = target;
     }
 
     private void SetChannel(InputChannel channel, TellTarget? tellTarget = null)

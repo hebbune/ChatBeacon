@@ -165,18 +165,15 @@ public partial class ChatLog : Window, IChatWindow
                 }
                 else
                 {
-                    Plugin.CurrentTab.CurrentChannel.TellTarget = null;
-                    if (target != null)
+                    if (target?.IsSet() != true) return;
+                    if (info.Permanent)
                     {
-                        if (info.Permanent)
-                        {
-                            Plugin.CurrentTab.CurrentChannel.TellTarget = target;
-                        }
-                        else
-                        {
-                            Plugin.CurrentTab.CurrentChannel.UseTempChannel = true;
-                            Plugin.CurrentTab.CurrentChannel.TempTellTarget = target;
-                        }
+                        Plugin.CurrentTab.CurrentChannel.TellTarget = target;
+                    }
+                    else
+                    {
+                        Plugin.CurrentTab.CurrentChannel.UseTempChannel = true;
+                        Plugin.CurrentTab.CurrentChannel.TempTellTarget = target;
                     }
                 }
             }
@@ -582,6 +579,10 @@ public partial class ChatLog : Window, IChatWindow
         else if (activeTab.CurrentChannel.TellTarget?.IsSet() == true)
         {
             channelNameChunks = GenerateTellTargetName(activeTab.CurrentChannel.TellTarget);
+        }
+        else if (activeTab.Channel is null && activeTab.CurrentChannel.Channel == InputChannel.Tell)
+        {
+            channelNameChunks = [new TextChunk(ChunkSource.None, null, "Tell (select recipient)")];
         }
         else if (activeTab is { Channel: { } channel })
         {

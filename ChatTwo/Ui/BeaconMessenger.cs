@@ -5,6 +5,7 @@ using ChatTwo.Ui.Handler;
 using ChatTwo.Util;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Interface.Utility.Raii;
 
 namespace ChatTwo.Ui;
@@ -148,10 +149,7 @@ internal sealed class BeaconMessenger
                     message.ExtraChatChannel != Guid.Empty;
                 if (player)
                 {
-                    bool outgoing = message.Code.Type == ChatType.TellOutgoing ||
-                        (message.Code.Type != ChatType.TellIncoming &&
-                            (message.Code.Source == XivChatRelationKind.LocalPlayer ||
-                             (message.Receiver != 0 && message.ContentId == message.Receiver)));
+                    bool outgoing = IsOutgoing(plugin, message);
                     var channelKey = (message.Code.Type, message.ExtraChatChannel);
                     bool showChannel = !tab.BeaconConversation && (!compact ||
                         (mixed && c.BeaconCompactChannelLabels && lastChannel != channelKey));
@@ -207,6 +205,29 @@ internal sealed class BeaconMessenger
         catch (ApplicationException) { /* Timed-out message read lock. */ }
         catch (Exception ex) { Plugin.Log.Warning(ex, "Error drawing main Messenger layout"); }
         handler.Draw();
+    }
+
+    private static bool IsOutgoing(Plugin plugin, Message message)
+    {
+        // An outgoing tell's linked sender is actually its recipient.
+        if (message.Code.Type == ChatType.TellOutgoing) return true;
+        if (message.Code.Type == ChatType.TellIncoming) return false;
+        if (message.Code.Source == XivChatRelationKind.LocalPlayer ||
+            (message.Receiver != 0 && message.ContentId == message.Receiver)) return true;
+
+        // Some group-channel events (including restored rows) omit the local
+        // relation flag and content ID. Use the original linked sender identity.
+        if (plugin.ObjectTable.LocalPlayer is not { } self ||
+            message.Receiver == 0 || message.Receiver != plugin.PlayerState.ContentId) return false;
+        var linked = message.SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        if (linked != null)
+            return linked.World.RowId == self.HomeWorld.RowId &&
+                string.Equals(linked.PlayerName, self.Name.TextValue, StringComparison.OrdinalIgnoreCase);
+
+        // Some native party/FC sender strings have no player link at all.
+        // Only accept an exact raw name, never a substring of rendered chat.
+        return message.ContentId == 0 &&
+            string.Equals(message.SenderSource.TextValue.Trim(), self.Name.TextValue, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
