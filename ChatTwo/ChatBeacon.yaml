@@ -17,6 +17,12 @@ changelog: |-
   - Message length indicator below chat and PM input, with near-limit warnings.
   - Independent notification sounds for player chat channels, including individual linkshells, alliance, FC and party.
   - Restore saved private conversations on open/reopen independently of the general chat history limit.
+  - Sender names above bubbles, consecutive message grouping and refined alignment.
+  - Independent own/other world display controls for existing and new messages.
+  - Game symbols open first in a width-aligned eight-column emoji picker.
+  - Correct outgoing group-chat alignment and hover-only bubble highlights.
+  - Named Tell recipients in the main chat input and safer channel selection.
+  - Graceful missing-emote fallback and slow UI frame diagnostics.
 accepts_feedback: false
 tags:
   - Social

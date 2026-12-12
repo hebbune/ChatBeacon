@@ -1,6 +1,10 @@
 # ChatBeacon changelog
 
-## 0.2.22 — Messenger everywhere (test candidate)
+## 0.2.23 — Messenger polish (test candidate)
+- Build version bumped to 0.2.23.0 after iterative in-game testing of 0.2.22. Includes all changes below, notably grouped sender headers, separate world visibility, improved emoji picker, self-alignment, Tell routing and hover-only accents.
+- Public feed remains on 0.2.21.0 until the new build is tested and packaged.
+
+## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.
 - Display up to 200 messages per history page in Messenger mode, with older/newer/latest navigation. System messages stay compact.

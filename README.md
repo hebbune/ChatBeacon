@@ -11,7 +11,7 @@ An unofficial, independent fork of [Chat 2](https://github.com/Infiziert90/ChatT
 - Custom chat themes, adjustable sidebars, compact and stacked layouts.
 - Automatic tell windows, individual conversations and messenger-style bubbles.
 - Local SQLite chat history and previous-session restoration.
-- Friend hearts, optional sync badges, mentions and message search. Independent message and per-character name colors in the v0.2.22 candidate.
+- Friend hearts, optional sync badges, mentions and message search. Independent message and per-character name colors in the v0.2.23 candidate.
 - Sixteen native game notification sounds, community-contributed chimes (Dreamy, Glass, Droplet), WAV/MP3 files and per-conversation sound choices.
 - No FriendBeacon dependency. Sync badges require the corresponding optional sync plugin.
 
@@ -40,7 +40,7 @@ For local development on Windows, install the .NET 10 SDK and use `BUILD.cmd` wi
 - `/chatbeacon` — settings
 - `/chatbeacon show` — show chat
 - `/cbsearch` — quick search
-- `/cbconversations` — search saved private conversations (v0.2.22 development candidate)
+- `/cbconversations` — search saved private conversations (v0.2.23 development candidate)
 - `/cbhistory` — database viewer
 - `/cbclear` — clear chat log (use with care)
 
@@ -52,6 +52,6 @@ Chat history and settings are stored locally by the plugin. The inherited option
 
 Based on Chat 2 by Infi and Anna, including contributions from the upstream project and its translators. The original [EUPL-1.2 license](LICENCE) is retained. ChatBeacon modifications are distributed under EUPL-1.2 as well. See [CHANGELOG.md](CHANGELOG.md) for modifications, and the original repository for upstream history and credits. Upstream IPC compatibility notes are in [ipc.md](ipc.md). The ChatBeacon icon is included with this fork. Dreamy, Glass and Droplet were contributed by a community member; confirm their preferred credit and redistribution permission before a public release.
 
-## Emoji artwork (v0.2.22 candidate)
+## Emoji artwork (v0.2.23 candidate)
 
 Regular emoji artwork: [Twemoji](https://github.com/twitter/twemoji), copyright Twitter, Inc. and contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Unmodified PNG graphics loaded on demand from the pinned v14.0.2 CDN; BetterTTV emotes remain separate. No XIV Instant Messenger code or bundled emoji assets are copied. Shortcodes are sent as ordinary chat text.
