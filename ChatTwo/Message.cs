@@ -183,13 +183,25 @@ public partial class Message
                 var wordUsed = false;
                 var tokenUsed = false;
 
-                if (checkForEmotes && EmoteCache.Exists(word) && !Plugin.Config.BlockedEmotes.Contains(word))
+                if (checkForEmotes && Plugin.Config.BeaconLegacyBareEmotes && EmoteCache.Exists(word) && !Plugin.Config.BlockedEmotes.Contains(word))
                 {
                     // Add the previous sentence before adding the emote
                     AddChunkWithMessage(text.NewWithStyle(chunk, sentenceBuilder.ToString()));
                     AddChunkWithMessage(new TextChunk(chunk.Source, EmotePayload.ResolveEmote(word), word) { FallbackColor = text.FallbackColor });
 
                     wordUsed = true;
+                    sentenceBuilder.Clear();
+                }
+
+                if (token.TokenType == Tokenizer.TokenType.EmoteCode && checkForEmotes &&
+                    BeaconEmoji.Resolve(token.Value[1..^1]) is { } code &&
+                    !Plugin.Config.BlockedEmotes.Contains(code) &&
+                    !Plugin.Config.BlockedEmotes.Contains(token.Value[1..^1]))
+                {
+                    AddChunkWithMessage(text.NewWithStyle(chunk, sentenceBuilder.Append(!wordUsed ? word : "").ToString()));
+                    AddChunkWithMessage(text.NewWithStyle(chunk.Source, EmotePayload.ResolveEmote(code), token.Value));
+                    wordUsed = true;
+                    tokenUsed = true;
                     sentenceBuilder.Clear();
                 }
 
