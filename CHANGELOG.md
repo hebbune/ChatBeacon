@@ -9,6 +9,7 @@
 - Search saved tell conversations by character and home world, with a read-only local archive, 100-message pages, and explicit restoration of a normal reply tab (latest 10,000 saved matching tells). Unidentified legacy tells remain accessible via database history.
 - Optional separate plain message text color, default name color, friend name color and per-character name overrides. Search the friend palette in Chat colours or right-click a linked player name. Existing channel colors, rich links and explicit game colors remain available.
 - Emotes require explicit colon-delimited shortcodes by default; optional legacy bare-word mode. Searchable smiley picker in main chat and input-enabled pop-outs, with 64 static Twemoji choices and existing BetterTTV catalog/hover previews. Inserts text into the draft, never sends automatically. Twemoji graphics fetched on demand from pinned CDN; attribution in Emotes settings and README.
+- All three built-in chimes (Dreamy, Glass, Droplet) are selectable for every notification and personal tell override. Existing notification defaults and custom sound settings are preserved.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility
