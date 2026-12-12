@@ -53,7 +53,12 @@ internal static class BeaconEmoji
         if (!Plugin.Config.ShowEmotes || Plugin.Config.BlockedEmotes.Contains(code)) return false;
         var value = text.Content;
         if (value.Length >= 3 && value[0] == ':' && value[^1] == ':')
-            return Resolve(value[1..^1]) == code || TryRegular(code, out _);
+        {
+            var shortcode = value[1..^1];
+            if (Plugin.Config.BlockedEmotes.Contains(shortcode)) return false;
+            return TryRegular(code, out _) ? code == Prefix + shortcode :
+                shortcode == code || shortcode == "bttv_" + code;
+        }
         return Plugin.Config.BeaconLegacyBareEmotes && !TryRegular(code, out _);
     }
 }
