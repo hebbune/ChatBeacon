@@ -152,6 +152,9 @@ public class Configuration : IPluginConfiguration
     public bool FontsEnabled = true;
     public ExtraGlyphRanges ExtraGlyphRanges = 0;
     public float FontSizeV2 = 12.75f;
+    public float BeaconInterfaceFontSize = 12.75f;
+    public bool BeaconSeparatePmFontSize;
+    public float BeaconPmFontSize = 12.75f;
     public float SymbolsFontSizeV2 = 12.75f;
     public SingleFontSpec GlobalFontV2 = new()
     {
@@ -291,6 +294,9 @@ public class Configuration : IPluginConfiguration
         ItalicEnabled = other.ItalicEnabled;
         ExtraGlyphRanges = other.ExtraGlyphRanges;
         FontSizeV2 = other.FontSizeV2;
+        BeaconInterfaceFontSize = other.BeaconInterfaceFontSize;
+        BeaconSeparatePmFontSize = other.BeaconSeparatePmFontSize;
+        BeaconPmFontSize = other.BeaconPmFontSize;
         GlobalFontV2 = other.GlobalFontV2;
         JapaneseFontV2 = other.JapaneseFontV2;
         ItalicFontV2 = other.ItalicFontV2;
