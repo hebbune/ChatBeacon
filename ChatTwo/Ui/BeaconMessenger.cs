@@ -16,6 +16,10 @@ internal sealed class BeaconMessenger
     private const int PageSize = 200;
     private readonly Dictionary<Guid, int> pageEnds = new();
 
+    // Actual ImGui group widths can differ from the sum of rich chunk estimates.
+    // Keep only a bounded set of recent sender measurements, not chat history.
+    private static readonly Dictionary<Guid, (float Estimate, float FontSize, bool Anonymous, float Width)> headerWidths = new();
+
     internal static Vector4 BubbleColor(Configuration c, bool outgoing, bool hovered = false)
     {
         if (c.BeaconCustomBubbleColors)
@@ -367,29 +371,50 @@ internal sealed class BeaconMessenger
         // so player links, world icons and social tags remain interactive.
         if (Plugin.Config.BeaconMessengerNamesAbove && sender.Count > 0)
         {
-            // Use exactly the same inner edge as the message text. A small
-            // rounding allowance prevents rich chunks wrapping at the last glyph.
-            float headerMax = MathF.Max(1f, avail - 2f * padX);
-            float headerInner = Math.Clamp(MathF.Ceiling(headerWidth) + 2f, 1f, headerMax);
-            float headerOffset = outgoing ? avail - padX - headerInner : padX;
+            // Align the outer edges, rather than adding the bubble's text
+            // padding to the independent sender row. Short names are drawn
+            // without wrapping; very narrow panes still wrap safely.
+            float headerMax = MathF.Max(1f, avail);
+            float fontSize = ImGui.GetFontSize();
+            bool anonymous = PlayerUtil.ScreenshotMode;
+            bool singleLine = headerWidth + 4f <= headerMax;
+            float actualWidth = MathF.Ceiling(headerWidth);
+            if (outgoing && headerWidths.TryGetValue(message.Id, out var cached) &&
+                cached.Estimate == headerWidth && cached.FontSize == fontSize &&
+                cached.Anonymous == anonymous)
+            {
+                actualWidth = cached.Width;
+                singleLine &= actualWidth <= headerMax;
+            }
+            float headerOffset = outgoing && singleLine ? MathF.Max(0f, avail - actualWidth) : 0f;
             var headerStart = ImGui.GetCursorScreenPos();
             float headerRowX = ImGui.GetCursorPosX();
             using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(itemSpacing.X, compact ? 1f : 2f)))
             {
-                ImGui.Indent(headerOffset);
+                // ImGui.Indent(0) means the default indent, not zero.
+                if (headerOffset > 0f) ImGui.Indent(headerOffset);
                 try
                 {
                     ImGui.SetCursorScreenPos(headerStart + new Vector2(headerOffset, 0f));
                     ImGui.BeginGroup();
                     try
                     {
-                        float headerRight = headerStart.X + headerOffset + headerInner;
-                        plugin.Social.DrawTags(message, handler, chunks, headerInner);
-                        chunks.DrawChunks(sender, true, handler, headerInner, headerRight);
+                        float headerRight = headerStart.X + avail;
+                        plugin.Social.DrawTags(message, handler, chunks, headerMax);
+                        chunks.DrawChunks(sender, !singleLine, handler, headerMax, headerRight);
                     }
                     finally { ImGui.EndGroup(); }
+                    if (outgoing && singleLine)
+                    {
+                        float measured = ImGui.GetItemRectSize().X;
+                        if (float.IsFinite(measured) && measured > 0f)
+                        {
+                            if (headerWidths.Count >= 1024) headerWidths.Clear();
+                            headerWidths[message.Id] = (headerWidth, fontSize, anonymous, measured);
+                        }
+                    }
                 }
-                finally { ImGui.Unindent(headerOffset); }
+                finally { if (headerOffset > 0f) ImGui.Unindent(headerOffset); }
             }
             ImGui.SetCursorPosX(headerRowX);
             sender = Array.Empty<Chunk>();

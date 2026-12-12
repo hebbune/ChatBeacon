@@ -8,6 +8,8 @@
 
 - Restore the compact bubble width allowance and skip native word wrapping when a rich text chunk already fits at the active font size. Prevents needless short-word wrapping while retaining sender grouping and alignment. Pending runtime visual verification.
 
+- Align separated sender names with the outer bubble edges, not their padded interiors. Right-side headers use measured rich-text group widths to correct small icon/text width discrepancies; narrow windows still wrap. Message bubble sizing is unchanged. Pending runtime visual verification.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.
