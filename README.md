@@ -40,6 +40,7 @@ For local development on Windows, install the .NET 10 SDK and use `BUILD.cmd` wi
 - `/chatbeacon` — settings
 - `/chatbeacon show` — show chat
 - `/cbsearch` — quick search
+- `/cbconversations` — search saved private conversations (v0.2.22 development candidate)
 - `/cbhistory` — database viewer
 - `/cbclear` — clear chat log (use with care)
 
