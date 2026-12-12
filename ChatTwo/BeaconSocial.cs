@@ -36,14 +36,22 @@ internal sealed class BeaconSocial
     }
     private static bool SocialType(ChatType t) => new ChatCode((XivChatType)t, (XivChatRelationKind)0, (XivChatRelationKind)0).IsPlayerMessage() || t is ChatType.StandardEmote or ChatType.CustomEmote;
     private static bool PartyType(ChatType t) => t is ChatType.Party or ChatType.CrossParty;
+    private static BeaconChannelSound? ChannelSetting(Configuration c, ChatType type) =>
+        BeaconChannelSound.Supports(type) && c.BeaconChannelSounds != null &&
+        c.BeaconChannelSounds.TryGetValue(type, out var setting) ? setting : null;
     public void Enqueue(IChatMessage message)
     {
         try
         {
             var c = Plugin.Config;
             var type = (ChatType)message.LogKind;
-            if (c.BeaconQuiet || !(c.BeaconTellSound || c.BeaconMentionSound || c.BeaconFriendSound || c.BeaconPartySound) ||
-                !(SocialType(type) || PartyType(type)) || type == ChatType.TellOutgoing || message.SourceKind == XivChatRelationKind.LocalPlayer || alerts.Count >= 64) return;
+            if (c.BeaconQuiet || type == ChatType.TellOutgoing ||
+                message.SourceKind == XivChatRelationKind.LocalPlayer || alerts.Count >= 64) return;
+            var channel = ChannelSetting(c, type);
+            bool channelEnabled = channel != null ? channel.Enabled : PartyType(type) && c.BeaconPartySound;
+            bool generalEnabled = (SocialType(type) || type is ChatType.Alliance or ChatType.PvpTeam) &&
+                (c.BeaconTellSound || c.BeaconMentionSound || c.BeaconFriendSound);
+            if (!channelEnabled && !generalEnabled) return;
             if (Sender(message.Sender) is { } id) alerts.Enqueue((id, type, message.Message.TextValue));
         }
         catch (Exception) { /* Never interrupt the original chat pipeline. */ }
@@ -98,8 +106,13 @@ internal sealed class BeaconSocial
                     Play(c, 0, choice: choice);
                 }
                 else if (c.BeaconMentionSound && Mention(a.Text, c, self.Name)) Play(c, 1);
-                else if (c.BeaconPartySound && PartyType(a.Type)) Play(c, 3);
-                else if (c.BeaconFriendSound && (snapshot.Flags.GetValueOrDefault(a.Person) & 8) != 0) Play(c, 2);
+                else
+                {
+                    var channel = ChannelSetting(c, a.Type);
+                    if (channel is { Enabled: true, Choice: not null }) Play(c, 3, choice: channel.Choice);
+                    else if (channel == null && c.BeaconPartySound && PartyType(a.Type)) Play(c, 3);
+                    else if (c.BeaconFriendSound && (snapshot.Flags.GetValueOrDefault(a.Person) & 8) != 0) Play(c, 2);
+                }
             }
         }
         catch (Exception) { snapshot = Empty; sync.Clear(); while (alerts.TryDequeue(out _)) { } }
