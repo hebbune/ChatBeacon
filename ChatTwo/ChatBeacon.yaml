@@ -7,9 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Separate interface and message fonts; optional PM font size.
-  - Respect the game UI hide toggle for all ChatBeacon windows.
-  - Preserve existing settings and message history.
+  - Optional Messenger layout for all chat channels and ordinary pop-outs.
+  - Incoming/outgoing bubble colors and adjustable corner roundness.
+  - Paged bubble history and compact system messages.
 accepts_feedback: false
 tags:
   - Social
