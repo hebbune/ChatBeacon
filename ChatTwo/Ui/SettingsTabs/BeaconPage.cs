@@ -158,7 +158,10 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                 if (ImGui.RadioButton("Compact (recommended)", c.BeaconCompactMessenger)) c.BeaconCompactMessenger = true;
                 ImGui.SameLine();
                 if (ImGui.RadioButton("Roomy", !c.BeaconCompactMessenger)) c.BeaconCompactMessenger = false;
-                ImGuiUtil.HelpText("Compact fits names and messages on one line when there is room, with tighter bubbles and centered date/time dividers. Roomy keeps the larger, stacked look. Private PM pop-outs keep their own layout.");
+                ImGuiUtil.HelpText("Compact uses tighter bubbles and centered date/time dividers. Roomy adds more padding. Private PM pop-outs keep their own layout.");
+                ImGui.Checkbox("Sender names above bubbles", ref c.BeaconMessengerNamesAbove);
+                ImGui.Checkbox("Group consecutive messages", ref c.BeaconMessengerGroupMessages);
+                ImGuiUtil.HelpText("Names stay anchored to the left or right edge. Grouping shows a name only at the start of a run from the same sender and channel, or after a timestamp break. Turn both options off for the previous layout.");
                 if (c.BeaconCompactMessenger)
                 {
                     ImGui.Checkbox("Inline timestamps", ref c.BeaconInlineMessengerTimes);

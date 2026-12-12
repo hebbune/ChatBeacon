@@ -121,6 +121,8 @@ public class Configuration : IPluginConfiguration
     public bool BeaconMessengerPrivateLayout = true;
     public bool BeaconMessengerAllChats;
     public bool BeaconCompactMessenger = true;
+    public bool BeaconMessengerNamesAbove = true;
+    public bool BeaconMessengerGroupMessages = true;
     public bool BeaconCompactChannelLabels = true;
     public bool BeaconInlineMessengerTimes;
     public bool BeaconCustomBubbleColors;
@@ -269,6 +271,8 @@ public class Configuration : IPluginConfiguration
         BeaconMessengerPrivateLayout = other.BeaconMessengerPrivateLayout;
         BeaconMessengerAllChats = other.BeaconMessengerAllChats;
         BeaconCompactMessenger = other.BeaconCompactMessenger;
+        BeaconMessengerNamesAbove = other.BeaconMessengerNamesAbove;
+        BeaconMessengerGroupMessages = other.BeaconMessengerGroupMessages;
         BeaconCompactChannelLabels = other.BeaconCompactChannelLabels;
         BeaconInlineMessengerTimes = other.BeaconInlineMessengerTimes;
         BeaconCustomBubbleColors = other.BeaconCustomBubbleColors;
