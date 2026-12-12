@@ -396,7 +396,13 @@ public class MessageManager : IAsyncDisposable
         return "Restoring saved conversation...";
     }
 
-    internal void InvalidateConversationHistory(Tab tab) => conversationLoads.Remove(tab);
+    internal void InvalidateConversationHistory(Tab tab)
+    {
+        // A rapid close/reopen can reuse an in-flight read instead of queuing a
+        // redundant full scan. A completed load is refreshed on the next open.
+        if (conversationLoads.TryGetValue(tab, out var load) && load.Work is { IsCompleted: false }) return;
+        conversationLoads.Remove(tab);
+    }
 
     // Called only on the UI thread after an explicit archive selection.
     internal string OpenArchivedConversation(ulong receiver, string name, uint worldId, Message[] history)
