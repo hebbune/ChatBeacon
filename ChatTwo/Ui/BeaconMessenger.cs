@@ -242,8 +242,8 @@ internal sealed class BeaconMessenger
         bool knownWorld = linked != null && linked.World.RowId != 0 &&
             Sheets.WorldSheet.TryGetRow(linked.World.RowId, out var world) && world.IsPublic;
         // A valid linked identity wins over potentially stale resolver metadata.
-        if (knownWorld)
-            return linkedName && linked!.World.RowId == self.HomeWorld.RowId;
+        if (knownWorld && linkedName && linked!.World.RowId == self.HomeWorld.RowId) return true;
+        if (knownWorld && message.Code.Type is not (ChatType.Party or ChatType.CrossParty)) return false;
 
         var rawName = BareSenderName(message.SenderSource.TextValue);
         var chunkName = BareSenderName(string.Concat(message.Sender.OfType<TextChunk>()
@@ -252,12 +252,12 @@ internal sealed class BeaconMessenger
         bool chunkMatch = string.Equals(chunkName, selfName, StringComparison.OrdinalIgnoreCase);
         bool idMatch = receiver != 0 && message.ContentId == receiver;
         // Unlinked same-world sender names may include a party slot or brackets.
-        bool outgoing = linked != null ? linkedName : rawMatch || chunkMatch || idMatch;
+        bool outgoing = knownWorld ? false : linked != null ? linkedName : rawMatch || chunkMatch || idMatch;
         if (message.Code.Type is ChatType.Party or ChatType.CrossParty &&
             DateTimeOffset.UtcNow - message.Date < TimeSpan.FromMinutes(2) &&
             alignmentDiagnostics.Count < 24 && alignmentDiagnostics.Add(message.Id))
         {
-            Plugin.Log.Debug($"Messenger party alignment: source={message.Code.Source}, linked={linked != null}, linkedNameMatch={linkedName}, knownWorld={knownWorld}, rawMatch={rawMatch}, chunkMatch={chunkMatch}, idMatch={idMatch}, outgoing={outgoing}");
+            Plugin.Log.Debug($"Messenger party alignment: source={message.Code.Source}, linked={linked != null}, linkedNameMatch={linkedName}, knownWorld={knownWorld}, worldMatch={linked?.World.RowId == self.HomeWorld.RowId}, rawMatch={rawMatch}, chunkMatch={chunkMatch}, idMatch={idMatch}, outgoing={outgoing}");
         }
         return outgoing;
     }
