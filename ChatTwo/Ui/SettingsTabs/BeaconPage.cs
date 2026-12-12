@@ -83,6 +83,8 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
             ImGui.Separator();
             ImGui.TextColored(c.BeaconAccent, "Chat layout");
+            ImGui.Checkbox("Show message length bar", ref c.BeaconShowMessageLength);
+            ImGuiUtil.HelpText("A thin bar below the input warns when your draft approaches its UTF-8 byte budget. Hover to see the counts. Available in all layouts and input-enabled pop-outs.");
             if (ImGui.RadioButton("Classic / inline", !c.BeaconMessengerAllChats && !c.BeaconStacked))
             { c.BeaconMessengerAllChats = false; c.BeaconStacked = false; }
             ImGui.SameLine();
