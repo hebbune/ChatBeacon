@@ -4,7 +4,7 @@
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.
 - Display up to 200 messages per history page in Messenger mode, with older/newer/latest navigation. System messages stay compact.
-- Default compact Messenger density: inline names and times where they fit, tighter padding, responsive bubble width, and channel labels only in mixed tabs. Optional roomy mode preserves the stacked appearance; private PM pop-outs are unchanged.
+- Default compact Messenger density: inline names where they fit, centered date/time dividers (optional inline times), tighter padding, responsive bubble width, and channel labels only in mixed tabs. Optional roomy mode preserves the stacked appearance; private PM pop-outs are unchanged.
 - Optional incoming/outgoing bubble colors and adjustable corner roundness, including existing PM pop-outs.
 - Search saved tell conversations by character and home world, with a read-only local archive, 100-message pages, and explicit restoration of a normal reply tab (latest 10,000 saved matching tells). Unidentified legacy tells remain accessible via database history.
 - Optional separate plain message text color, default name color, friend name color and per-character name overrides. Search the friend palette in Chat colours or right-click a linked player name. Existing channel colors, rich links and explicit game colors remain available.
