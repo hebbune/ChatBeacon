@@ -1,0 +1,367 @@
+using System.Globalization;
+using System.Numerics;
+using ChatTwo.Code;
+using ChatTwo.GameFunctions.Types;
+using ChatTwo.Resources;
+using ChatTwo.Ui.Handler;
+using ChatTwo.Util;
+using Dalamud.Interface.Style;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Lumina.Extensions;
+
+namespace ChatTwo.Ui;
+
+public class Popout : Window, IChatWindow
+{
+    private readonly Plugin Plugin;
+    private readonly Tab Tab;
+    internal bool IsFor(Tab tab) => ReferenceEquals(Tab, tab);
+    private bool privateColorPushed;
+    internal void Reveal()
+    {
+        LastActivityTime = Environment.TickCount64;
+        IsOpen = true;
+        Collapsed = false;
+        CollapsedCondition = ImGuiCond.Always;
+        BringToFront();
+    }
+
+    private long FrameTime; // set every frame
+    private long LastActivityTime = Environment.TickCount64;
+
+    private readonly string ChatChannelPicker = "chat-popout-channel-picker";
+
+    public readonly InputHandler InputHandler;
+
+    public Vector2 LastWindowPos { get; set; } = Vector2.Zero;
+    public Vector2 LastWindowSize { get; set; } = Vector2.Zero;
+    public HideState CurrentHideState { get; set; } = HideState.None;
+
+    public Popout(Plugin plugin, Tab tab, int idx) : base($"{tab.Name}##popout")
+    {
+        Plugin = plugin;
+        Tab = tab;
+
+        InputHandler = new InputHandler(this, plugin, $"ChatLog{idx}-{tab.Name}");
+
+        Size = tab.BeaconConversation ? new Vector2(420, 250) : new Vector2(350, 350);
+        SizeCondition = ImGuiCond.FirstUseEver;
+
+        IsOpen = true;
+        RespectCloseHotkey = false;
+        DisableWindowSounds = true;
+
+        ChatChannelPicker += $"-{idx}-{tab.Name}";
+    }
+
+    public override void PreOpenCheck()
+    {
+        if (!Tab.PopOut)
+            IsOpen = false;
+
+        var alpha = Tab.IndependentOpacity ? Tab.Opacity : Plugin.Config.WindowAlpha;
+        BgAlpha = Math.Clamp(alpha, 0f, 100f) / 100f;
+    }
+
+    public override bool DrawConditions()
+    {
+        FrameTime = Environment.TickCount64;
+        // Conversation titles contain real names. Hide these windows in screenshot mode.
+        if (Tab.BeaconConversation && (PlayerUtil.ScreenshotMode || !Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP)) return false;
+
+        var isHidden = Tab.IndependentHide
+            ? HideStateHelper.HideStateCheck(this, Tab.HideInBattle, Tab.HideDuringCutscenes, Tab.HideWhenNotLoggedIn, false)
+            : Plugin.ChatLog.IsHidden;
+
+        if (isHidden)
+            return false;
+
+        if (!Plugin.Config.HideWhenInactive || (!Plugin.Config.InactivityHideActiveDuringBattle && Plugin.InBattle) || !Tab.UnhideOnActivity)
+        {
+            LastActivityTime = FrameTime;
+            return true;
+        }
+
+        // Activity in the tab, this popout window, or the main chat log window.
+        var lastActivityTime = Math.Max(Tab.LastActivity, LastActivityTime);
+        lastActivityTime = Math.Max(lastActivityTime, InputHandler.LastActivityTime);
+        return FrameTime - lastActivityTime <= 1000 * Plugin.Config.InactivityHideTimeout;
+    }
+
+    public override void PreDraw()
+    {
+        if (Plugin.Config is { BeaconThemeEnabled: false, OverrideStyle: true, ChosenStyle: not null })
+            StyleModel.GetConfiguredStyles()?.FirstOrDefault(style => style.Name == Plugin.Config.ChosenStyle)?.Push();
+
+        privateColorPushed = Plugin.Config.BeaconThemeEnabled && Tab.BeaconConversation && Plugin.Config.BeaconSeparatePrivateColor;
+        if (privateColorPushed) ImGui.PushStyleColor(ImGuiCol.WindowBg, Plugin.Config.BeaconPrivateColor with { W = 1f });
+        Flags = Tab.BeaconConversation ? ImGuiWindowFlags.NoFocusOnAppearing : ImGuiWindowFlags.None;
+        if (!Plugin.Config.ShowPopOutTitleBar && !Tab.BeaconConversation)
+            Flags |= ImGuiWindowFlags.NoTitleBar;
+
+        if (!Tab.CanMove)
+            Flags |= ImGuiWindowFlags.NoMove;
+
+        if (!Tab.CanResize)
+            Flags |= ImGuiWindowFlags.NoResize;
+
+    }
+
+    public override void Draw()
+    {
+        using var id = ImRaii.PushId($"popout-{Tab.Identifier}");
+
+        LastWindowSize = ImGui.GetWindowSize();
+        LastWindowPos = ImGui.GetWindowPos();
+        if (Tab.BeaconConversation)
+        {
+            if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) Tab.Unread = 0;
+            var contentStart = ImGui.GetCursorScreenPos();
+            BeaconTheme.DrawGlow(Plugin.Config, contentStart - new Vector2(2), contentStart + ImGui.GetContentRegionAvail() + new Vector2(2));
+        }
+
+        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))
+            LastActivityTime = FrameTime;
+
+        if (!Plugin.Config.ShowPopOutTitleBar && !Tab.BeaconConversation)
+        {
+            ImGui.TextUnformatted(Tab.Name);
+            ImGui.Separator();
+        }
+
+        var remainingHeight = Tab.SupportsInput
+            ? Plugin.ChatLog.GetRemainingHeightForMessageLog(false)
+            : ImGui.GetContentRegionAvail().Y;
+
+        if (Tab.BeaconConversation && Plugin.Config.BeaconMessengerPrivateLayout)
+            DrawMessengerConversationLog(remainingHeight);
+        else
+            Plugin.ChatLog.DrawMessageLog(Tab, InputHandler.PayloadHandler, remainingHeight, false);
+
+        if (!Tab.SupportsInput)
+            return;
+
+        // This tab has a fixed channel, so we force this channel to be always set as current
+        if (Tab.Channel is not null)
+            Tab.CurrentChannel.SetChannel(Tab.Channel.Value);
+
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
+            Plugin.ChatLog.DrawChannelName(Tab);
+
+        if (ImGuiUtil.IconButton(FontAwesomeIcon.Comment) && Tab.Channel is null)
+            ImGui.OpenPopup(ChatChannelPicker);
+
+        if (Tab.Channel is not null && ImGui.IsItemHovered())
+            ImGuiUtil.Tooltip(Language.ChatLog_SwitcherDisabled);
+
+        using (var popup = ImRaii.Popup(ChatChannelPicker))
+        {
+            if (popup)
+            {
+                foreach (var (name, channel) in GetValidPopupChannels())
+                    if (ImGui.Selectable(name))
+                        Tab.CurrentChannel.SetChannel(channel);
+            }
+        }
+
+        ImGui.SameLine();
+
+        var tellSpecial = false;
+        InputHandler.DrawInputArea(Tab, ImGui.GetContentRegionAvail().X, ref tellSpecial);
+    }
+
+    private void DrawMessengerConversationLog(float childHeight)
+    {
+        using var clearChildBg = ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero);
+        using var child = ImRaii.Child("##cb-messenger-messages", new Vector2(-1, childHeight));
+        if (!child.Success)
+            return;
+
+        DrawConversationHeader();
+        ImGui.Spacing();
+
+        var follow = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 6f;
+        try
+        {
+            using var messages = Tab.Messages.GetReadOnly(3);
+            var maxLines = Plugin.Config.MaxLinesToRender;
+            var startLine = messages.Count > maxLines ? messages.Count - maxLines : 0;
+            DateTimeOffset? lastTimestampShown = null;
+            var rowStartX = ImGui.GetCursorPosX();
+
+            for (var i = startLine; i < messages.Count; i++)
+            {
+                var message = messages[i];
+                var outgoing = message.Code.Type == ChatType.TellOutgoing;
+                var localTime = message.Date.ToLocalTime();
+                bool newDay = lastTimestampShown.HasValue && localTime.Date != lastTimestampShown.Value.ToLocalTime().Date;
+                bool showDivider = !lastTimestampShown.HasValue || newDay ||
+                    (message.Date - lastTimestampShown.Value).TotalMinutes >= 5;
+                if (Tab.DisplayTimestamp && showDivider)
+                {
+                    DrawCenteredTimestamp(localTime, newDay || localTime.Date != DateTime.Today);
+                    lastTimestampShown = message.Date;
+                }
+
+                ImGui.SetCursorPosX(rowStartX);
+                DrawBubbleMessage(message, outgoing);
+            }
+        }
+        catch (ApplicationException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Error drawing messenger conversation popout");
+        }
+
+        if (follow)
+            ImGui.SetScrollHereY(1f);
+
+        InputHandler.PayloadHandler.Draw();
+    }
+
+    private void DrawConversationHeader()
+    {
+        var name = Tab.TellTarget.Name;
+        var worldName = string.Empty;
+        if (Tab.TellTarget.World != 0 && Sheets.WorldSheet.TryGetRow(Tab.TellTarget.World, out var world))
+            worldName = world.Name.ExtractText();
+
+        ImGui.SetCursorPosX(MathF.Max(0f, (ImGui.GetContentRegionAvail().X - 220f) / 2f));
+        ImGui.BeginGroup();
+        ImGui.TextColored(Plugin.Config.BeaconAccent, string.IsNullOrWhiteSpace(name) ? Tab.Name : name);
+        if (!string.IsNullOrWhiteSpace(worldName))
+            ImGui.TextDisabled(worldName);
+        ImGui.EndGroup();
+        ImGui.SetCursorPosX(0f);
+    }
+
+    private void DrawCenteredTimestamp(DateTimeOffset localTime, bool includeDate)
+    {
+        var text = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.CreateSpecificCulture("de-DE"));
+        if (includeDate) text = localTime.ToString("d") + "  ·  " + text;
+        var size = ImGui.CalcTextSize(text);
+        var startX = ImGui.GetCursorPosX();
+        ImGui.SetCursorPosX(startX + MathF.Max(0f, (ImGui.GetContentRegionAvail().X - size.X) / 2f));
+        ImGui.TextDisabled(text);
+        ImGui.SetCursorPosX(startX);
+    }
+
+    private void DrawBubbleMessage(Message message, bool outgoing)
+    {
+        float avail = ImGui.GetContentRegionAvail().X;
+        if (avail < 12f) return;
+        float padX = MathF.Min(9f, avail * .12f), padY = 5f;
+        var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
+        if (string.IsNullOrWhiteSpace(plain)) plain = " ";
+        float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .82f));
+        float minWidth = MathF.Min(maxWidth, 48f);
+        float width = Math.Clamp(ImGui.CalcTextSize(plain).X + padX * 2 + 6f, minWidth, maxWidth);
+        float offset = outgoing ? avail - width : 0f;
+        var row = ImGui.GetCursorScreenPos();
+        var top = row + new Vector2(offset, 0);
+        float inner = MathF.Max(1f, width - padX * 2);
+        var color = outgoing
+            ? Vector4.Lerp(Plugin.Config.BeaconControlColor, Plugin.Config.BeaconAccent, .35f) with { W = .90f }
+            : Plugin.Config.BeaconControlColor with { W = .85f };
+        var draw = ImGui.GetWindowDrawList();
+        // Render rich content in the foreground channel, then paint the measured
+        // background behind it. No guessed line count, invisible button or second wrap pass.
+        draw.ChannelsSplit(2);
+        float bottom = top.Y + padY * 2 + ImGui.GetTextLineHeight();
+        try
+        {
+            draw.ChannelsSetCurrent(1);
+            ImGui.Indent(offset + padX);
+            try
+            {
+                ImGui.SetCursorScreenPos(top + new Vector2(padX, padY));
+                ImGui.BeginGroup();
+                try
+                {
+                    var chunks = message.Content.Count == 0
+                        ? new List<Chunk> { new TextChunk(ChunkSource.Content, null, " ") }
+                        : message.Content;
+                    InputHandler.ChunkHandler.DrawChunks(chunks, true, InputHandler.PayloadHandler, inner, top.X + width - padX);
+                }
+                finally { ImGui.EndGroup(); }
+                bottom = MathF.Max(bottom, ImGui.GetItemRectMax().Y + padY);
+            }
+            finally { ImGui.Unindent(offset + padX); }
+            draw.ChannelsSetCurrent(0);
+            draw.AddRectFilled(top, new Vector2(top.X + width, bottom), ColourUtil.Vector4ToAbgr(color), 8f);
+        }
+        finally { draw.ChannelsMerge(); }
+        if (Tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
+            ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
+            ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));
+        ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + 2f));
+        ImGui.Dummy(new Vector2(1f, 1f));
+    }
+
+    public override void PostDraw()
+    {
+        if (privateColorPushed) { ImGui.PopStyleColor(); privateColorPushed = false; }
+        if (Collapsed == false && CollapsedCondition == ImGuiCond.Always) Collapsed = null;
+        int index = Plugin.Config.Tabs.IndexOf(Tab);
+        if (index >= 0 && index < Plugin.ChatLog.PopOutDocked.Count)
+            Plugin.ChatLog.PopOutDocked[index] = ImGui.IsWindowDocked();
+
+        if (Plugin.Config is { BeaconThemeEnabled: false, OverrideStyle: true, ChosenStyle: not null })
+            StyleModel.GetConfiguredStyles()?.FirstOrDefault(style => style.Name == Plugin.Config.ChosenStyle)?.Pop();
+    }
+
+    public override void OnClose()
+    {
+        Plugin.ChatLog.ForgetPopout(Tab.Identifier);
+        Plugin.WindowSystem.RemoveWindow(this);
+
+        Tab.PopOut = false;
+        Plugin.SaveConfig();
+    }
+
+    private Dictionary<string, InputChannel> GetValidPopupChannels()
+    {
+        var channels = new Dictionary<string, InputChannel>();
+        foreach (var channel in Enum.GetValues<InputChannel>())
+        {
+            if (channel is InputChannel.Invalid or InputChannel.Tell)
+                continue;
+
+            var name = Sheets.LogFilterSheet.FirstOrNull(row => row.LogKind == (byte) channel.ToChatType())?.Name.ToString() ?? channel.ToChatType().Name();
+            if (channel.IsLinkshell())
+            {
+                var lsName = GameFunctions.Chat.GetLinkshellName(channel.LinkshellIndex());
+                if (string.IsNullOrWhiteSpace(lsName))
+                    continue;
+
+                name += $": {lsName}";
+            }
+
+            if (channel.IsCrossLinkshell())
+            {
+                var lsName = GameFunctions.Chat.GetCrossLinkshellName(channel.LinkshellIndex());
+                if (string.IsNullOrWhiteSpace(lsName))
+                    continue;
+
+                name += $": {lsName}";
+            }
+
+            // Check if the linkshell with this index is registered in
+            // the ExtraChat plugin by seeing if the command is
+            // registered. The command gets registered only if a
+            // linkshell is assigned (and even gets unassigned if the
+            // index changes!).
+            if (channel.IsExtraChatLinkshell() && !Plugin.CommandManager.Commands.ContainsKey(channel.Prefix()))
+                continue;
+
+            channels.Add(name, channel);
+        }
+
+        return channels;
+    }
+}

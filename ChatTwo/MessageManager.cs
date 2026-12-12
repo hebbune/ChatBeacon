@@ -1,0 +1,488 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using ChatTwo.Code;
+using ChatTwo.Resources;
+using ChatTwo.Util;
+using Dalamud.Game.Chat;
+using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Hooking;
+using Dalamud.Interface.ImGuiNotification;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI.Misc;
+using Lumina.Text.Expressions;
+using Lumina.Text.Payloads;
+using Lumina.Text.ReadOnly;
+
+namespace ChatTwo;
+
+public class MessageManager : IAsyncDisposable
+{
+    public const int MessageDisplayLimit = 10_000;
+
+    private Plugin Plugin { get; }
+    public MessageStore Store { get; }
+
+    private Dictionary<ChatType, NameFormatting> Formats { get; } = [];
+    private ulong LastContentId { get; set; }
+
+    // Messages go into the PendingSync queue first, which will be consumed one
+    // at a time in the main thread. This is to delay the async processing until
+    // after we've received the content ID from the ContentIdResolver hook.
+    //
+    // After that, the message is enqueued in the PendingAsync queue, which will
+    // be consumed in a separate thread and perform more processing (emotes,
+    // URLs) as well as inserting the message into the database.
+    private Queue<PendingMessage> PendingSync { get; } = [];
+    private readonly object PendingSyncLock = new();
+    private volatile bool restoreHistoryPending = true;
+    private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
+    // The worker publishes only new incoming tells; history loading never opens windows.
+    private readonly ConcurrentQueue<Message> IncomingTellPopouts = new();
+    private readonly object AutoTellTabLock = new();
+    private readonly Thread PendingMessageThread;
+    private readonly CancellationTokenSource PendingThreadCancellationToken = new();
+
+    private Hook<RaptureLogModule.Delegates.AddMsgSourceEntry>? ContentIdResolverHook { get; init; }
+
+    public ulong CurrentContentId
+    {
+        get
+        {
+            var contentId = Plugin.PlayerState.ContentId;
+            return contentId == 0 ? LastContentId : contentId;
+        }
+    }
+
+    public unsafe MessageManager(Plugin plugin)
+    {
+        Plugin = plugin;
+
+        try
+        {
+            Store = new MessageStore(plugin, DatabasePath());
+        }
+        catch(Exception ex)
+        {
+            // migration failed, so we create a new database
+            if (Plugin.Config.MigrationStatus == MigrationStatus.Failed)
+            {
+                Plugin.Log.Warning("Migration failed, attempting fresh database");
+                Store = new MessageStore(plugin, DatabasePath());
+
+                Plugin.Config.MigrationStatus = MigrationStatus.Finished;
+                Plugin.SaveConfig();
+            }
+            else
+            {
+                // Something else went wrong, rethrow
+                Plugin.Log.Error(ex, "Failed to open database");
+                throw;
+            }
+        }
+
+        PendingMessageThread = new Thread(() => ProcessPendingMessages(PendingThreadCancellationToken.Token));
+        PendingMessageThread.Start();
+
+        ContentIdResolverHook = Plugin.GameInteropProvider.HookFromAddress<RaptureLogModule.Delegates.AddMsgSourceEntry>(RaptureLogModule.MemberFunctionPointers.AddMsgSourceEntry, ContentIdResolver);
+        ContentIdResolverHook.Enable();
+
+        Plugin.ChatGui.ChatMessageUnhandled += ChatMessage;
+        Plugin.Framework.Update += OnFrameworkUpdate;
+        Plugin.ClientState.Logout += Logout;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        ContentIdResolverHook?.Dispose();
+        Plugin.ClientState.Logout -= Logout;
+        Plugin.Framework.Update -= OnFrameworkUpdate;
+        Plugin.ChatGui.ChatMessageUnhandled -= ChatMessage;
+
+        // The game may not run another framework tick during unload.
+        DrainPendingSync();
+        await PendingThreadCancellationToken.CancelAsync();
+        var timeout = 10_000; // 10s
+        while (timeout > 0)
+        {
+            if (!PendingMessageThread.IsAlive)
+                break;
+
+            timeout -= 100;
+            await Task.Delay(100);
+            Plugin.Log.Debug("Sleeping because PendingMessageThread thread still alive");
+        }
+
+        if (!PendingMessageThread.IsAlive)
+            Store.Dispose();
+        else
+            Plugin.Log.Warning("ChatBeacon message writer did not finish within the shutdown timeout; leaving its connection open rather than closing it during a write.");
+    }
+
+    public static string DatabasePath()
+    {
+        return Path.Join(Plugin.Interface.ConfigDirectory.FullName, "chatbeacon-sqlite.db");
+    }
+
+    private void Logout(int logoutType, int logoutCode)
+    {
+        restoreHistoryPending = false;
+        DrainPendingSync();
+        LastContentId = 0;
+        while (IncomingTellPopouts.TryDequeue(out _)) { }
+    }
+
+    private void OnFrameworkUpdate(IFramework framework)
+    {
+        var contentId = Plugin.PlayerState.ContentId;
+        if (contentId != 0)
+            LastContentId = contentId;
+
+        DrainPendingSync();
+        if (restoreHistoryPending && contentId != 0 && Plugin.ClientState.IsLoggedIn)
+        {
+            restoreHistoryPending = false;
+            FilterAllTabsAsync(onLogin: true);
+        }
+    }
+
+    internal void RequestHistoryRestore() => restoreHistoryPending = true;
+
+    private void DrainPendingSync()
+    {
+        lock (PendingSyncLock)
+            while (PendingSync.TryDequeue(out var pending))
+                PendingAsync.Enqueue(pending);
+    }
+
+    private void ProcessPendingMessages(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested || !PendingAsync.IsEmpty)
+        {
+            if (PendingAsync.TryDequeue(out var pendingMessage))
+            {
+                try
+                {
+                    ProcessMessage(pendingMessage, persistOnly: token.IsCancellationRequested);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.Error(ex, "Error processing pending message");
+                }
+            }
+            else
+            {
+                Thread.Sleep(1);
+            }
+        }
+    }
+
+    public void ClearAllTabs()
+    {
+        foreach (var tab in Plugin.Config.Tabs)
+            tab.Clear();
+    }
+
+    public void FilterAllTabs(bool onLogin = false, ulong? receiverId = null)
+    {
+        var receiver = receiverId ?? CurrentContentId;
+        if (receiver == 0) return;
+        DateTimeOffset? since = null;
+        if (!Plugin.Config.FilterIncludePreviousSessions || (onLogin && !Plugin.Config.LoadPreviousSession))
+            since = Plugin.GameStarted;
+
+        using var messages = Store.GetMostRecentMessages(receiver, since);
+
+        // We store the pending messages to be added to the chat log in a
+        // temporary list, and apply them all at once after filtering.
+        var pendingTabs = SnapshotTabs().Select(tab => (tab, new List<Message>())).ToList();
+        foreach (var message in messages)
+            foreach (var (_, pendingMessages) in pendingTabs.Where(ptab => ptab.Item1.Matches(message)))
+                pendingMessages.Add(message);
+
+        // Do not apply old-character history after a logout or character switch.
+        if (!Plugin.ClientState.IsLoggedIn || CurrentContentId != receiver) return;
+        // Apply the messages to the chat log in one go.
+        foreach (var (tab, pendingMessages) in pendingTabs)
+            tab.Messages.AddSortPrune(pendingMessages, MessageDisplayLimit);
+
+        if (!messages.DidError) return;
+
+        WrapperUtil.AddNotification(Language.LoadMessages_Error, NotificationType.Error);
+
+        // Mark the failed messages as deleted so we don't try to load them
+        // again.
+        var failedIds = messages.FailedMessageIds();
+        Plugin.Log.Info($"Marking {failedIds.Count} messages as deleted due to parse failures");
+        foreach (var msgId in messages.FailedMessageIds())
+        {
+            Plugin.Log.Debug($"Marking message '{msgId}' as deleted due to parse failure");
+            Store.DeleteMessage(msgId);
+        }
+    }
+
+    public void FilterAllTabsAsync(bool onLogin = false)
+    {
+        var receiver = CurrentContentId;
+        if (receiver == 0) return;
+        Task.Run(() =>
+        {
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                FilterAllTabs(onLogin, receiver);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Error(ex, "Error in FilterAllTabs");
+            }
+
+            Plugin.Log.Debug($"FilterAllTabs took {stopwatch.ElapsedMilliseconds}ms");
+        });
+    }
+
+    public (SeString? Sender, SeString? Message) LastMessage = (null, null);
+    private void ChatMessage(IChatMessage message)
+    {
+        LastMessage = (message.Sender, message.Message);
+        Plugin.Social.Enqueue(message);
+
+        var pendingMessage = new PendingMessage
+        {
+            Receiver = CurrentContentId,
+            ContentId = 0,
+            AccountId = 0,
+            LogKind = message.LogKind,
+            SourceKind = message.SourceKind,
+            TargetKind = message.TargetKind,
+            Sender = message.Sender,
+            Content = message.Message,
+        };
+
+        // Update colour codes.
+        GlobalParametersCache.Refresh();
+
+        // We delay messages to be handed off to the async processing thread
+        // in the next tick, otherwise we can't get the content ID from the hook
+        // below.
+        lock (PendingSyncLock) PendingSync.Enqueue(pendingMessage);
+    }
+
+    // This hook is called immediately after receiving a message with the
+    // message's content ID. If multiple messages are received in the same tick,
+    // this will be called for each message immediately after ChatMessage is
+    // called for each message.
+    private unsafe void ContentIdResolver(RaptureLogModule* agent, ulong contentId, ulong accountId, int messageIndex, ushort worldId, ushort chatType)
+    {
+        try
+        {
+            ContentIdResolverHook?.Original(agent, contentId, accountId, messageIndex, worldId, chatType);
+            lock (PendingSyncLock)
+            {
+                if (PendingSync.Count == 0) return;
+                PendingSync.Last().ContentId = contentId;
+                PendingSync.Last().AccountId = accountId;
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Error in ContentIdResolver");
+        }
+    }
+
+    private void ProcessMessage(PendingMessage pendingMessage, bool persistOnly = false)
+    {
+        var chatCode = new ChatCode(pendingMessage.LogKind, pendingMessage.SourceKind, pendingMessage.TargetKind);
+
+        NameFormatting? formatting = null;
+        if (pendingMessage.Sender.Payloads.Count > 0)
+            formatting = FormatFor(chatCode.Type);
+
+        var senderChunks = new List<Chunk>();
+        if (formatting is { IsPresent: true })
+        {
+            senderChunks.Add(new TextChunk(ChunkSource.None, null, formatting.Before) { FallbackColor = chatCode.Type });
+            senderChunks.AddRange(ChunkUtil.ToChunks(pendingMessage.Sender, ChunkSource.Sender, chatCode.Type));
+            senderChunks.Add(new TextChunk(ChunkSource.None, null, formatting.After) { FallbackColor = chatCode.Type });
+        }
+
+        var contentChunks = ChunkUtil.ToChunks(pendingMessage.Content, ChunkSource.Content, chatCode.Type).ToList();
+        var message = new Message(pendingMessage.Receiver, pendingMessage.ContentId, pendingMessage.AccountId, chatCode, senderChunks, contentChunks, pendingMessage.Sender, pendingMessage.Content);
+
+        var isBattle = message.Code.IsBattle();
+        var isCraftOrGather = message.Code.IsCraftOrGather();
+        if ((!isBattle && !isCraftOrGather) || (isBattle && Plugin.Config.DatabaseBattleMessages) || (isCraftOrGather && Plugin.Config.DatabaseGatherCraftMessages))
+            Store.UpsertMessage(message);
+
+        if (persistOnly || PendingThreadCancellationToken.IsCancellationRequested || pendingMessage.Receiver != CurrentContentId) return;
+
+        var tabs = SnapshotTabs();
+        var currentTab = Plugin.CurrentTab;
+        var currentTabId = currentTab.Identifier;
+        var currentMatches = currentTab.Matches(message);
+        foreach (var tab in tabs)
+        {
+            var unread = !(tab.UnreadMode == UnreadMode.Unseen && currentTab != tab && currentMatches);
+
+            if (tab.Matches(message))
+            {
+                tab.AddMessage(message, tab.BeaconConversation ? chatCode.Type == ChatType.TellIncoming : unread);
+
+                if (tab.Identifier == currentTabId)
+                    Plugin.ServerCore.SendNewMessage(message);
+            }
+        }
+        if ((Plugin.Config.BeaconAutoTellPopouts || Plugin.Config.BeaconConversationList) && chatCode.Type == ChatType.TellIncoming &&
+            IncomingTellPopouts.Count < 256)
+            IncomingTellPopouts.Enqueue(message);
+    }
+
+    private Tab[] SnapshotTabs()
+    {
+        lock (AutoTellTabLock) return Plugin.Config.Tabs.ToArray();
+    }
+
+    // Called from Plugin.Draw before WindowSystem.Draw. All tab/window changes stay
+    // on the UI thread, never inside the background message processing loop.
+    internal void DrainTellPopouts()
+    {
+        if ((!Plugin.Config.BeaconAutoTellPopouts && !Plugin.Config.BeaconConversationList) || !Plugin.ClientState.IsLoggedIn ||
+            Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode || Sheets.IsInForay())
+        {
+            while (IncomingTellPopouts.TryDequeue(out _)) { }
+            return;
+        }
+        // The settings editor owns a cloned tab list. Do not mutate the live list
+        // until the editor closes, or its Save action could discard a new tab.
+        if (Plugin.SettingsWindow.IsOpen) return;
+        if (Plugin.ObjectTable.LocalPlayer is not { } self) return;
+        var receiver = Plugin.PlayerState.ContentId;
+        if (receiver == 0) return;
+        bool changed = false;
+        for (int i = 0; i < 64 && IncomingTellPopouts.TryDequeue(out var message); i++)
+        {
+            if (message.Receiver != receiver || DateTimeOffset.UtcNow - message.Date > TimeSpan.FromMinutes(5)) continue;
+            var sender = message.SenderSource.Payloads.OfType<Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload>().FirstOrDefault();
+            if (sender is null || string.IsNullOrWhiteSpace(sender.PlayerName) || sender.World.RowId == 0 ||
+                !Sheets.WorldSheet.TryGetRow(sender.World.RowId, out var world) || !world.IsPublic) continue;
+            if (sender.World.RowId == self.HomeWorld.RowId && string.Equals(sender.PlayerName, self.Name.TextValue, StringComparison.OrdinalIgnoreCase)) continue;
+            lock (AutoTellTabLock)
+            {
+                var tabs = Plugin.Config.Tabs;
+                var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
+                    t.TellTarget.World == sender.World.RowId && string.Equals(t.TellTarget.Name, sender.PlayerName, StringComparison.OrdinalIgnoreCase));
+                int limit = Math.Clamp(Plugin.Config.BeaconMaxTellPopouts, 1, 20);
+                bool room = Plugin.Config.BeaconAutoTellPopouts && tabs.Count(t => t.BeaconConversation && t.PopOut) < limit;
+                if (conversation is null)
+                {
+                    if ((!room && !Plugin.Config.BeaconConversationList) || tabs.Count(t => t.BeaconConversation) >= 200) continue; // Normal chat/history retain every tell.
+                    conversation = TabsUtil.VanillaTellExclusive;
+                    conversation.Name = sender.PlayerName + " @ " + world.Name.ExtractText();
+                    conversation.BeaconConversation = true;
+                    conversation.AllSenderMessages = false;
+                    conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(sender.PlayerName, sender.World.RowId, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
+                    conversation.SupportsInput = true;
+                    conversation.UnhideOnActivity = true;
+                    conversation.IndependentHide = true;
+                    conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
+                    conversation.HideInBattle = Plugin.Config.HideInBattle;
+                    conversation.PopOut = room;
+                    tabs.Add(conversation);
+                    changed = true;
+                }
+                else if (!conversation.PopOut && room && Plugin.Config.BeaconReopenTellPopouts)
+                {
+                    // Leave at least one ordinary tab in the main chat window.
+                    int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, conversation));
+                    if (fallback >= 0)
+                    {
+                        int index = tabs.IndexOf(conversation);
+                        if (Plugin.LastTab == index) { Plugin.LastTab = fallback; Plugin.WantedTab = fallback; }
+                        else if (Plugin.WantedTab == index) Plugin.WantedTab = fallback;
+                        conversation.SupportsInput = true;
+                        conversation.PopOut = true;
+                        changed = true;
+                    }
+                }
+                // The triggering message was processed before the new tab existed.
+                // MessageList deduplicates by message ID for existing conversations.
+                if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit)) conversation.Unread += 1;
+                conversation.LastActivity = Environment.TickCount64;
+            }
+        }
+        if (changed) Plugin.SaveConfig();
+    }
+
+    public class NameFormatting
+    {
+        public string Before { get; private set; } = string.Empty;
+        public string After { get; private set; } = string.Empty;
+        public bool IsPresent { get; private set; } = true;
+
+        public static NameFormatting Empty()
+        {
+            return new NameFormatting { IsPresent = false, };
+        }
+
+        public static NameFormatting Of(string before, string after)
+        {
+            return new NameFormatting
+            {
+                Before = before,
+                After = after,
+            };
+        }
+    }
+
+    private NameFormatting FormatFor(ChatType type)
+    {
+        if (Formats.TryGetValue(type, out var cached))
+            return cached;
+
+        var formats = Sheets.LogKindSheet.GetRow((uint)type).Format.ToList();
+        static bool IsStringParam(ReadOnlySePayload payload, byte num)
+        {
+            if (payload.MacroCode != MacroCode.String)
+                return false;
+
+            return payload.TryGetExpression(out var expr1)
+                && expr1.TryGetParameterExpression(out var expressionType, out var operand)
+                && expressionType == (byte)ExpressionType.LocalString
+                && operand.TryGetInt(out var lstrIndex)
+                && lstrIndex == num;
+        }
+
+        var firstStringParam = formats.FindIndex(payload => IsStringParam(payload, 1));
+        var secondStringParam = formats.FindIndex(payload => IsStringParam(payload, 2));
+
+        if (firstStringParam == -1 || secondStringParam == -1)
+            return NameFormatting.Empty();
+
+        var before = formats
+            .GetRange(0, firstStringParam)
+            .Where(payload => payload.Type == ReadOnlySePayloadType.Text)
+            .Select(text => Encoding.UTF8.GetString(text.Body.Span));
+        var after = formats
+            .GetRange(firstStringParam + 1, secondStringParam - firstStringParam)
+            .Where(payload => payload.Type == ReadOnlySePayloadType.Text)
+            .Select(text => Encoding.UTF8.GetString(text.Body.Span)); // Can't use `ToString()` as it defaults to macro
+
+        var nameFormatting = NameFormatting.Of(string.Join("", before), string.Join("", after));
+        Formats[type] = nameFormatting;
+
+        return nameFormatting;
+    }
+
+    private class PendingMessage
+    {
+        public ulong Receiver; // Capture at receipt, not later on the background writer.
+        public ulong ContentId; // 0 if unknown
+        public ulong AccountId; // 0 if unknown
+        public XivChatType LogKind;
+        public XivChatRelationKind SourceKind;
+        public XivChatRelationKind TargetKind;
+        public required SeString Sender;
+        public required SeString Content;
+    }
+}

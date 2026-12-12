@@ -1,0 +1,72 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+    <PropertyGroup>
+        <Version>0.2.19.0</Version>
+        <AssemblyName>ChatBeacon</AssemblyName>
+        <RootNamespace>ChatTwo</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NAudio" Version="2.2.1" />
+        <PackageReference Include="MessagePack" Version="3.1.12" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
+        <PackageReference Include="morelinq" Version="4.4.0" />
+        <PackageReference Include="Pidgin" Version="3.3.0" />
+        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+        <PackageReference Include="Watson.Lite" Version="6.3.9" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Update="Resources\Language.Designer.cs">
+            <DesignTime>True</DesignTime>
+            <AutoGen>True</AutoGen>
+            <DependentUpon>Language.resx</DependentUpon>
+        </Compile>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Update="Resources\Language.resx">
+            <Generator>ResXFileCodeGenerator</Generator>
+            <LastGenOutput>Language.Designer.cs</LastGenOutput>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="images\" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Sounds\*.wav" CopyToOutputDirectory="PreserveNewest" />
+        <EmbeddedResource Include="Sounds\target.wav" LogicalName="ChatBeacon.Sounds.target.wav" />
+        <EmbeddedResource Include="Sounds\mention.wav" LogicalName="ChatBeacon.Sounds.mention.wav" />
+        <EmbeddedResource Include="Sounds\arrival.wav" LogicalName="ChatBeacon.Sounds.arrival.wav" />
+        <Content Include="SharedEmoteList.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+    <!--This doesn't work until Plogon is updated to include NodeJS-->
+    <!--    <Target Name="NodeJS Compile" BeforeTargets="BeforeCompile">-->
+    <!--        <Exec Command="npm install" WorkingDirectory="Http\Frontend"/>-->
+    <!--        <Exec Command="npm run build" WorkingDirectory="Http\Frontend"/>-->
+    <!--    </Target>-->
+    <!--    -->
+    <!--    <Target Name="CopyFiles" AfterTargets="Build">-->
+    <!--        <ItemGroup>-->
+    <!--            <Files Include="$(MSBuildThisFileDirectory)\Http\Frontend\build\**" />-->
+    <!--        </ItemGroup>-->
+    <!--        -->
+    <!--        <Copy SourceFiles="@(Files)" DestinationFolder="$(TargetDir)\Frontend\%(RecursiveDir)" />-->
+    <!--    </Target>-->
+
+<!--    <Target Name="NodeJS Compile" BeforeTargets="BeforeCompile" Condition="'$(Configuration)' == 'Debug'">-->
+<!--        <Exec Command="npm install" WorkingDirectory="Http\Frontend"/>-->
+<!--        <Exec Command="npm run build" WorkingDirectory="Http\Frontend"/>-->
+<!--    </Target>-->
+
+    <Target Name="UnzipBuild" AfterTargets="Build">
+        <Unzip SourceFiles="websiteBuild.zip" DestinationFolder="$(TargetDir)\Frontend"/>
+    </Target>
+</Project>

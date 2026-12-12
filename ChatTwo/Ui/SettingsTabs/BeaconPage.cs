@@ -1,0 +1,181 @@
+using ChatTwo.Util;
+using Dalamud.Bindings.ImGui;
+namespace ChatTwo.Ui.SettingsTabs;
+internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISettingsTab
+{
+    private string selectedSoundPerson = "";
+
+    private void DrawConversationSounds()
+    {
+        ImGui.TextColored(c.BeaconAccent, "A different ding for each person");
+        ImGui.TextWrapped("Choose a private conversation and give it its own tell sound, or mute that person's tell alert. The main incoming tell sound must be enabled. No override means the normal tell sound plays.");
+        if (PlayerUtil.ScreenshotMode) { ImGui.TextDisabled("Conversation names are hidden in screenshot mode."); return; }
+        c.BeaconConversationSounds ??= new(StringComparer.Ordinal);
+        var people = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var t in Plugin.Config.Tabs.Concat(c.Tabs))
+        {
+            if (!t.BeaconConversation || !t.TellTarget.IsSet()) continue;
+            people[BeaconSoundChoice.ConversationKey(t.TellTarget.Name, t.TellTarget.World)] = t.TellTarget.ToTargetString();
+        }
+        foreach (var key in c.BeaconConversationSounds.Keys)
+        {
+            if (people.ContainsKey(key)) continue;
+            int sep = key.IndexOf(':');
+            if (sep > 0) people[key] = key[(sep+1)..] + " (world ID " + key[..sep] + ")";
+        }
+        if (people.Count == 0) { ImGui.TextDisabled("Receive a tell or create a conversation first."); return; }
+        if (!people.ContainsKey(selectedSoundPerson)) selectedSoundPerson = people.Keys.First();
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.BeginCombo("##sound-person", people[selectedSoundPerson]))
+        {
+            try
+            {
+                foreach (var person in people.OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase))
+                    if (ImGui.Selectable(person.Value + "###sound-person-" + person.Key, person.Key == selectedSoundPerson)) selectedSoundPerson = person.Key;
+            }
+            finally { ImGui.EndCombo(); }
+        }
+        if (!c.BeaconConversationSounds.TryGetValue(selectedSoundPerson, out var choice))
+        {
+            ImGui.TextDisabled("Using the default incoming tell sound.");
+            if (ImGui.Button("Set a personal sound")) c.BeaconConversationSounds[selectedSoundPerson] = c.SoundFor(0).Clone();
+        }
+        else
+        {
+            BeaconSoundEditor.Draw(c, plugin, "person-" + selectedSoundPerson, choice, 0);
+            if (ImGui.Button("Use default tell sound again")) c.BeaconConversationSounds.Remove(selectedSoundPerson);
+        }
+    }
+
+    private static void Palette(Configuration c, System.Numerics.Vector4 accent, System.Numerics.Vector4 bg)
+    {
+        c.BeaconAccent = accent; c.BeaconBackground = bg; c.BeaconPrivateColor = bg; c.BeaconGlowColor = accent;
+        c.BeaconTabColor = new(accent.X*.32f,accent.Y*.32f,accent.Z*.32f,1f);
+        c.BeaconControlColor = new(bg.X+.075f,bg.Y+.075f,bg.Z+.075f,1f);
+    }
+    public string Name => page switch { 0 => "Home", 1 => "Social & appearance", _ => "Mentions & sounds" };
+    public void Draw(bool changed)
+    {
+        if (page == 0)
+        {
+            ImGui.TextWrapped("For people who spend more time typing than raiding.");
+            ImGui.Spacing();
+            ImGui.TextColored(c.BeaconAccent,"Your chat, your rules");
+            ImGui.TextWrapped("ChatBeacon keeps Chat 2's chat engine, emotes, links, popouts, tabs and local history. Use the sidebar to find things without opening twelve menus.");
+            ImGui.Separator();
+            ImGui.TextWrapped("/chatbeacon  |  settings\n/cbsearch  |  quick search\n/cbhistory  |  database search\n/cbclear  |  clear current tab");
+            ImGui.TextWrapped("Disable original Chat 2 and the standalone ChatBeacon preview before enabling this fork. Your original database is separate.");
+            ImGui.Spacing();
+            ImGui.TextColored(c.BeaconAccent,"Made possible by Chat 2");
+            ImGui.TextWrapped("Original authors: Infi and Anna. EUPL-1.2. This is an unofficial fork; report fork issues separately.");
+            if(ImGui.Button("Upstream source")) Dalamud.Utility.Util.OpenLink("https://github.com/Infiziert90/ChatTwo");
+            ImGui.SameLine(); if(ImGui.Button("Infi's Ko-fi")) Dalamud.Utility.Util.OpenLink("https://ko-fi.com/infiii");
+            ImGui.SameLine(); if(ImGui.Button("Anna's Ko-fi")) Dalamud.Utility.Util.OpenLink("https://ko-fi.com/lojewalo");
+            return;
+        }
+        if (page == 1)
+        {
+            ImGui.TextDisabled("Even chat deserves glamour.");
+            ImGui.Checkbox("ChatBeacon theme", ref c.BeaconThemeEnabled);
+            ImGui.TextWrapped("When enabled, these colors take priority over the older custom ImGui style for chat windows.");
+            ImGui.Checkbox("Sidebar tabs", ref c.SidebarTabView);
+            ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
+            ImGui.Checkbox("Put messages on a separate line", ref c.BeaconStacked);
+            ImGui.TextWrapped(c.BeaconStacked ? "Stacked: sender above each message." : "Inline: name and message share a line. More room for yapping.");
+            ImGui.TextColored(c.BeaconAccent, "Your color palette");
+            ImGui.ColorEdit4("Accent / headings", ref c.BeaconAccent, ImGuiColorEditFlags.NoAlpha);
+            if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip("Color used for headings, checkmarks and other accent details.");
+            ImGui.ColorEdit4("Selected tab", ref c.BeaconTabColor, ImGuiColorEditFlags.NoAlpha);
+            if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip("Background of your active channel or conversation.");
+            ImGui.ColorEdit4("Input boxes & buttons", ref c.BeaconControlColor, ImGuiColorEditFlags.NoAlpha);
+            ImGui.ColorEdit4("Glow / outline", ref c.BeaconGlowColor, ImGuiColorEditFlags.NoAlpha);
+            ImGui.SliderFloat("Glow intensity", ref c.BeaconGlowStrength, 0f, 1f, "%.2f");
+            ImGuiUtil.HelpText("Adjusts the outline around selected tabs and windows. Set to zero if you prefer no glow.");
+            ImGui.Checkbox("Separate PM window color", ref c.BeaconSeparatePrivateColor);
+            ImGuiUtil.HelpText("Give private-message pop-out windows their own background color. This only changes appearance; it does not create or open PM windows.");
+            if (c.BeaconSeparatePrivateColor) ImGui.ColorEdit4("PM window background", ref c.BeaconPrivateColor, ImGuiColorEditFlags.NoAlpha);
+            if (ImGui.Button("Amber")) Palette(c, new(1f,.63f,.25f,1), new(.075f,.085f,.105f,1));
+            ImGui.SameLine(); if (ImGui.Button("Lavender")) Palette(c, new(.76f,.57f,1f,1), new(.09f,.065f,.13f,1));
+            ImGui.SameLine(); if (ImGui.Button("Rose")) Palette(c, new(1f,.48f,.70f,1), new(.12f,.07f,.105f,1));
+            ImGui.SameLine(); if (ImGui.Button("Ocean")) Palette(c, new(.35f,.76f,1f,1), new(.055f,.10f,.14f,1));
+            ImGui.SameLine(); if (ImGui.Button("Reset palette"))
+            {
+                var d = new Configuration();
+                c.BeaconAccent=d.BeaconAccent; c.BeaconBackground=d.BeaconBackground; c.BeaconTabColor=d.BeaconTabColor;
+                c.BeaconControlColor=d.BeaconControlColor; c.BeaconGlowColor=d.BeaconGlowColor; c.BeaconGlowStrength=d.BeaconGlowStrength;
+                c.BeaconPrivateColor=d.BeaconPrivateColor; c.BeaconSeparatePrivateColor=d.BeaconSeparatePrivateColor;
+            }
+            using (var preview = new BeaconTheme(c))
+            {
+                ImGui.TextColored(c.BeaconAccent, "A little preview");
+                ImGui.Selectable("Selected conversation##palette-preview", true);
+                BeaconTheme.DrawGlow(c, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+                ImGui.Button("Reply box preview");
+            }
+            ImGui.ColorEdit4("Chat background color", ref c.BeaconBackground, ImGuiColorEditFlags.NoAlpha);
+            ImGui.SliderFloat("Chat background opacity", ref c.WindowAlpha, 0f, 100f, "%.0f%%");
+            ImGui.TextWrapped("0% = transparent chat background. Text and input controls stay readable. Save to apply. Docked or detached windows may follow ImGui/OS background rules.");
+            ImGui.Separator();
+            ImGui.Checkbox("Friend hearts", ref c.BeaconFriends);
+            ImGuiUtil.HelpText("Show a heart (or your chosen symbol) next to names on your FFXIV friends list. FriendBeacon is not required.");
+            ImGui.ColorEdit4("Friend heart color", ref c.BeaconFriendColor);
+            ImGui.InputText("Friend symbol", ref c.BeaconFriendSymbol, 24);
+            ImGui.Checkbox("Sync service tags", ref c.BeaconSync);
+            ImGui.InputText("Lightless symbol", ref c.BeaconLightlessSymbol, 24);
+            ImGui.ColorEdit4("Lightless tag color", ref c.BeaconLightlessColor);
+            ImGui.InputText("PlayerSync symbol", ref c.BeaconPlayerSyncSymbol, 24);
+            ImGui.ColorEdit4("PlayerSync tag color", ref c.BeaconPlayerSyncColor);
+            ImGui.InputText("Snowcloak symbol", ref c.BeaconSnowcloakSymbol, 24);
+            ImGui.ColorEdit4("Snowcloak tag color", ref c.BeaconSnowcloakColor);
+            ImGui.TextWrapped("Tags show current friendship and currently handled loaded sync characters, not historical sync status. No FriendBeacon or Sync Manager dependency.");
+            ImGui.TextWrapped(plugin.Social.Status);
+            ImGui.TextDisabled("Save to apply changes. Original channel colors are preserved.");
+            return;
+        }
+        ImGui.TextColored(c.BeaconAccent, "Private messages");
+        ImGui.Checkbox("Separate conversation list", ref c.BeaconConversationList);
+        ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out.");
+        if (c.BeaconConversationList)
+        {
+            ImGui.Checkbox("Show worlds in conversation list", ref c.BeaconConversationWorlds);
+            if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip("Show home worlds next to character names. Identical names on different worlds remain distinguishable.");
+        }
+        ImGui.Checkbox("Messenger-style PM windows", ref c.BeaconMessengerPrivateLayout);
+        ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. Main chat is unchanged.");
+        ImGui.Checkbox("Automatically pop out incoming tells", ref c.BeaconAutoTellPopouts);
+        ImGuiUtil.HelpText("Open a separate movable reply window when someone new sends you a tell. Messages from that person reuse the same window.");
+        if (c.BeaconAutoTellPopouts)
+        {
+            ImGui.Checkbox("Reopen closed conversations on a new tell", ref c.BeaconReopenTellPopouts);
+            ImGuiUtil.HelpText("If you close a PM window, their next tell opens it again. Turn this off to keep closed conversations in the main chat until you reopen them yourself.");
+            ImGui.SliderInt("Maximum private windows", ref c.BeaconMaxTellPopouts, 1, 20);
+            ImGuiUtil.HelpText("Limits automatic pop-outs, not incoming messages. Extra tells still appear in normal chat and history. New windows do not request keyboard focus.");
+        }
+        ImGui.Separator();
+        ImGui.TextDisabled("Someone said your name. Probably innocent.");
+        ImGui.Checkbox("Mention marker", ref c.BeaconMentions);
+        ImGuiUtil.HelpText("Adds an @ marker to messages matching your character name or the nicknames below.");
+        ImGui.InputTextWithHint("Nicknames", "Comma-separated words or names", ref c.BeaconKeywords, 256);
+        ImGui.ColorEdit4("Mention color", ref c.BeaconMentionColor);
+        ImGui.TextWrapped("Matches your full character name or custom text, ignoring case. A match is not proof a message was directed at you.");
+        ImGui.Separator();
+        ImGui.Checkbox("Quiet mode", ref c.BeaconQuiet);
+        ImGuiUtil.HelpText("Mutes ChatBeacon's automatic social sounds without disabling messages, visual markers or PM windows.");
+        c.BeaconTellAudio ??= BeaconSoundChoice.Legacy(c.BeaconTellWav);
+        c.BeaconMentionAudio ??= BeaconSoundChoice.Legacy(c.BeaconMentionWav);
+        c.BeaconFriendAudio ??= BeaconSoundChoice.Legacy(c.BeaconFriendWav);
+        ImGui.Checkbox("Incoming tell sound", ref c.BeaconTellSound);
+        BeaconSoundEditor.Draw(c, plugin, "tell", c.BeaconTellAudio, 0);
+        ImGui.Separator();
+        ImGui.Checkbox("Mention sound", ref c.BeaconMentionSound);
+        BeaconSoundEditor.Draw(c, plugin, "mention", c.BeaconMentionAudio, 1);
+        ImGui.Separator();
+        ImGui.Checkbox("Friend message sound", ref c.BeaconFriendSound);
+        BeaconSoundEditor.Draw(c, plugin, "friend", c.BeaconFriendAudio, 2);
+        ImGui.Separator();
+        DrawConversationSounds();
+        ImGui.Separator();
+        ImGui.TextWrapped(plugin.Social.SoundStatus);
+        ImGui.TextWrapped("Test buttons work without enabling automatic alerts, including in quiet mode. Save to apply. Automatic alerts share a 2.5-second cooldown; tells take priority over mentions and friend alerts for the same message.");
+    }
+}

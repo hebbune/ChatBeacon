@@ -1,0 +1,17 @@
+name: ChatBeacon
+author: Infi, Anna; ChatBeacon contributors
+punchline: Professional yapper equipment.
+description: |-
+  An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.
+  Original chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.
+  Disable Chat 2 before loading this fork.
+repo_url: https://github.com/Infiziert90/ChatTwo
+changelog: |-
+  - New ChatBeacon icon and release preparation.
+  - MessagePack updated to 3.1.12; further dependency review required.
+  - Messenger bubbles, automatic PMs, themes and soft chimes retained.
+accepts_feedback: false
+tags:
+  - Social
+  - UI
+  - Chat
