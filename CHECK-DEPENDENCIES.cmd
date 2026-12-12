@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-powershell -NoProfile -File "%~dp0CHECK-DEPENDENCIES.ps1" > "%~dp0dependency-check.log" 2>&1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0CHECK-DEPENDENCIES.ps1" > "%~dp0dependency-check.log" 2>&1
 set "RESULT=%ERRORLEVEL%"
 type "%~dp0dependency-check.log"
 echo.
