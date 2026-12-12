@@ -161,7 +161,14 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                 ImGuiUtil.HelpText("Compact uses tighter bubbles and centered date/time dividers. Roomy adds more padding. Private PM pop-outs keep their own layout.");
                 ImGui.Checkbox("Sender names above bubbles", ref c.BeaconMessengerNamesAbove);
                 ImGui.Checkbox("Group consecutive messages", ref c.BeaconMessengerGroupMessages);
-                ImGuiUtil.HelpText("Names stay anchored to the left or right edge. Grouping shows a name only at the start of a run from the same sender and channel, or after a timestamp break. Turn both options off for the previous layout.");
+                if (c.BeaconMessengerGroupMessages)
+                {
+                    ImGui.Checkbox("Remember last sender on each side", ref c.BeaconMessengerRememberSide);
+                    ImGui.SliderInt("Repeat sender header after (minutes)", ref c.BeaconMessengerHeaderMinutes, 1, 5);
+                }
+                if (c.BeaconMessengerNamesAbove)
+                    ImGui.SliderInt("Sender header size", ref c.BeaconMessengerHeaderPercent, 65, 100, "%d%%");
+                ImGuiUtil.HelpText("Remember each side independently to avoid repeated names during rapid replies. Headers return for different senders, channels, timestamp breaks or after the selected interval. Smaller headers use a cached font; message text keeps its original size. Turn grouping and names-above off for the previous layout.");
                 if (c.BeaconCompactMessenger)
                 {
                     ImGui.Checkbox("Inline timestamps", ref c.BeaconInlineMessengerTimes);

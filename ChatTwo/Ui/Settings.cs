@@ -193,6 +193,8 @@ public sealed class SettingsWindow : Window
                           || Math.Abs(Mutable.FontSizeV2 - Plugin.Config.FontSizeV2) > 0.001
                           || Math.Abs(Mutable.BeaconInterfaceFontSize - Plugin.Config.BeaconInterfaceFontSize) > 0.001
                           || Math.Abs(Mutable.BeaconPmFontSize - Plugin.Config.BeaconPmFontSize) > 0.001
+                          || Mutable.BeaconMessengerHeaderPercent != Plugin.Config.BeaconMessengerHeaderPercent
+                          || Mutable.BeaconMessengerNamesAbove != Plugin.Config.BeaconMessengerNamesAbove
                           || Mutable.BeaconSeparatePmFontSize != Plugin.Config.BeaconSeparatePmFontSize
                           || Mutable.FontsEnabled != Plugin.Config.FontsEnabled;
         var italicStateChanged = Mutable.ItalicEnabled != Plugin.Config.ItalicEnabled;

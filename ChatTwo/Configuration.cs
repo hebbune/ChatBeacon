@@ -123,6 +123,9 @@ public class Configuration : IPluginConfiguration
     public bool BeaconCompactMessenger = true;
     public bool BeaconMessengerNamesAbove = true;
     public bool BeaconMessengerGroupMessages = true;
+    public bool BeaconMessengerRememberSide = true;
+    public int BeaconMessengerHeaderPercent = 80;
+    public int BeaconMessengerHeaderMinutes = 5;
     public bool BeaconCompactChannelLabels = true;
     public bool BeaconInlineMessengerTimes;
     public bool BeaconCustomBubbleColors;
@@ -273,6 +276,9 @@ public class Configuration : IPluginConfiguration
         BeaconCompactMessenger = other.BeaconCompactMessenger;
         BeaconMessengerNamesAbove = other.BeaconMessengerNamesAbove;
         BeaconMessengerGroupMessages = other.BeaconMessengerGroupMessages;
+        BeaconMessengerRememberSide = other.BeaconMessengerRememberSide;
+        BeaconMessengerHeaderPercent = other.BeaconMessengerHeaderPercent;
+        BeaconMessengerHeaderMinutes = other.BeaconMessengerHeaderMinutes;
         BeaconCompactChannelLabels = other.BeaconCompactChannelLabels;
         BeaconInlineMessengerTimes = other.BeaconInlineMessengerTimes;
         BeaconCustomBubbleColors = other.BeaconCustomBubbleColors;

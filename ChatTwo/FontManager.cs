@@ -24,6 +24,9 @@ public class FontManager
     private IFontHandle? PrivateAxis;
     private IFontHandle? PrivateAxisItalic;
     private bool privateFontActive;
+    private IFontHandle? SenderHeaderFont;
+    private IFontHandle? PrivateSenderHeaderFont;
+    private IFontHandle? activeSenderHeaderFont;
     public bool RebuildPending { get; set; }
     public int FontRevision { get; private set; }
 
@@ -42,9 +45,28 @@ public class FontManager
         return new MessageFontScope(this, previous, pushed);
     }
 
-    public IFontHandle MessageItalic => Plugin.Config.FontsEnabled
+    internal IDisposable? PushSenderHeaderFont()
+    {
+        var handle = privateFontActive ? PrivateSenderHeaderFont ?? SenderHeaderFont : SenderHeaderFont;
+        if (handle == null) return null;
+        var pushed = handle.Push();
+        var previous = activeSenderHeaderFont;
+        activeSenderHeaderFont = handle;
+        return new SenderHeaderScope(this, previous, pushed);
+    }
+
+    private sealed class SenderHeaderScope(FontManager owner, IFontHandle? previous, IDisposable pushed) : IDisposable
+    {
+        public void Dispose()
+        {
+            try { pushed.Dispose(); }
+            finally { owner.activeSenderHeaderFont = previous; }
+        }
+    }
+
+    public IFontHandle MessageItalic => activeSenderHeaderFont ?? (Plugin.Config.FontsEnabled
         ? (privateFontActive ? PrivateItalicFont ?? PrivateAxisItalic ?? AxisItalic : ItalicFont ?? AxisItalic)
-        : (privateFontActive ? PrivateAxisItalic ?? AxisItalic : AxisItalic);
+        : (privateFontActive ? PrivateAxisItalic ?? AxisItalic : AxisItalic));
 
     private sealed class MessageFontScope(FontManager owner, bool previous, IDisposable pushed) : IDisposable
     {
@@ -173,6 +195,9 @@ public class FontManager
         PrivateAxis?.Dispose();
         PrivateAxisItalic?.Dispose();
         PrivateFont = PrivateItalicFont = PrivateAxis = PrivateAxisItalic = null;
+        SenderHeaderFont?.Dispose();
+        PrivateSenderHeaderFont?.Dispose();
+        SenderHeaderFont = PrivateSenderHeaderFont = null;
         SetUpRanges();
         FontRevision++;
 
@@ -254,6 +279,27 @@ public class FontManager
                 if (cfg.ItalicEnabled)
                     PrivateItalicFont = BuildMergedFont(cfg.ItalicFontV2.FontId, SafeSize(cfg.ItalicFontV2.SizePt * ratio), cfg.JapaneseFontV2.FontId, jpSize, symbolSize);
             }
+        }
+
+        // Header fonts are built once per settings/font change, never in the
+        // message loop. Reuse the existing message font when set to 100%.
+        var headerRatio = Math.Clamp(Plugin.Config.BeaconMessengerHeaderPercent, 65, 100) / 100f;
+        if (Plugin.Config.BeaconMessengerNamesAbove && headerRatio < 1f)
+        {
+            var cfg = Plugin.Config;
+            float baseSize = cfg.FontsEnabled ? cfg.GlobalFontV2.SizePt : cfg.FontSizeV2;
+            IFontHandle Header(float size)
+            {
+                float scaled = MathF.Max(6f, size * headerRatio);
+                if (!cfg.FontsEnabled)
+                    return Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(scaled)));
+                float ratio = scaled / MathF.Max(1f, cfg.GlobalFontV2.SizePt);
+                return BuildMergedFont(cfg.GlobalFontV2.FontId, scaled, cfg.JapaneseFontV2.FontId,
+                    MathF.Max(6f, cfg.JapaneseFontV2.SizePt * ratio), MathF.Max(6f, cfg.SymbolsFontSizeV2 * ratio));
+            }
+            SenderHeaderFont = Header(baseSize);
+            if (cfg.BeaconSeparatePmFontSize)
+                PrivateSenderHeaderFont = Header(SafeSize(cfg.BeaconPmFontSize));
         }
     }
 

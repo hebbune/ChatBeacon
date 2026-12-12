@@ -10,6 +10,8 @@
 
 - Align separated sender names with the outer bubble edges, not their padded interiors. Right-side headers use measured rich-text group widths to correct small icon/text width discrepancies; narrow windows still wrap. Message bubble sizing is unchanged. Pending runtime visual verification.
 
+- Remember the last identifiable sender on each side of Messenger independently, with an optional 1–5 minute repeat interval and resets at channel/date/timestamp breaks, system messages and mentions. Use two local value-type records per render pass, no new database work or history scan. Add adjustable 65–100% sender header size (80% default) with cached font handles rebuilt only on font/settings changes. Pending compilation, visual and FPS testing.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.

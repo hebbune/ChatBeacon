@@ -136,9 +136,10 @@ internal sealed class BeaconMessenger
                 || tab.ExtraChatAll || tab.ExtraChatChannels.Count > 0;
             (ChatType Type, Guid Extra)? lastChannel = null;
             DateTimeOffset? lastTime = null;
-            Message? previousPlayer = null;
-            string? previousIdentity = null;
+            SenderRun incomingRun = default, outgoingRun = default;
+            bool previousWasPlayer = false;
             bool previousOutgoing = false;
+            int repeatMinutes = Math.Clamp(c.BeaconMessengerHeaderMinutes, 1, 5);
             float rowStart = ImGui.GetCursorPosX();
             for (int i = start; i < end; i++)
             {
@@ -150,6 +151,7 @@ internal sealed class BeaconMessenger
                     (message.Date - lastTime.Value).TotalMinutes >= 5);
                 if (timestampBreak)
                 {
+                    incomingRun = outgoingRun = default;
                     var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
                     bool showDate = newDay || !lastTime.HasValue;
                     if (compact && c.BeaconInlineMessengerTimes)
@@ -168,30 +170,39 @@ internal sealed class BeaconMessenger
                 {
                     bool outgoing = IsOutgoing(plugin, message);
                     var channelKey = (message.Code.Type, message.ExtraChatChannel);
-                    var identity = c.BeaconMessengerGroupMessages ? GroupIdentity(message, outgoing) : null;
-                    bool grouped = c.BeaconMessengerGroupMessages && previousPlayer != null &&
-                        identity != null && string.Equals(identity, previousIdentity, StringComparison.OrdinalIgnoreCase) &&
-                        previousOutgoing == outgoing && lastChannel == channelKey && !timestampBreak &&
-                        message.Date.ToLocalTime().Date == previousPlayer.Date.ToLocalTime().Date &&
-                        message.Date >= previousPlayer.Date && (message.Date - previousPlayer.Date).TotalMinutes < 5 &&
+                    // Reset both sides on a channel change, except the two directions of Tell.
+                    static ChatType GroupChannel(ChatType type) => type == ChatType.TellOutgoing ? ChatType.TellIncoming : type;
+                    if (lastChannel is { } last && (GroupChannel(last.Type) != GroupChannel(channelKey.Type) ||
+                        last.Extra != channelKey.Extra))
+                        incomingRun = outgoingRun = default;
+                    if (!c.BeaconMessengerRememberSide && previousWasPlayer && previousOutgoing != outgoing)
+                        incomingRun = outgoingRun = default;
+                    var run = outgoing ? outgoingRun : incomingRun;
+                    var identity = c.BeaconMessengerGroupMessages ? GroupIdentity(message, outgoing) : default;
+                    bool grouped = c.BeaconMessengerGroupMessages && identity.Kind != 0 &&
+                        run.Identity.Matches(identity) && run.Channel == channelKey &&
+                        message.Date >= run.LastMessage && time.Date == run.LastMessage.ToLocalTime().Date &&
+                        (message.Date - run.HeaderAt).TotalMinutes < repeatMinutes &&
                         !(c.BeaconMentions && plugin.Social.IsMention(message));
                     bool showChannel = !tab.BeaconConversation && (!compact ||
                         (mixed && c.BeaconCompactChannelLabels &&
                             (lastChannel != channelKey || (c.BeaconMessengerNamesAbove && !grouped))));
                     if (grouped && c.BeaconMessengerGroupMessages) showChannel = false;
-                    if (c.BeaconMessengerGroupMessages && !grouped && previousPlayer != null && !timestampBreak)
+                    if (c.BeaconMessengerGroupMessages && !grouped && previousWasPlayer && !timestampBreak)
                         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 3f : 6f));
                     DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact, showChannel, inlineTime, !grouped);
-                    previousPlayer = message;
-                    previousIdentity = identity;
+                    var nextRun = new SenderRun(identity, channelKey, message.Date, grouped ? run.HeaderAt : message.Date);
+                    if (outgoing) outgoingRun = nextRun;
+                    else incomingRun = nextRun;
+                    previousWasPlayer = true;
                     previousOutgoing = outgoing;
                     lastChannel = channelKey;
                 }
                 else
                 {
                     // System messages break a sender run.
-                    previousPlayer = null;
-                    previousIdentity = null;
+                    incomingRun = outgoingRun = default;
+                    previousWasPlayer = false;
                     lastChannel = null;
                     // Avoid giant bubbles for battle spam, loot and other system events.
                     float width = ImGui.GetContentRegionAvail().X;
@@ -312,23 +323,38 @@ internal sealed class BeaconMessenger
         return outgoing;
     }
 
-    private static string? GroupIdentity(Message message, bool outgoing)
+    // Value types: no interpolated identity strings or per-frame dictionaries.
+    private readonly record struct SenderIdentity(byte Kind, uint World, ulong Id, string? Name)
     {
-        // Outgoing tells carry the recipient's identity. Never group two
-        // different recipients simply because both messages were sent by us.
-        var linked = message.SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault()
-            ?? message.Sender.Where(c => c.Source == ChunkSource.Sender)
-                .Select(c => c.Link).OfType<PlayerPayload>().FirstOrDefault();
-        if (linked != null && !string.IsNullOrWhiteSpace(linked.PlayerName) && linked.World.RowId != 0)
-            return $"player:{linked.World.RowId}:{linked.PlayerName}";
+        public bool Matches(SenderIdentity other) => Kind != 0 && Kind == other.Kind &&
+            World == other.World && Id == other.Id &&
+            string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private readonly record struct SenderRun(SenderIdentity Identity, (ChatType Type, Guid Extra) Channel,
+        DateTimeOffset LastMessage, DateTimeOffset HeaderAt);
+
+    private static SenderIdentity GroupIdentity(Message message, bool outgoing)
+    {
+        // Outgoing non-Tells are already identified as the local player.
         if (outgoing && message.Code.Type != ChatType.TellOutgoing)
-            return $"self:{message.Receiver}";
-        var raw = BareSenderName(message.SenderSource.TextValue);
-        if (raw.Length == 0) return null;
-        // With no linked identity, keep the original sender and ID together.
-        // Avoid combining unknown cross-world players solely on a bare name.
-        if (message.ContentId != 0) return $"id:{message.ContentId}:{raw}";
-        return null;
+            return new SenderIdentity(1, 0, message.Receiver, null);
+        PlayerPayload? linked = null;
+        foreach (var payload in message.SenderSource.Payloads)
+            if (payload is PlayerPayload player) { linked = player; break; }
+        if (linked == null)
+            foreach (var chunk in message.Sender)
+                if (chunk.Source == ChunkSource.Sender && chunk.Link is PlayerPayload player)
+                { linked = player; break; }
+        if (linked != null && !string.IsNullOrWhiteSpace(linked.PlayerName) && linked.World.RowId != 0)
+            return new SenderIdentity(2, linked.World.RowId, 0, linked.PlayerName);
+        // Unknown senders must not be merged just because their names match.
+        if (message.ContentId != 0 && message.Code.Type != ChatType.TellOutgoing)
+        {
+            var raw = BareSenderName(message.SenderSource.TextValue);
+            if (raw.Length > 0) return new SenderIdentity(3, 0, message.ContentId, raw);
+        }
+        return default;
     }
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
@@ -346,12 +372,13 @@ internal sealed class BeaconMessenger
         float bodyWidth = Measure(message.Content);
         var label = message.Code.Type.Name();
         var sender = showSender ? DisplaySender(plugin, message, outgoing) : Array.Empty<Chunk>();
-        float headerWidth = Measure(sender);
         var itemSpacing = ImGui.GetStyle().ItemSpacing;
-        float TagWidth(string? value) => string.IsNullOrWhiteSpace(value) ? 0f :
-            ImGui.CalcTextSize(value.Trim()).X + itemSpacing.X;
-        if (sender.Count > 0)
+        float MeasureHeader()
         {
+            if (sender.Count == 0) return 0f;
+            float headerWidth = Measure(sender);
+            float TagWidth(string? value) => string.IsNullOrWhiteSpace(value) ? 0f :
+                ImGui.CalcTextSize(value.Trim()).X + itemSpacing.X;
             int flags = plugin.Social.Flags(message);
             var cfg = Plugin.Config;
             if (!PlayerUtil.ScreenshotMode)
@@ -365,22 +392,26 @@ internal sealed class BeaconMessenger
                 }
                 if (cfg.BeaconMentions && plugin.Social.IsMention(message)) headerWidth += TagWidth("@ ");
             }
+            return headerWidth;
         }
+        float headerWidth = 0f;
         // The sender header occupies its own row, independently of the
         // message width. Anchor it to the pane edge and use the rich renderer
         // so player links, world icons and social tags remain interactive.
         if (Plugin.Config.BeaconMessengerNamesAbove && sender.Count > 0)
         {
+            using var headerFont = plugin.FontManager.PushSenderHeaderFont();
+            float measuredHeaderWidth = MeasureHeader();
             // Align the outer edges, rather than adding the bubble's text
             // padding to the independent sender row. Short names are drawn
             // without wrapping; very narrow panes still wrap safely.
             float headerMax = MathF.Max(1f, avail);
             float fontSize = ImGui.GetFontSize();
             bool anonymous = PlayerUtil.ScreenshotMode;
-            bool singleLine = headerWidth + 4f <= headerMax;
-            float actualWidth = MathF.Ceiling(headerWidth);
+            bool singleLine = measuredHeaderWidth + 4f <= headerMax;
+            float actualWidth = MathF.Ceiling(measuredHeaderWidth);
             if (outgoing && headerWidths.TryGetValue(message.Id, out var cached) &&
-                cached.Estimate == headerWidth && cached.FontSize == fontSize &&
+                cached.Estimate == measuredHeaderWidth && cached.FontSize == fontSize &&
                 cached.Anonymous == anonymous)
             {
                 actualWidth = cached.Width;
@@ -410,7 +441,7 @@ internal sealed class BeaconMessenger
                         if (float.IsFinite(measured) && measured > 0f)
                         {
                             if (headerWidths.Count >= 1024) headerWidths.Clear();
-                            headerWidths[message.Id] = (headerWidth, fontSize, anonymous, measured);
+                            headerWidths[message.Id] = (measuredHeaderWidth, fontSize, anonymous, measured);
                         }
                     }
                 }
@@ -418,8 +449,9 @@ internal sealed class BeaconMessenger
             }
             ImGui.SetCursorPosX(headerRowX);
             sender = Array.Empty<Chunk>();
-            headerWidth = 0f;
         }
+        else if (sender.Count > 0)
+            headerWidth = MeasureHeader();
         float labelWidth = showChannel ? ImGui.CalcTextSize(label).X + 4f : 0f;
         float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
