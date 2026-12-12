@@ -190,9 +190,14 @@ internal sealed class BeaconArchiveWindow(Plugin plugin) : Window("ChatBeacon | 
         using var font = plugin.FontManager.PushMessageFont(true);
         foreach (var entry in page.Entries)
         {
-            ImGui.TextColored(Plugin.Config.BeaconAccent,
+            var nameColor = entry.Outgoing
+                ? plugin.Social.NameColor(self.Name.TextValue, self.HomeWorld.RowId)
+                : plugin.Social.NameColor(chosen.Name, chosen.World);
+            ImGui.TextColored(nameColor ?? Plugin.Config.BeaconAccent,
                 (entry.Outgoing ? "You" : chosen.Name) + "  ·  " + entry.Date.ToLocalTime().ToString("g"));
-            ImGui.TextWrapped(entry.Text);
+            using (ImRaii.PushColor(ImGuiCol.Text, Plugin.Config.BeaconMessageTextColor,
+                Plugin.Config.BeaconSeparateMessageColor))
+                ImGui.TextWrapped(entry.Text);
             ImGui.Spacing();
         }
         if (page.Entries.Length == 0) ImGui.TextDisabled("No saved messages on this page.");
