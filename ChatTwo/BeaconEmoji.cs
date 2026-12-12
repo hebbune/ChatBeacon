@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace ChatTwo;
 
 /// <summary>Curated, static, standard smileys; original artwork loaded from the pinned Twemoji CDN.</summary>
@@ -44,8 +42,13 @@ internal static class BeaconEmoji
     internal static string? Resolve(string shortcode)
     {
         if (Regular.ContainsKey(shortcode)) return Prefix + shortcode;
-        if (shortcode.StartsWith("bttv_", StringComparison.Ordinal)) shortcode = shortcode[5..];
-        return EmoteCache.Exists(shortcode) ? shortcode : null;
+        if (shortcode.StartsWith("bttv_", StringComparison.OrdinalIgnoreCase)) shortcode = shortcode[5..];
+        if (EmoteCache.Exists(shortcode)) return shortcode;
+        // Exact spelling wins; otherwise accept an unambiguous case-insensitive match.
+        // BetterTTV has codes such as Hello as well as lowercase words.
+        if (EmoteCache.State != EmoteCache.LoadingState.Done) return null;
+        var matches = EmoteCache.SortedCodeArray.Where(k => string.Equals(k, shortcode, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     internal static bool CanRender(TextChunk text, string code)
@@ -57,7 +60,8 @@ internal static class BeaconEmoji
             var shortcode = value[1..^1];
             if (Plugin.Config.BlockedEmotes.Contains(shortcode)) return false;
             return TryRegular(code, out _) ? code == Prefix + shortcode :
-                shortcode == code || shortcode == "bttv_" + code;
+                string.Equals(shortcode, code, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(shortcode, "bttv_" + code, StringComparison.OrdinalIgnoreCase);
         }
         return Plugin.Config.BeaconLegacyBareEmotes && !TryRegular(code, out _);
     }
