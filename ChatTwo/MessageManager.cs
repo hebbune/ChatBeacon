@@ -338,6 +338,50 @@ public class MessageManager : IAsyncDisposable
             IncomingTellPopouts.Enqueue(message);
     }
 
+    // Called only on the UI thread after an explicit archive selection.
+    internal string OpenArchivedConversation(ulong receiver, string name, uint worldId, Message[] history)
+    {
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
+            Sheets.IsInForay() || receiver == 0 || Plugin.PlayerState.ContentId != receiver)
+            return "The current character or game state changed. Reopen the archive.";
+        if (Plugin.SettingsWindow.IsOpen) return "Close settings before opening a conversation.";
+        if (string.IsNullOrWhiteSpace(name) || !Sheets.WorldSheet.TryGetRow(worldId, out var world) || !world.IsPublic)
+            return "This saved character's world is no longer available for replies.";
+
+        lock (AutoTellTabLock)
+        {
+            var tabs = Plugin.Config.Tabs;
+            var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
+                t.TellTarget.World == worldId && string.Equals(t.TellTarget.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (conversation == null)
+            {
+                if (tabs.Count(t => t.BeaconConversation) >= 200)
+                    return "Conversation list is full. Remove an old conversation tab first; saved history stays in the database.";
+                conversation = TabsUtil.VanillaTellExclusive;
+                conversation.Name = name + " @ " + world.Name.ExtractText();
+                conversation.BeaconConversation = true;
+                conversation.AllSenderMessages = false;
+                conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(name, worldId, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
+                conversation.SupportsInput = true;
+                conversation.UnhideOnActivity = true;
+                conversation.IndependentHide = true;
+                conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
+                conversation.HideInBattle = Plugin.Config.HideInBattle;
+                conversation.PopOut = false;
+                tabs.Add(conversation);
+            }
+            conversation.Messages.AddSortPrune(history.Where(m => m.Receiver == receiver && conversation.Matches(m)), MessageDisplayLimit);
+            conversation.LastActivity = Environment.TickCount64;
+            conversation.Unread = 0;
+            if (conversation.PopOut)
+                Plugin.ChatLog.RevealArchivedPopout(conversation.Identifier);
+            else
+                Plugin.ChatLog.ChangeTab(tabs.IndexOf(conversation));
+        }
+        Plugin.SaveConfig();
+        return "";
+    }
+
     private Tab[] SnapshotTabs()
     {
         lock (AutoTellTabLock) return Plugin.Config.Tabs.ToArray();
