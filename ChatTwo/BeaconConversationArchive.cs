@@ -131,6 +131,41 @@ internal static class BeaconConversationArchive
         return new Page(results.ToArray(), older);
     }
 
+    // Restore a single conversation independently of the global chat history limit.
+    // Find all stored encodings of the same linked name/world before applying LIMIT.
+    internal static Message[] ReadConversation(string path, ulong receiver, string name, uint world, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var db = Open(path);
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = @"SELECT DISTINCT SenderSource FROM messages
+            WHERE Receiver = $receiver AND Deleted = false AND ChatType IN ($incoming, $outgoing)";
+        BindReceiver(cmd, receiver);
+        var blobs = new List<byte[]>();
+        using (var reader = cmd.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                token.ThrowIfCancellationRequested();
+                if (reader.IsDBNull(0)) continue;
+                try
+                {
+                    var blob = reader.GetFieldValue<byte[]>(0);
+                    var sender = MessagePackSerializer.Deserialize<SeString>(blob, MessageStore.MsgPackOptions);
+                    if (sender.Payloads.OfType<PlayerPayload>().Any(p => p.World.RowId == world &&
+                        string.Equals(p.PlayerName, name, StringComparison.OrdinalIgnoreCase)))
+                        blobs.Add(blob);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Preserve unreadable records; the archive can still recover other messages.
+                }
+            }
+        }
+        if (blobs.Count == 0) return [];
+        return ReadRecent(path, receiver, new Contact(name, world, 0, 0, blobs.ToArray()), token);
+    }
+
     internal static Message[] ReadRecent(string path, ulong receiver, Contact contact, CancellationToken token)
     {
         using var db = Open(path);
