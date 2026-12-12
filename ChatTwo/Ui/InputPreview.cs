@@ -186,7 +186,7 @@ public partial class InputPreview : Window
         if (chunk is not TextChunk text)
             return;
 
-        if (chunk.Link is EmotePayload emotePayload && Plugin.Config.ShowEmotes)
+        if (chunk.Link is EmotePayload emotePayload && BeaconEmoji.CanRender(text, emotePayload.Code))
         {
             var emoteSize = ImGui.CalcTextSize("W");
             emoteSize = emoteSize with { Y = emoteSize.X } * 1.5f;
@@ -207,7 +207,7 @@ public partial class InputPreview : Window
                 if (ImGui.IsItemHovered())
                     ImGuiUtil.Tooltip(emotePayload.Code);
 
-                CursorPosition += emotePayload.Code.Length;
+                CursorPosition += text.Content.Length;
                 return;
             }
         }
@@ -225,8 +225,8 @@ public partial class InputPreview : Window
                 CursorPosition += "<item>".Length;
             else if (text.Link is MapLinkPayload)
                 CursorPosition += "<flag>".Length;
-            else if (text.Link is EmotePayload emote)
-                CursorPosition += emote.Code.Length;
+            else if (text.Link is EmotePayload)
+                CursorPosition += text.Content.Length;
             else if (text.Link is UriPayload)
                 CursorPosition += text.Content.Length;
 
