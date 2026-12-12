@@ -72,6 +72,11 @@ internal sealed class BeaconMessenger
                 ImGui.TextDisabled($"{start - first + 1}-{end - first} of {count - first} messages");
                 ImGui.Separator();
             }
+            bool compact = c.BeaconCompactMessenger;
+            // A dedicated Party/FC/etc. tab already tells the user which channel it is.
+            bool mixed = tab.SelectedChannels.Keys.Count(t =>
+                new ChatCode((XivChatType)t, (XivChatRelationKind)0, (XivChatRelationKind)0).IsPlayerMessage()
+                || t == ChatType.PvpTeam) > 1 || tab.ExtraChatAll || tab.ExtraChatChannels.Count > 0;
             DateTimeOffset? lastTime = null;
             float rowStart = ImGui.GetCursorPosX();
             for (int i = start; i < end; i++)
@@ -79,14 +84,25 @@ internal sealed class BeaconMessenger
                 var message = messages[i];
                 var time = message.Date.ToLocalTime();
                 bool newDay = lastTime.HasValue && time.Date != lastTime.Value.ToLocalTime().Date;
+                string? inlineTime = null;
                 if (tab.DisplayTimestamp && (!lastTime.HasValue || newDay ||
                     (message.Date - lastTime.Value).TotalMinutes >= 5))
                 {
                     var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
-                    if (newDay || time.Date != DateTime.Today) stamp = time.ToString("d") + "  ·  " + stamp;
-                    ImGui.SetCursorPosX(rowStart + MathF.Max(0f, (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(stamp).X) / 2f));
-                    ImGui.TextDisabled(stamp);
-                    ImGui.SetCursorPosX(rowStart);
+                    // Compact mode uses a short inline time; show a date only at a day boundary.
+                    bool showDate = newDay || (!lastTime.HasValue && time.Date != DateTime.Today);
+                    if (compact)
+                    {
+                        inlineTime = stamp;
+                        if (showDate) ImGui.TextDisabled(time.ToString("d"));
+                    }
+                    else
+                    {
+                        if (showDate) stamp = time.ToString("d") + "  ·  " + stamp;
+                        ImGui.SetCursorPosX(rowStart + MathF.Max(0f, (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(stamp).X) / 2f));
+                        ImGui.TextDisabled(stamp);
+                        ImGui.SetCursorPosX(rowStart);
+                    }
                     lastTime = message.Date;
                 }
 
@@ -99,12 +115,18 @@ internal sealed class BeaconMessenger
                         (message.Code.Type != ChatType.TellIncoming &&
                             (message.Code.Source == XivChatRelationKind.LocalPlayer ||
                              (message.Receiver != 0 && message.ContentId == message.Receiver)));
-                    DrawBubble(plugin, tab, message, chunks, handler, outgoing);
+                    DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact,
+                        !tab.BeaconConversation && (!compact || (mixed && c.BeaconCompactChannelLabels)), inlineTime);
                 }
                 else
                 {
                     // Avoid giant bubbles for battle spam, loot and other system events.
                     float width = ImGui.GetContentRegionAvail().X;
+                    if (inlineTime != null)
+                    {
+                        ImGui.TextDisabled(inlineTime);
+                        if (width > ImGui.CalcTextSize(inlineTime).X + ImGui.GetFontSize() * 2) ImGui.SameLine();
+                    }
                     if (message.Sender.Count > 0)
                     {
                         chunks.DrawChunks(message.Sender, true, handler, width);
@@ -148,20 +170,39 @@ internal sealed class BeaconMessenger
     }
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
-        PayloadHandler handler, bool outgoing)
+        PayloadHandler handler, bool outgoing, bool compact, bool showChannel, string? inlineTime)
     {
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
-        float padX = MathF.Min(9f, avail * .12f), padY = 5f;
-        var text = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
-        if (string.IsNullOrWhiteSpace(text)) text = " ";
+        float padX = MathF.Min(compact ? 5f : 9f, avail * .12f), padY = compact ? 2f : 5f;
+        float Measure(IEnumerable<Chunk> parts) => parts.Sum(part => part is IconChunk
+            ? ImGui.GetFontSize() : ImGui.CalcTextSize(part.StringValue()).X);
+        float bodyWidth = Measure(message.Content);
         var label = message.Code.Type.Name();
-        var sender = string.Concat(message.Sender.Select(chunk => chunk.StringValue()));
-        float headerWidth = ImGui.CalcTextSize(sender).X;
-        float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .84f));
-        float minWidth = MathF.Min(maxWidth, 48f);
-        float width = Math.Clamp(MathF.Max(ImGui.CalcTextSize(text).X,
-            MathF.Max(headerWidth + 48f, ImGui.CalcTextSize(label).X)) + padX * 2 + 6f, minWidth, maxWidth);
+        float headerWidth = Measure(message.Sender);
+        if (message.Sender.Count > 0)
+        {
+            int flags = plugin.Social.Flags(message);
+            var cfg = Plugin.Config;
+            if (!PlayerUtil.ScreenshotMode)
+            {
+                if (cfg.BeaconFriends && (flags & 8) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconFriendSymbol ?? "").X + 4f;
+                if (cfg.BeaconSync)
+                {
+                    if ((flags & 1) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconLightlessSymbol ?? "").X + 4f;
+                    if ((flags & 2) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconPlayerSyncSymbol ?? "").X + 4f;
+                    if ((flags & 4) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconSnowcloakSymbol ?? "").X + 4f;
+                }
+                if (cfg.BeaconMentions && plugin.Social.IsMention(message)) headerWidth += ImGui.CalcTextSize("@ ").X + 4f;
+            }
+        }
+        float labelWidth = showChannel ? ImGui.CalcTextSize(label).X + 4f : 0f;
+        float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
+        float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
+        float minWidth = MathF.Min(maxWidth, compact ? 24f : 48f);
+        float desired = compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 12f
+            : MathF.Max(bodyWidth, MathF.Max(headerWidth, labelWidth)) + 6f;
+        float width = Math.Clamp(desired + padX * 2, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
         var row = ImGui.GetCursorScreenPos();
         var top = row + new Vector2(offset, 0);
@@ -180,12 +221,38 @@ internal sealed class BeaconMessenger
                 ImGui.BeginGroup();
                 try
                 {
-                    // Render channel names and original sender chunks (including player links).
-                    ImGui.TextDisabled(label);
+                    // Inline when there is room; the existing rich chunk renderer wraps to the bubble edge.
+                    void ContinueInline()
+                    {
+                        if (!compact) return;
+                        // GetItemRectMax refers to the last rendered item/group. Do not start a new
+                        // inline segment against the bubble's right edge in narrow windows.
+                        if (right - ImGui.GetItemRectMax().X >= ImGui.GetFontSize() * 2f + 4f)
+                            ImGui.SameLine(0f, 4f);
+                    }
+                    if (inlineTime != null)
+                    {
+                        ImGui.TextDisabled(inlineTime);
+                        ContinueInline();
+                    }
+                    if (showChannel)
+                    {
+                        // Wrap the channel label as well, instead of overflowing in tiny chat windows.
+                        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(1f, right - ImGui.GetCursorScreenPos().X));
+                        try { ImGui.TextDisabled(label); }
+                        finally { ImGui.PopTextWrapPos(); }
+                        ContinueInline();
+                    }
                     if (message.Sender.Count > 0)
                     {
-                        plugin.Social.DrawTags(message, handler, chunks, inner);
-                        chunks.DrawChunks(message.Sender, true, handler, inner, right);
+                        ImGui.BeginGroup();
+                        try
+                        {
+                            plugin.Social.DrawTags(message, handler, chunks, inner);
+                            chunks.DrawChunks(message.Sender, true, handler, inner, right);
+                        }
+                        finally { ImGui.EndGroup(); }
+                        ContinueInline();
                     }
                     chunks.DrawChunks(message.Content.Count > 0 ? message.Content :
                         new List<Chunk> { new TextChunk(ChunkSource.Content, null, " ") }, true, handler, inner, right);
@@ -205,7 +272,9 @@ internal sealed class BeaconMessenger
             message.Sender.All(c => c.Link == null) && ImGui.IsWindowHovered() &&
             ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
             ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));
-        ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + 3f));
-        ImGui.Dummy(new Vector2(1f, 1f));
+        ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + (compact ? 1f : 3f)));
+        // Register the row's end without adding another normal item-spacing gap.
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
+            ImGui.Dummy(new Vector2(1f, 1f));
     }
 }
