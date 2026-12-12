@@ -22,6 +22,42 @@ internal sealed class BeaconMessenger
                 ? Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, .35f) with { W = .90f }
                 : c.BeaconControlColor with { W = .85f });
 
+    // Center within the message pane, not the whole window (which includes the sidebar).
+    internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact)
+    {
+        var day = localTime.Date == DateTime.Today ? "Today" :
+            localTime.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : localTime.ToString("d");
+        var time = localTime.ToString("t", Plugin.Config.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
+        var label = includeDate ? (includeTime ? day + "  ·  " + time : day) : time;
+        var startX = ImGui.GetCursorPosX();
+        float avail = ImGui.GetContentRegionAvail().X;
+        if (avail <= 1f) return;
+        var size = ImGui.CalcTextSize(label);
+        float gap = compact ? 2f : 4f;
+        if (avail < size.X)
+        {
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
+                ImGui.TextWrapped(label);
+            return;
+        }
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + gap);
+        var start = ImGui.GetCursorScreenPos();
+        float offset = (avail - size.X) * .5f;
+        var draw = ImGui.GetWindowDrawList();
+        float y = start.Y + size.Y * .5f;
+        float inset = 5f, lineGap = 9f;
+        uint color = ImGui.GetColorU32(ImGuiCol.Separator);
+        if (offset > inset + lineGap + 4f)
+        {
+            draw.AddLine(new Vector2(start.X + inset, y), new Vector2(start.X + offset - lineGap, y), color);
+            draw.AddLine(new Vector2(start.X + offset + size.X + lineGap, y), new Vector2(start.X + avail - inset, y), color);
+        }
+        ImGui.SetCursorPosX(startX + offset);
+        ImGui.TextDisabled(label);
+        ImGui.SetCursorPosX(startX);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + gap);
+    }
+
     internal void Draw(Plugin plugin, Tab tab, ChunkHandler chunks, PayloadHandler handler, bool switchedTab)
     {
         var c = Plugin.Config;
@@ -97,20 +133,13 @@ internal sealed class BeaconMessenger
                     (message.Date - lastTime.Value).TotalMinutes >= 5))
                 {
                     var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
-                    // Compact mode uses a short inline time; show a date only at a day boundary.
-                    bool showDate = newDay || (!lastTime.HasValue && time.Date != DateTime.Today);
-                    if (compact)
+                    bool showDate = newDay || !lastTime.HasValue;
+                    if (compact && c.BeaconInlineMessengerTimes)
                     {
                         inlineTime = stamp;
-                        if (showDate) ImGui.TextDisabled(time.ToString("d"));
+                        if (showDate) DrawTimeDivider(time, true, false, true);
                     }
-                    else
-                    {
-                        if (showDate) stamp = time.ToString("d") + "  ·  " + stamp;
-                        ImGui.SetCursorPosX(rowStart + MathF.Max(0f, (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(stamp).X) / 2f));
-                        ImGui.TextDisabled(stamp);
-                        ImGui.SetCursorPosX(rowStart);
-                    }
+                    else DrawTimeDivider(time, showDate, true, compact);
                     lastTime = message.Date;
                 }
 
@@ -185,9 +214,12 @@ internal sealed class BeaconMessenger
     {
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
-        float padX = MathF.Min(compact ? 5f : 9f, avail * .12f), padY = compact ? 2f : 5f;
-        float Measure(IEnumerable<Chunk> parts) => parts.Sum(part => part is IconChunk
-            ? ImGui.GetFontSize() : ImGui.CalcTextSize(part.StringValue()).X);
+        float padX = MathF.Min(compact ? 7f : 10f, avail * .12f), padY = compact ? 2f : 5f;
+        float Measure(IEnumerable<Chunk> parts) => parts.Sum(part =>
+            part is IconChunk ? ImGui.GetFontSize() :
+            part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
+                ? ImGui.CalcTextSize("W").X * 1.5f
+                : ImGui.CalcTextSize(part.StringValue()).X);
         float bodyWidth = Measure(message.Content);
         var label = message.Code.Type.Name();
         float headerWidth = Measure(message.Sender);
@@ -211,7 +243,7 @@ internal sealed class BeaconMessenger
         float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
         float minWidth = MathF.Min(maxWidth, compact ? 24f : 48f);
-        float desired = compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 12f
+        float desired = compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 18f
             : MathF.Max(bodyWidth, MathF.Max(headerWidth, labelWidth)) + 6f;
         float width = Math.Clamp(desired + padX * 2, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
@@ -233,18 +265,18 @@ internal sealed class BeaconMessenger
                 try
                 {
                     // Inline when there is room; the existing rich chunk renderer wraps to the bubble edge.
-                    void ContinueInline()
+                    void ContinueInline(float nextWidth)
                     {
                         if (!compact) return;
-                        // GetItemRectMax refers to the last rendered item/group. Do not start a new
-                        // inline segment against the bubble's right edge in narrow windows.
-                        if (right - ImGui.GetItemRectMax().X >= ImGui.GetFontSize() * 2f + 4f)
+                        // A short reply (e.g. LOL) needs only its real width, not two full font heights.
+                        float needed = Math.Clamp(nextWidth, 1f, ImGui.GetFontSize() * 2f);
+                        if (right - ImGui.GetItemRectMax().X >= needed + 5f)
                             ImGui.SameLine(0f, 4f);
                     }
                     if (inlineTime != null)
                     {
                         ImGui.TextDisabled(inlineTime);
-                        ContinueInline();
+                        ContinueInline(showChannel ? labelWidth : headerWidth > 0 ? headerWidth : bodyWidth);
                     }
                     if (showChannel)
                     {
@@ -252,7 +284,7 @@ internal sealed class BeaconMessenger
                         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(1f, right - ImGui.GetCursorScreenPos().X));
                         try { ImGui.TextDisabled(label); }
                         finally { ImGui.PopTextWrapPos(); }
-                        ContinueInline();
+                        ContinueInline(headerWidth > 0 ? headerWidth : bodyWidth);
                     }
                     if (message.Sender.Count > 0)
                     {
@@ -263,7 +295,7 @@ internal sealed class BeaconMessenger
                             chunks.DrawChunks(message.Sender, true, handler, inner, right);
                         }
                         finally { ImGui.EndGroup(); }
-                        ContinueInline();
+                        ContinueInline(bodyWidth);
                     }
                     chunks.DrawChunks(message.Content.Count > 0 ? message.Content :
                         new List<Chunk> { new TextChunk(ChunkSource.Content, null, " ") }, true, handler, inner, right);
@@ -283,7 +315,7 @@ internal sealed class BeaconMessenger
             message.Sender.All(c => c.Link == null) && ImGui.IsWindowHovered() &&
             ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
             ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));
-        ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + (compact ? 1f : 3f)));
+        ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + (compact ? 2f : 4f)));
         // Register the row's end without adding another normal item-spacing gap.
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
             ImGui.Dummy(new Vector2(1f, 1f));
