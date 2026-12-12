@@ -229,7 +229,7 @@ public partial class ChatLog : Window, IChatWindow
         var height = ImGui.GetContentRegionAvail().Y - ImGui.CalcTextSize("A").Y * 2 - ImGui.GetStyle().ItemSpacing.Y - ImGui.GetStyle().FramePadding.Y * 2;
 
         if (Plugin.Config.BeaconShowMessageLength)
-            height -= InputHandler.MessageLengthBarHeight;
+            height -= global::ChatTwo.Ui.Handler.InputHandler.MessageLengthBarHeight;
 
         if (supportsInputPreview && Plugin.Config.PreviewPosition is PreviewPosition.Inside)
             height -= Plugin.InputPreview.PreviewHeight;
