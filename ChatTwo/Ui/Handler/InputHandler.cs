@@ -106,6 +106,13 @@ public class InputHandler
             }
             var inputActive = ImGui.IsItemActive();
             InputFocused = isChatEnabled && inputActive;
+            if (InputFocused && ImGui.IsItemActivated())
+            {
+                if (MainWindow is Popout popout)
+                    Plugin.ChatLog.RememberPrivateInput(popout);
+                else
+                    Plugin.ChatLog.PreferMainInput();
+            }
 
             var tooltipDraw = Plugin.Config.PreviewPosition is PreviewPosition.Tooltip && Plugin.InputPreview.IsDrawable;
             if (tooltipDraw && ImGui.IsItemHovered())

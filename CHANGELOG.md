@@ -18,6 +18,8 @@
 
 - Split the crowded settings pages into focused sidebar sections for layout, sender names/worlds, per-channel layouts, bubbles, theme, tags, private messages and sounds. Search matches common setting keywords as well as section names; switching pages returns to the top. Settings header now reads the actual manifest version instead of a hardcoded 0.2.22. Existing configuration values and save behavior are unchanged. Pending in-game verification.
 
+- Remember the last explicitly selected private-message window for ordinary Enter activation, with an opt-out in Private messages settings. Main chat interaction, explicit channel shortcuts, hidden/closed PMs and logout clear priority. Incoming tells do not select the window. Focus changes do not alter recipient routing. Pending in-game keyboard and focus verification before publishing.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.

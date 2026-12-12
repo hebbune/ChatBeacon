@@ -168,7 +168,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         5 => "bubble rounding corners hover background incoming outgoing",
         6 => "palette accent opacity transparency glow outline presets lavender ocean rose amber",
         7 => "heart friend lightless playersync snowcloak symbol badge marker social",
-        8 => "pm tell conversation history restore window close reopen automatic popout archive",
+        8 => "pm tell conversation history restore window close reopen automatic popout archive enter focus keyboard priority",
         9 => "notification ding alert audio wav mp3 chime linkshell fc party",
         10 => "individual per person mute tell pm notification ding audio",
         _ => ""
@@ -342,6 +342,8 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.TextColored(c.BeaconAccent, "Conversations and pop-outs");
             ImGui.Checkbox("Separate conversation list", ref c.BeaconConversationList);
             ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out. Private chats restore saved tells independently of the general chat history limit; use Find conversations for older history.");
+            ImGui.Checkbox("Enter returns to last active PM window", ref c.BeaconPreferPrivateInput);
+            ImGuiUtil.HelpText("After sending a PM, press Enter again to type in that same window. Click the main chat or use a channel shortcut to switch back. Incoming messages never select a PM automatically.");
             ImGui.Checkbox("Messenger-style PM windows", ref c.BeaconMessengerPrivateLayout);
             ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. The main chat's Messenger layout is controlled separately under Chat layout. If Messenger is selected there, all ordinary channel windows use bubbles even when this private-window option is off.");
             ImGui.Checkbox("Automatically pop out incoming tells", ref c.BeaconAutoTellPopouts);

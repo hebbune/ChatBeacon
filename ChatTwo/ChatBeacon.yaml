@@ -27,6 +27,7 @@ changelog: |-
   - Optional own-name hiding in Hybrid (off by default), and world display for linked same-world players.
   - More reliable input channel initialization after reload and standalone channel commands.
   - Reorganized settings into focused, keyword-searchable sidebar pages.
+  - Optional Enter-key priority for the last explicitly active private-message window; main chat clicks and channel shortcuts restore main-chat input.
 accepts_feedback: false
 tags:
   - Social

@@ -20,6 +20,32 @@ public class Popout : Window, IChatWindow
     private readonly Tab Tab;
     internal bool IsFor(Tab tab) => ReferenceEquals(Tab, tab);
     private bool privateColorPushed;
+    private long lastInputFrame = -2;
+
+    internal bool DrewInputInFrame(long frame) => lastInputFrame == frame;
+    internal bool CanResumeInput(long frame) =>
+        Tab.BeaconConversation && Tab.PopOut && Tab.SupportsInput && !Tab.InputDisabled &&
+        Tab.TellTarget.IsSet() && IsOpen && Collapsed != true &&
+        lastInputFrame >= frame - 1 &&
+        Plugin.Config.Tabs.Contains(Tab) && Plugin.ClientState.IsLoggedIn &&
+        !Plugin.ClientState.IsPvP && !PlayerUtil.ScreenshotMode &&
+        !(Plugin.Config.HideWhenUiHidden && Plugin.GameGui.GameUiHidden);
+
+    internal void CancelInputRequest()
+    {
+        InputHandler.Activate = false;
+        InputHandler.FocusedPreview = false;
+    }
+
+    internal void RequestInput()
+    {
+        // If the text box is already active, Enter belongs to that input
+        // (send), not to a second focus request.
+        if (InputHandler.InputFocused) return;
+        InputHandler.Activate = true;
+        LastActivityTime = Environment.TickCount64;
+        InputHandler.LastActivityTime = LastActivityTime;
+    }
     internal void Reveal()
     {
         LastActivityTime = Environment.TickCount64;
@@ -118,6 +144,13 @@ public class Popout : Window, IChatWindow
         LastWindowPos = ImGui.GetWindowPos();
         if (Tab.BeaconConversation)
         {
+            if (Tab.SupportsInput && !Tab.InputDisabled)
+            {
+                lastInputFrame = Plugin.ChatLog.InputFocusFrame;
+                if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows) && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                    Plugin.ChatLog.RememberPrivateInput(this);
+                if (InputHandler.Activate) ImGui.SetWindowFocus();
+            }
             if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) Tab.Unread = 0;
             var contentStart = ImGui.GetCursorScreenPos();
             BeaconTheme.DrawGlow(Plugin.Config, contentStart - new Vector2(2), contentStart + ImGui.GetContentRegionAvail() + new Vector2(2));

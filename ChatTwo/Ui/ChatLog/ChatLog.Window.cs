@@ -47,6 +47,44 @@ public partial class ChatLog : Window, IChatWindow
     public readonly List<bool> PopOutDocked = [];
     public readonly HashSet<Guid> PopOutWindows = [];
     private readonly Dictionary<Guid, Popout> activePopouts = new();
+    private Popout? preferredPrivateInput;
+    internal long InputFocusFrame { get; private set; }
+
+    internal void RememberPrivateInput(Popout window)
+    {
+        if (!Plugin.Config.BeaconPreferPrivateInput || !window.CanResumeInput(InputFocusFrame)) return;
+        if (!ReferenceEquals(preferredPrivateInput, window))
+            preferredPrivateInput?.CancelInputRequest();
+        preferredPrivateInput = window;
+        InputHandler.Activate = false;
+        InputHandler.FocusedPreview = false;
+    }
+
+    internal void PreferMainInput()
+    {
+        preferredPrivateInput?.CancelInputRequest();
+        preferredPrivateInput = null;
+    }
+
+    private bool TryResumePrivateInput(ChatActivatedArgs args)
+    {
+        // Only the ordinary open-chat activation is redirected. Explicit
+        // channel/reply shortcuts, slash-command activation and native tells
+        // keep their original main-chat semantics.
+        if (args.ChannelSwitchInfo.Channel != null || args.ChannelSwitchInfo.Text != null ||
+            !string.IsNullOrEmpty(args.Input) || !string.IsNullOrEmpty(args.AddIfNotPresent) ||
+            args.TellSpecial || args.TellTarget != null || args.TellReason != null)
+            return false;
+        if (Plugin.Config.BeaconPreferPrivateInput && preferredPrivateInput is { } window &&
+            window.CanResumeInput(InputFocusFrame))
+        {
+            InputHandler.Activate = false;
+            InputHandler.FocusedPreview = false;
+            window.RequestInput();
+            return true;
+        }
+        return false;
+    }
 
     internal void RevealArchivedPopout(Guid id)
     {
@@ -55,6 +93,8 @@ public partial class ChatLog : Window, IChatWindow
 
     internal void ForgetPopout(Guid id)
     {
+        if (activePopouts.TryGetValue(id, out var window) && ReferenceEquals(preferredPrivateInput, window))
+            PreferMainInput();
         PopOutWindows.Remove(id);
         activePopouts.Remove(id);
     }
@@ -97,6 +137,7 @@ public partial class ChatLog : Window, IChatWindow
 
     private void Logout(int _, int __)
     {
+        PreferMainInput();
         Plugin.MessageManager.ClearAllTabs();
     }
 
@@ -107,6 +148,8 @@ public partial class ChatLog : Window, IChatWindow
 
     public unsafe void Activated(ChatActivatedArgs args)
     {
+        if (TryResumePrivateInput(args)) return;
+        PreferMainInput();
         Plugin.Functions.Chat.EnsureInitialChannel();
         TellSpecial = args.TellSpecial;
 
@@ -246,6 +289,7 @@ public partial class ChatLog : Window, IChatWindow
     }
 
     public void ChangeTab(int index) {
+        PreferMainInput();
         Plugin.WantedTab = index;
         InputHandler.LastActivityTime = InputHandler.FrameTime;
     }
@@ -260,6 +304,7 @@ public partial class ChatLog : Window, IChatWindow
 
     private void TabSwitched(Tab newTab, Tab previousTab)
     {
+        PreferMainInput();
         // Use the fixed channel if set by the user, or set it to the current tabs channel if this tab wasn't accessed before
         if (newTab.Channel is not null)
         {
@@ -284,6 +329,7 @@ public partial class ChatLog : Window, IChatWindow
 
     public void BeginFrame()
     {
+        InputFocusFrame++;
         DrewThisFrame = false;
     }
 
@@ -291,6 +337,9 @@ public partial class ChatLog : Window, IChatWindow
     {
         if (!DrewThisFrame)
             InputHandler.InputFocused = false;
+        // A collapsed/hidden/removed popout does not draw its input this frame.
+        if (preferredPrivateInput is { } window && !window.DrewInputInFrame(InputFocusFrame))
+            PreferMainInput();
     }
 
     public override void PreOpenCheck()
@@ -361,6 +410,8 @@ public partial class ChatLog : Window, IChatWindow
     public override void Draw()
     {
         DrewThisFrame = true;
+        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows) && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            PreferMainInput();
         try
         {
             DrawChatLog();
