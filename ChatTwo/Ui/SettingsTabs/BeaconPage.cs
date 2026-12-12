@@ -214,9 +214,14 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         ImGui.Checkbox("Friend message sound", ref c.BeaconFriendSound);
         BeaconSoundEditor.Draw(c, plugin, "friend", c.BeaconFriendAudio, 2);
         ImGui.Separator();
+        ImGui.Checkbox("Party chat sound", ref c.BeaconPartySound);
+        ImGuiUtil.HelpText("Plays when another player sends a party or cross-world party message. Your own messages and alliance chat do not trigger it.");
+        c.BeaconPartyAudio ??= c.SoundFor(3).Clone();
+        BeaconSoundEditor.Draw(c, plugin, "party", c.BeaconPartyAudio, 3);
+        ImGui.Separator();
         DrawConversationSounds();
         ImGui.Separator();
         ImGui.TextWrapped(plugin.Social.SoundStatus);
-        ImGui.TextWrapped("Test buttons work without enabling automatic alerts, including in quiet mode. Save to apply. Automatic alerts share a 2.5-second cooldown; tells take priority over mentions and friend alerts for the same message.");
+        ImGui.TextWrapped("Test buttons work without enabling automatic alerts, including in quiet mode. Save to apply. Automatic alerts share a 2.5-second cooldown; one alert per message: tells, then mentions, then party chat, then friend alerts.");
     }
 }
