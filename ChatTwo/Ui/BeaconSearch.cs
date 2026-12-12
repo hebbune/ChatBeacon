@@ -23,6 +23,8 @@ internal sealed class BeaconSearch(Plugin plugin) : Window("ChatBeacon | Quick s
         ImGui.SameLine(); ImGui.Checkbox("Mentions", ref mentionsOnly);
         ImGui.Separator();
         if (ImGui.Button("Full message history")) plugin.DbViewer.Toggle();
+        ImGui.SameLine();
+        if (ImGui.Button("Find conversations")) plugin.Archive.Toggle();
         ImGui.TextDisabled("Current tab only | Latest 100 matches | Plain text preview");
         var tab = plugin.CurrentTab;
         var filter = (query,friendsOnly,syncOnly,mentionsOnly);
