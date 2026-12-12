@@ -10,6 +10,7 @@ changelog: |-
   - Optional Messenger layout for all chat channels and ordinary pop-outs.
   - Incoming/outgoing bubble colors and adjustable corner roundness.
   - Paged bubble history and compact system messages.
+  - Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.
 accepts_feedback: false
 tags:
   - Social
