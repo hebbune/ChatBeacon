@@ -38,7 +38,7 @@ public class Fonts : ISettingsTab
         }
         else
         {
-            var globalChooser = ImGuiUtil.FontChooser(Language.Options_Font_Name, Mutable.GlobalFontV2, false, ref _);
+            var globalChooser = ImGuiUtil.FontChooser("Message font", Mutable.GlobalFontV2, false, ref _);
             globalChooser?.ResultTask.ContinueWith(r =>
             {
                 if (r.IsCompletedSuccessfully)
@@ -48,7 +48,7 @@ public class Fonts : ISettingsTab
             if (ImGui.Button("Reset##global"))
                 Mutable.GlobalFontV2 = new SingleFontSpec{ FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkRegular), SizePt = 12.75f };
 
-            ImGuiUtil.HelpText(string.Format(Language.Options_Font_Description, Plugin.PluginName));
+            ImGuiUtil.HelpText("Font family and size for non-Japanese chat messages. Does not change the interface font.");
             ImGuiUtil.WarningText(Language.Options_Font_Warning);
             ImGui.Spacing();
 
