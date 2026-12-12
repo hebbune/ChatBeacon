@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.20.0",
+        "AssemblyVersion":  "0.2.21.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- New ChatBeacon icon and release preparation.\n- MessagePack updated to 3.1.12; further dependency review required.\n- Messenger bubbles, automatic PMs, themes and soft chimes retained.",
+        "Changelog":  "- Separate interface and message fonts; optional PM font size.\n- Respect the game UI hide toggle for all ChatBeacon windows.\n- Preserve existing settings and message history.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.20.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.20.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.20.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.20.0/ChatBeacon.zip",
-        "LastUpdate":  "1797109603"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.21.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.21.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.21.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.21.0/ChatBeacon.zip",
+        "LastUpdate":  "1797111251"
     }
 ]
