@@ -28,6 +28,7 @@ public class InputHandler
     public readonly AutoCompleteHandler AutoCompleteHandler;
     public readonly PayloadHandler PayloadHandler;
     public readonly ChunkHandler ChunkHandler;
+    internal readonly BeaconEmojiPicker EmojiPicker = new();
 
     public string ChatInput = string.Empty;
 
