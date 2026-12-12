@@ -12,7 +12,7 @@ changelog: |-
   - Paged bubble history, compact system messages, centered date/time dividers and adjustable Messenger density.
   - Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.
   - Separate ordinary message text and name colors, with optional individual character colors.
-  - Explicit :emote: syntax, regular static emoji and searchable smiley picker in chat and PMs.
+  - Explicit :emote: syntax, regular static emoji, native game symbols and compact searchable smiley picker in chat and PMs.
   - Choose any of the three built-in chimes for every alert or personal tell sound.
   - Message length indicator below chat and PM input, with near-limit warnings.
   - Independent notification sounds for player chat channels, including individual linkshells, alliance, FC and party.
