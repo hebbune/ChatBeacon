@@ -190,6 +190,8 @@ public class Popout : Window, IChatWindow
             return;
 
         DrawConversationHeader();
+        if (Plugin.MessageManager.EnsureConversationHistory(Tab) is { } historyStatus)
+            ImGui.TextDisabled(historyStatus);
         ImGui.Spacing();
 
         using var messageFont = Plugin.FontManager.PushMessageFont(true);
@@ -322,7 +324,9 @@ public class Popout : Window, IChatWindow
         Plugin.ChatLog.ForgetPopout(Tab.Identifier);
         Plugin.WindowSystem.RemoveWindow(this);
 
+        // Closing docks the same conversation; it never clears messages or deletes history.
         Tab.PopOut = false;
+        if (Tab.BeaconConversation) Plugin.MessageManager.InvalidateConversationHistory(Tab);
         Plugin.SaveConfig();
     }
 
