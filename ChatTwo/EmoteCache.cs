@@ -6,8 +6,8 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
 using Dalamud.Bindings.ImGui;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
+using System.Runtime.InteropServices;
 
 namespace ChatTwo;
 
@@ -246,30 +246,44 @@ public static class EmoteCache
 
         private async void Load(Emote emote)
         {
+            var frames = new List<(IDalamudTextureWrap Texture, float Delay)>();
             try
             {
                 var image = await LoadAsync(emote);
-                if (image.Length <= 0)
-                    return;
+                if (image.Length == 0 || image.Length > 8 * 1024 * 1024)
+                    throw new InvalidDataException("GIF exceeds encoded size limit or is empty.");
 
-                using var ms = new MemoryStream(image);
-                using var img = Image.Load<Rgba32>(ms);
-                if (img.Frames.Count == 0)
-                    return;
+                using var ms = new MemoryStream(image, writable: false);
+                using var codec = SKCodec.Create(ms) ?? throw new InvalidDataException("Invalid GIF image.");
+                if (codec.EncodedFormat != SKEncodedImageFormat.Gif)
+                    throw new InvalidDataException("Expected a GIF emote.");
+                var width = codec.Info.Width;
+                var height = codec.Info.Height;
+                if (width <= 0 || height <= 0 || width > 512 || height > 512)
+                    throw new InvalidDataException("GIF emote dimensions exceed the limit.");
+                var count = codec.FrameCount;
+                if (count <= 0 || count > 240 || (long)width * height * count > 16_777_216)
+                    throw new InvalidDataException("GIF emote exceeds the frame budget.");
 
-                var frames = new List<(IDalamudTextureWrap Tex, float Delay)>();
-                foreach (var frame in img.Frames)
+                var frameInfo = codec.FrameInfo;
+                var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+                using var bitmap = new SKBitmap(info);
+                for (var i = 0; i < count; i++)
                 {
-                    var delay = frame.Metadata.GetGifMetadata().FrameDelay / 100f;
-
-                    // Follows the same pattern as browsers, anything under 0.02s delay will be rounded up to 0.1s
+                    // Decode each frame from a clean buffer. No prior frame is supplied,
+                    // so the codec is responsible for GIF disposal and compositing.
+                    bitmap.Erase(SKColors.Transparent);
+                    var result = codec.GetPixels(info, bitmap.GetPixels(), bitmap.RowBytes, new SKCodecOptions(i, -1));
+                    if (result != SKCodecResult.Success)
+                        throw new InvalidDataException($"GIF frame {i}: {result}");
+                    var buffer = new byte[checked(width * height * 4)];
+                    for (var y = 0; y < height; y++)
+                        Marshal.Copy(IntPtr.Add(bitmap.GetPixels(), y * bitmap.RowBytes), buffer, y * width * 4, width * 4);
+                    var delay = i < frameInfo.Length ? frameInfo[i].Duration / 1000f : 0.1f;
                     if (delay < 0.02f)
                         delay = 0.1f;
-
-                    var buffer = new byte[4 * frame.Width * frame.Height];
-                    frame.CopyPixelDataTo(buffer);
-                    var tex = await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(frame.Width, frame.Height), buffer);
-                    frames.Add((tex, delay));
+                    var texture = await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), buffer);
+                    frames.Add((texture, delay));
                 }
 
                 Frames = frames;
@@ -277,6 +291,8 @@ public static class EmoteCache
             }
             catch (Exception ex)
             {
+                foreach (var frame in frames)
+                    frame.Texture.Dispose();
                 Failed = true;
                 Plugin.Log.Error(ex, $"Unable to load {emote.Code} with id {emote.Id}");
             }
