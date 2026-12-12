@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using System.Text;
 using System.Runtime.InteropServices;
 using ChatTwo.Code;
 using ChatTwo.GameFunctions;
@@ -16,6 +17,8 @@ namespace ChatTwo.Ui.Handler;
 public class InputHandler
 {
     public const uint ChatOpenSfx = 35u;
+    internal const int DraftBufferSize = 500;
+    internal const int ChatEntryBudget = 500;
     public const uint ChatCloseSfx = 3u;
 
     private const ImGuiInputTextFlags InputFlags = ImGuiInputTextFlags.CallbackAlways | ImGuiInputTextFlags.CallbackCharFilter |
@@ -99,7 +102,7 @@ public class InputHandler
             {
                 var flags = InputFlags | (!isChatEnabled ? ImGuiInputTextFlags.ReadOnly : ImGuiInputTextFlags.None);
                 ImGui.SetNextItemWidth(inputWidth);
-                ImGui.InputTextWithHint("##chat2-input", isChatEnabled ? "": Language.ChatLog_DisabledInput, ref ChatInput, 500, flags, Callback);
+                ImGui.InputTextWithHint("##chat2-input", isChatEnabled ? "": Language.ChatLog_DisabledInput, ref ChatInput, DraftBufferSize, flags, Callback);
             }
             var inputActive = ImGui.IsItemActive();
             InputFocused = isChatEnabled && inputActive;
@@ -170,6 +173,63 @@ public class InputHandler
                         MainWindow.CurrentHideState = HideState.User;
                 }
             }
+        }
+    }
+
+    internal static float MessageLengthBarHeight => 4f + ImGui.GetStyle().ItemSpacing.Y;
+
+    internal void DrawMessageLength(Tab tab, bool tellSpecial)
+    {
+        if (!Plugin.Config.BeaconShowMessageLength) return;
+        // Match the input's conservative UTF-8 buffer budget, reserving a NUL byte.
+        int draftLimit = DraftBufferSize - 1;
+        int draftBytes = Encoding.UTF8.GetByteCount(ChatInput);
+        string trimmed = ChatInput.Trim();
+        int estimatedBytes = Encoding.UTF8.GetByteCount(trimmed);
+
+        // Ordinary outgoing chat is prefixed by SendHandler; direct tells don't need
+        // a /tell command, but archived targets with no content ID do.
+        if (trimmed.Length > 0 && !trimmed.StartsWith('/') && !tellSpecial &&
+            !trimmed.StartsWith("<at:", StringComparison.Ordinal))
+        {
+            var target = tab.TellTarget.IsSet() ? tab.TellTarget :
+                tab.CurrentChannel.TempTellTarget ?? tab.CurrentChannel.TellTarget;
+            if (target != null)
+            {
+                if (target.ContentId == 0)
+                    estimatedBytes += Encoding.UTF8.GetByteCount($"/tell {target.ToTargetString()} ");
+            }
+            else
+            {
+                var channel = tab.CurrentChannel.UseTempChannel
+                    ? tab.CurrentChannel.TempChannel : tab.CurrentChannel.Channel;
+                estimatedBytes += Encoding.UTF8.GetByteCount(channel.Prefix() + " ");
+            }
+        }
+
+        // Native placeholder/pronoun expansion can change the final length. This
+        // is an advisory estimate, not a new send restriction or a truncation rule.
+        float fraction = MathF.Max(draftBytes / (float)draftLimit, estimatedBytes / (float)ChatEntryBudget);
+        float width = ImGui.GetContentRegionAvail().X;
+        if (width <= 0f) return;
+        var pos = ImGui.GetCursorScreenPos();
+        const float height = 4f;
+        var end = pos + new Vector2(width, height);
+        var draw = ImGui.GetWindowDrawList();
+        var track = new Vector4(.45f, .52f, .58f, .20f);
+        var fill = fraction >= .98f ? new Vector4(.96f, .33f, .36f, 1f) :
+            fraction >= .80f ? new Vector4(1f, .73f, .30f, 1f) :
+            Plugin.Config.BeaconAccent with { W = .90f };
+        draw.AddRectFilled(pos, end, ColourUtil.Vector4ToAbgr(track), 2f);
+        if (fraction > 0f)
+            draw.AddRectFilled(pos, pos + new Vector2(width * Math.Clamp(fraction, 0f, 1f), height),
+                ColourUtil.Vector4ToAbgr(fill), 2f);
+        ImGui.Dummy(new Vector2(width, height));
+        if (ImGui.IsItemHovered())
+        {
+            ImGuiUtil.Tooltip($"Draft: {draftBytes}/{draftLimit} UTF-8 bytes\n" +
+                $"Estimated chat entry: {estimatedBytes}/{ChatEntryBudget} bytes\n" +
+                "Includes channel/target prefix where applicable. Game placeholders may change the final length.");
         }
     }
 
