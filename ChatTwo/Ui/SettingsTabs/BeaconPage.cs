@@ -233,7 +233,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         }
         ImGui.TextColored(c.BeaconAccent, "Private messages");
         ImGui.Checkbox("Separate conversation list", ref c.BeaconConversationList);
-        ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out.");
+        ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out. Private chats restore saved tells independently of the general chat history limit; use Find conversations for older history.");
         if (c.BeaconConversationList)
         {
             ImGui.Checkbox("Show worlds in conversation list", ref c.BeaconConversationWorlds);
@@ -246,7 +246,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         if (c.BeaconAutoTellPopouts)
         {
             ImGui.Checkbox("Reopen closed conversations on a new tell", ref c.BeaconReopenTellPopouts);
-            ImGuiUtil.HelpText("If you close a PM window, their next tell opens it again. Turn this off to keep closed conversations in the main chat until you reopen them yourself.");
+            ImGuiUtil.HelpText("Closing a PM window docks the same conversation without deleting history. Their next tell opens it again. Turn this off to keep closed conversations in the main chat until you reopen them yourself.");
             ImGui.SliderInt("Maximum private windows", ref c.BeaconMaxTellPopouts, 1, 20);
             ImGuiUtil.HelpText("Limits automatic pop-outs, not incoming messages. Extra tells still appear in normal chat and history. New windows do not request keyboard focus.");
         }
