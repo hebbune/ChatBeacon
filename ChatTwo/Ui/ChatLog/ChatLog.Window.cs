@@ -622,6 +622,8 @@ public partial class ChatLog : Window, IChatWindow
         if (!child.Success)
             return;
 
+        if (Plugin.MessageManager.EnsureConversationHistory(tab) is { } historyStatus)
+            ImGui.TextDisabled(historyStatus);
         using var messageFont = Plugin.FontManager.PushMessageFont(tab.BeaconConversation);
         if (Plugin.Config.BeaconMessengerAllChats)
         {
