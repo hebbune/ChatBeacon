@@ -24,7 +24,7 @@ public sealed class Emote : ISettingsTab
 
         WordPopupOptions = new SearchSelector.SelectorPopupOptions
         {
-            FilteredSheet = EmoteCache.SortedCodeArray.Where(w => !Mutable.BlockedEmotes.Contains(w)).ToArray()
+            FilteredSheet = EmoteCache.SortedCodeArray.Concat(BeaconEmoji.Regular.Keys).Distinct(StringComparer.Ordinal).Where(w => !Mutable.BlockedEmotes.Contains(w)).ToArray()
         };
     }
 
@@ -32,7 +32,7 @@ public sealed class Emote : ISettingsTab
     {
         return new SearchSelector.SelectorPopupOptions
         {
-            FilteredSheet = EmoteCache.SortedCodeArray.Where(w => !Mutable.BlockedEmotes.Contains(w)).ToArray()
+            FilteredSheet = EmoteCache.SortedCodeArray.Concat(BeaconEmoji.Regular.Keys).Distinct(StringComparer.Ordinal).Where(w => !Mutable.BlockedEmotes.Contains(w)).ToArray()
         };
     }
 
