@@ -41,6 +41,18 @@ public class MessageManager : IAsyncDisposable
     // The worker publishes only new incoming tells; history loading never opens windows.
     private readonly ConcurrentQueue<Message> IncomingTellPopouts = new();
     private readonly object AutoTellTabLock = new();
+    // UI-thread bookkeeping only; readers have separate, read-only SQLite connections.
+    private sealed class ConversationLoad(ulong receiver, string name, uint world)
+    {
+        public readonly ulong Receiver = receiver;
+        public readonly string Name = name;
+        public readonly uint World = world;
+        public Task<Message[]>? Work;
+        public bool Loaded;
+        public long RetryAfter;
+    }
+    private readonly Dictionary<Tab, ConversationLoad> conversationLoads = new();
+    private readonly SemaphoreSlim conversationReadGate = new(1, 1);
     private readonly Thread PendingMessageThread;
     private readonly CancellationTokenSource PendingThreadCancellationToken = new();
 
@@ -131,6 +143,7 @@ public class MessageManager : IAsyncDisposable
         DrainPendingSync();
         LastContentId = 0;
         while (IncomingTellPopouts.TryDequeue(out _)) { }
+        conversationLoads.Clear();
     }
 
     private void OnFrameworkUpdate(IFramework framework)
@@ -180,6 +193,8 @@ public class MessageManager : IAsyncDisposable
 
     public void ClearAllTabs()
     {
+        // Tab replacement and logout must not reuse a previous character's load state.
+        conversationLoads.Clear();
         foreach (var tab in Plugin.Config.Tabs)
             tab.Clear();
     }
@@ -211,15 +226,9 @@ public class MessageManager : IAsyncDisposable
 
         WrapperUtil.AddNotification(Language.LoadMessages_Error, NotificationType.Error);
 
-        // Mark the failed messages as deleted so we don't try to load them
-        // again.
-        var failedIds = messages.FailedMessageIds();
-        Plugin.Log.Info($"Marking {failedIds.Count} messages as deleted due to parse failures");
-        foreach (var msgId in messages.FailedMessageIds())
-        {
-            Plugin.Log.Debug($"Marking message '{msgId}' as deleted due to parse failure");
-            Store.DeleteMessage(msgId);
-        }
+        // A decoder failure is not user consent to delete history. Leave the
+        // original rows intact so a later decoder or archive can recover them.
+        Plugin.Log.Warning($"History load skipped {messages.FailedMessageIds().Count} identified unreadable rows; originals retained.");
     }
 
     public void FilterAllTabsAsync(bool onLogin = false)
@@ -338,6 +347,57 @@ public class MessageManager : IAsyncDisposable
             IncomingTellPopouts.Enqueue(message);
     }
 
+    // Called when a private tab is actually displayed, including after docking,
+    // opening an old tab, settings replacement, login or reopening a pop-out.
+    // Never clear the current list: live messages can arrive while the query runs.
+    internal string? EnsureConversationHistory(Tab tab)
+    {
+        if (!tab.BeaconConversation || !tab.TellTarget.IsSet()) return null;
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
+            Plugin.PlayerState.ContentId == 0) return null;
+        var receiver = Plugin.PlayerState.ContentId;
+        var name = tab.TellTarget.Name;
+        var world = tab.TellTarget.World;
+        if (!conversationLoads.TryGetValue(tab, out var load) || load.Receiver != receiver ||
+            load.World != world || !string.Equals(load.Name, name, StringComparison.OrdinalIgnoreCase))
+        {
+            load = new ConversationLoad(receiver, name, world);
+            conversationLoads[tab] = load;
+        }
+
+        if (load.Loaded) return null;
+        if (load.Work is { IsCompleted: true } completed)
+        {
+            load.Work = null;
+            if (completed.IsCompletedSuccessfully)
+            {
+                // Apply only to the same live tab and logged-in character.
+                if (!Plugin.Config.Tabs.Contains(tab) || Plugin.PlayerState.ContentId != receiver) return null;
+                tab.Messages.AddSortPrune(completed.Result.Where(m => m.Receiver == receiver && tab.Matches(m)), MessageDisplayLimit);
+                load.Loaded = true;
+                return null;
+            }
+            load.RetryAfter = Environment.TickCount64 + 10_000;
+            Plugin.Log.Warning("Could not restore private conversation history. Saved rows were not modified.");
+        }
+        if (load.Work != null) return "Restoring saved conversation...";
+        if (Environment.TickCount64 < load.RetryAfter) return "History unavailable — retrying shortly.";
+
+        var path = DatabasePath();
+        var token = PendingThreadCancellationToken.Token;
+        load.Work = Task.Run(async () =>
+        {
+            await conversationReadGate.WaitAsync(token).ConfigureAwait(false);
+            try { return BeaconConversationArchive.ReadConversation(path, receiver, name, world, token); }
+            finally { conversationReadGate.Release(); }
+        }, token);
+        // Observe faults even if the tab was removed before the task completed.
+        _ = load.Work.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+        return "Restoring saved conversation...";
+    }
+
+    internal void InvalidateConversationHistory(Tab tab) => conversationLoads.Remove(tab);
+
     // Called only on the UI thread after an explicit archive selection.
     internal string OpenArchivedConversation(ulong receiver, string name, uint worldId, Message[] history)
     {
@@ -391,6 +451,8 @@ public class MessageManager : IAsyncDisposable
     // on the UI thread, never inside the background message processing loop.
     internal void DrainTellPopouts()
     {
+        foreach (var tab in conversationLoads.Keys.ToArray())
+            if (!Plugin.Config.Tabs.Contains(tab)) conversationLoads.Remove(tab);
         if ((!Plugin.Config.BeaconAutoTellPopouts && !Plugin.Config.BeaconConversationList) || !Plugin.ClientState.IsLoggedIn ||
             Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode || Sheets.IsInForay())
         {
