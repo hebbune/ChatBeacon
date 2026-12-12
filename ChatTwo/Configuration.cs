@@ -115,6 +115,13 @@ public class Configuration : IPluginConfiguration
     public bool BeaconMessengerPrivateLayout = true;
     public bool BeaconMessengerAllChats;
     public bool BeaconCustomBubbleColors;
+    public bool BeaconSeparateMessageColor;
+    public System.Numerics.Vector4 BeaconMessageTextColor = new(1f,1f,1f,1f);
+    public bool BeaconCustomNameColor;
+    public System.Numerics.Vector4 BeaconNameColor = new(.45f,.78f,.91f,1f);
+    public bool BeaconCustomFriendNameColor;
+    public System.Numerics.Vector4 BeaconFriendNameColor = new(.95f,.60f,.78f,1f);
+    public Dictionary<string, System.Numerics.Vector4> BeaconPersonalNameColors = new(StringComparer.Ordinal);
     public System.Numerics.Vector4 BeaconIncomingBubbleColor = new(.14f,.16f,.20f,.85f);
     public System.Numerics.Vector4 BeaconOutgoingBubbleColor = new(.23f,.42f,.58f,.90f);
     public float BeaconBubbleRounding = 8f;
@@ -246,6 +253,14 @@ public class Configuration : IPluginConfiguration
         BeaconMessengerPrivateLayout = other.BeaconMessengerPrivateLayout;
         BeaconMessengerAllChats = other.BeaconMessengerAllChats;
         BeaconCustomBubbleColors = other.BeaconCustomBubbleColors;
+        BeaconSeparateMessageColor = other.BeaconSeparateMessageColor;
+        BeaconMessageTextColor = other.BeaconMessageTextColor;
+        BeaconCustomNameColor = other.BeaconCustomNameColor;
+        BeaconNameColor = other.BeaconNameColor;
+        BeaconCustomFriendNameColor = other.BeaconCustomFriendNameColor;
+        BeaconFriendNameColor = other.BeaconFriendNameColor;
+        BeaconPersonalNameColors = (other.BeaconPersonalNameColors ?? new())
+            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         BeaconIncomingBubbleColor = other.BeaconIncomingBubbleColor;
         BeaconOutgoingBubbleColor = other.BeaconOutgoingBubbleColor;
         BeaconBubbleRounding = float.IsFinite(other.BeaconBubbleRounding) ? Math.Clamp(other.BeaconBubbleRounding, 0f, 18f) : 8f;
