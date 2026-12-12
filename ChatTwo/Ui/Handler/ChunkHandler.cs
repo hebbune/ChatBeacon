@@ -54,8 +54,8 @@ public class ChunkHandler
 
         var texSize = new Vector2(iconTexture.Width, iconTexture.Height);
 
-        var sizeRatio = FontManager.GetFontSize() / entry.Height;
-        var size = new Vector2(entry.Width, entry.Height) * sizeRatio * ImGuiHelpers.GlobalScale;
+        var sizeRatio = ImGui.GetFontSize() / entry.Height;
+        var size = new Vector2(entry.Width, entry.Height) * sizeRatio;
 
         var uv0 = new Vector2(entry.Left, entry.Top + 170) * 2 / texSize;
         var uv1 = new Vector2(entry.Left + entry.Width, entry.Top + entry.Height + 170) * 2 / texSize;
@@ -113,11 +113,7 @@ public class ChunkHandler
 
         using var pushedColor = ImRaii.PushColor(ImGuiCol.Text, color);
 
-        var disposableFont = Plugin.Config.FontsEnabled && Plugin.FontManager.ItalicFont != null
-            ? Plugin.FontManager.ItalicFont
-            : Plugin.FontManager.AxisItalic;
-        if (text.Italic)
-            disposableFont.Push();
+        using var italicScope = text.Italic ? Plugin.FontManager.MessageItalic.Push() : null;
 
         // Check for contains here as sometimes there are multiple
         // TextChunks with the same PlayerPayload but only one has the name.
@@ -146,7 +142,5 @@ public class ChunkHandler
             ImGuiUtil.PostPayload(chunk, handler);
         }
 
-        if (text.Italic)
-            disposableFont.Pop();
     }
 }
