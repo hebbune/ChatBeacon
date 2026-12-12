@@ -54,9 +54,9 @@ public sealed class ChatColours : ISettingsTab
         if (c.BeaconCustomFriendNameColor)
             ImGui.ColorEdit4("Friends' names", ref c.BeaconFriendNameColor, ImGuiColorEditFlags.NoAlpha);
 
-        var channel = c.ChatColours.TryGetValue(ChatType.Party, out var rgba)
+        var channel = (c.ChatColours.TryGetValue(ChatType.Party, out var rgba)
             ? ColourUtil.RgbaToVector4(rgba)
-            : ColourUtil.RgbaToVector4(ChatType.Party.DefaultColor() ?? 0);
+            : ColourUtil.RgbaToVector4(ChatType.Party.DefaultColor())) ?? Vector4.One;
         var normal = c.BeaconCustomNameColor ? c.BeaconNameColor : channel;
         var friend = c.BeaconCustomFriendNameColor ? c.BeaconFriendNameColor : normal;
         var body = c.BeaconSeparateMessageColor ? c.BeaconMessageTextColor : channel;
