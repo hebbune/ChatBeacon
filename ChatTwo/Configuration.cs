@@ -84,6 +84,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconTellSound;
     public bool BeaconMentionSound;
     public bool BeaconFriendSound;
+    public bool BeaconPartySound;
     public bool BeaconQuiet;
     public string BeaconKeywords = "";
     public string BeaconTellWav = "";
@@ -92,12 +93,14 @@ public class Configuration : IPluginConfiguration
     public BeaconSoundChoice? BeaconTellAudio;
     public BeaconSoundChoice? BeaconMentionAudio;
     public BeaconSoundChoice? BeaconFriendAudio;
+    public BeaconSoundChoice? BeaconPartyAudio;
     public Dictionary<string, BeaconSoundChoice> BeaconConversationSounds = new(StringComparer.Ordinal);
 
     public BeaconSoundChoice SoundFor(int kind) => kind switch
     {
         0 => BeaconTellAudio ?? BeaconSoundChoice.Legacy(BeaconTellWav),
         1 => BeaconMentionAudio ?? BeaconSoundChoice.Legacy(BeaconMentionWav),
+        3 => BeaconPartyAudio ?? new BeaconSoundChoice { BuiltInChime = -1 },
         _ => BeaconFriendAudio ?? BeaconSoundChoice.Legacy(BeaconFriendWav)
     };
 
@@ -232,6 +235,7 @@ public class Configuration : IPluginConfiguration
         BeaconTellSound = other.BeaconTellSound;
         BeaconMentionSound = other.BeaconMentionSound;
         BeaconFriendSound = other.BeaconFriendSound;
+        BeaconPartySound = other.BeaconPartySound;
         BeaconQuiet = other.BeaconQuiet;
         BeaconKeywords = other.BeaconKeywords;
         BeaconTellWav = other.BeaconTellWav;
@@ -240,6 +244,7 @@ public class Configuration : IPluginConfiguration
         BeaconTellAudio = other.SoundFor(0).Clone();
         BeaconMentionAudio = other.SoundFor(1).Clone();
         BeaconFriendAudio = other.SoundFor(2).Clone();
+        BeaconPartyAudio = other.SoundFor(3).Clone();
         BeaconConversationSounds = (other.BeaconConversationSounds ?? new())
             .Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal);
 
