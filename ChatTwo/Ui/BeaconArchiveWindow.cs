@@ -127,10 +127,10 @@ internal sealed class BeaconArchiveWindow(Plugin plugin) : Window("ChatBeacon | 
         }
 
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Find that person you were yapping with.");
-        if (ImGui.Button("Refresh saved conversations") && reopenTask == null)
+        if (ImGui.Button("Refresh saved conversations") && reopenTask == null && directoryTask == null && pageTask == null)
             Refresh(id, self.Name.TextValue, self.HomeWorld.RowId);
         ImGui.SameLine();
-        ImGui.TextDisabled("Local history only");
+        ImGui.TextDisabled("Local history only | Refresh for new tells");
         if (status.Length > 0) ImGui.TextWrapped(status);
         if (directoryTask != null) { ImGui.TextDisabled("Reading saved tells..."); return; }
         if (directory == null) return;
@@ -150,7 +150,7 @@ internal sealed class BeaconArchiveWindow(Plugin plugin) : Window("ChatBeacon | 
                     var label = Display(person);
                     if (!label.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
                     using var personId = ImRaii.PushId(person.World + ":" + person.Name);
-                    if (ImGui.Selectable(label, ReferenceEquals(selected, person)) && reopenTask == null)
+                    if (ImGui.Selectable(label, ReferenceEquals(selected, person)) && reopenTask == null && pageTask == null)
                         LoadPage(person, 0);
                     ImGui.TextDisabled($"{person.Count} messages");
                 }
