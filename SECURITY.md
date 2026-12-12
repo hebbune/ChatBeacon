@@ -1,6 +1,6 @@
 # Security and release status
 
-The v0.2.20 testing branch replaces the previously reported vulnerable dependencies in source. It is NOT a security-cleared release until a fresh restore and build succeed.
+The v0.2.20 public beta replaces the previously reported vulnerable dependencies. On 2026-12-12, the maintainer reported a successful strict NuGet audit (no known vulnerabilities reported), a clean build (zero warnings and errors), and seven passing in-game smoke tests. The release packaging build also succeeded. These results do not guarantee absence of vulnerabilities.
 
 - MessagePack: 3.1.12, retained from v0.2.19.
 - ImageSharp 3.1.12: removed from the project and both source references. Animated GIF emotes use SkiaSharp 4.153.1 with bounded decoded dimensions and frame count. Static emotes still use Dalamud's texture provider. No Six Labors license is required by the fork's direct dependencies.
