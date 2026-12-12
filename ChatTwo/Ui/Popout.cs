@@ -183,6 +183,7 @@ public class Popout : Window, IChatWindow
         DrawConversationHeader();
         ImGui.Spacing();
 
+        using var messageFont = Plugin.FontManager.PushMessageFont(true);
         var follow = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 6f;
         try
         {
