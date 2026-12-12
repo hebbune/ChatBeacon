@@ -52,6 +52,7 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new(PluginName);
     public SettingsWindow SettingsWindow { get; }
     internal BeaconSearch Search { get; }
+    internal BeaconArchiveWindow Archive { get; }
     public ChatLog ChatLog { get; }
     public DbViewer DbViewer { get; }
     public InputPreview InputPreview { get; }
@@ -134,6 +135,8 @@ public sealed class Plugin : IDalamudPlugin
             SettingsWindow = new SettingsWindow(this);
             Search = new BeaconSearch(this) { Size = new Vector2(560, 430), SizeCondition = ImGuiCond.FirstUseEver };
             Commands.Register("/cbsearch", "Search current chat tab.").Execute += (_, _) => Search.Toggle();
+            Archive = new BeaconArchiveWindow(this) { Size = new Vector2(760, 520), SizeCondition = ImGuiCond.FirstUseEver };
+            Commands.Register("/cbconversations", "Search saved private conversations.").Execute += (_, _) => Archive.Toggle();
             DbViewer = new DbViewer(this);
             InputPreview = new InputPreview(ChatLog.InputHandler);
             CommandHelpWindow = new CommandHelpWindow(ChatLog);
@@ -143,6 +146,7 @@ public sealed class Plugin : IDalamudPlugin
             WindowSystem.AddWindow(ChatLog);
             WindowSystem.AddWindow(SettingsWindow);
             WindowSystem.AddWindow(Search);
+            WindowSystem.AddWindow(Archive);
             WindowSystem.AddWindow(DbViewer);
             WindowSystem.AddWindow(InputPreview);
             WindowSystem.AddWindow(CommandHelpWindow);
@@ -209,6 +213,7 @@ public sealed class Plugin : IDalamudPlugin
         GameFunctions.GameFunctions.SetChatInteractable(true);
 
         WindowSystem?.RemoveAllWindows();
+        Archive?.Dispose();
         ChatLog?.Dispose();
         DbViewer?.Dispose();
         InputPreview?.Dispose();
