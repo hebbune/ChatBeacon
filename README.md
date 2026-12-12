@@ -51,3 +51,7 @@ Chat history and settings are stored locally by the plugin. The inherited option
 ## Credits and license
 
 Based on Chat 2 by Infi and Anna, including contributions from the upstream project and its translators. The original [EUPL-1.2 license](LICENCE) is retained. ChatBeacon modifications are distributed under EUPL-1.2 as well. See [CHANGELOG.md](CHANGELOG.md) for modifications, and the original repository for upstream history and credits. Upstream IPC compatibility notes are in [ipc.md](ipc.md). The ChatBeacon icon is included with this fork. Dreamy, Glass and Droplet were contributed by a community member; confirm their preferred credit and redistribution permission before a public release.
+
+## Emoji artwork (v0.2.22 candidate)
+
+Regular emoji artwork: [Twemoji](https://github.com/twitter/twemoji), copyright Twitter, Inc. and contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Unmodified PNG graphics loaded on demand from the pinned v14.0.2 CDN; BetterTTV emotes remain separate. No XIV Instant Messenger code or bundled emoji assets are copied. Shortcodes are sent as ordinary chat text.
