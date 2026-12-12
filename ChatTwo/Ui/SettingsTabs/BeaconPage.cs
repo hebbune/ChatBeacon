@@ -92,6 +92,19 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             if (ImGui.RadioButton("Messenger", c.BeaconMessengerAllChats))
                 c.BeaconMessengerAllChats = true;
             ImGuiUtil.HelpText("Messenger turns player messages in every channel into bubbles: your messages on the right, everyone else's on the left. System and battle messages stay compact. Browse older messages using the history page controls. Classic timestamp and duplicate-collapse settings apply to the classic layouts.");
+            if (c.BeaconMessengerAllChats)
+            {
+                ImGui.TextColored(c.BeaconAccent, "Messenger density");
+                if (ImGui.RadioButton("Compact (recommended)", c.BeaconCompactMessenger)) c.BeaconCompactMessenger = true;
+                ImGui.SameLine();
+                if (ImGui.RadioButton("Roomy", !c.BeaconCompactMessenger)) c.BeaconCompactMessenger = false;
+                ImGuiUtil.HelpText("Compact fits names, messages and time on one line when there is room, with tighter bubbles that use more of the available chat width. Roomy keeps the larger, stacked look. Private PM pop-outs keep their own layout.");
+                if (c.BeaconCompactMessenger)
+                {
+                    ImGui.Checkbox("Channel labels in mixed tabs", ref c.BeaconCompactChannelLabels);
+                    ImGuiUtil.HelpText("Show channel labels in tabs such as All. Dedicated Party or FC tabs do not repeat their channel name on every bubble.");
+                }
+            }
             ImGui.Checkbox("Custom message bubble colors", ref c.BeaconCustomBubbleColors);
             if (c.BeaconCustomBubbleColors)
             {
