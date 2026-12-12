@@ -93,12 +93,11 @@ internal sealed class BeaconEmojiPicker
             if (symbols.Length == 0) ImGui.TextDisabled("No matching symbols.");
             DrawPaging(symbols.Length);
             ImGui.Separator();
-            float startX = ImGui.GetCursorPosX();
             for (int i = page * PageSize; i < Math.Min(symbols.Length, (page + 1) * PageSize); i++)
             {
                 var entry = symbols[i];
                 int col = (i - page * PageSize) % Columns;
-                if (col != 0) ImGui.SameLine(startX + col * (CellSize + CellGap), CellGap);
+                if (col != 0) ImGui.SameLine(0f, CellGap);
                 using var itemId = ImRaii.PushId(entry.Name);
                 if (ImGui.Button(entry.Symbol + "##symbol", new Vector2(CellSize, CellSize)) &&
                     Insert(input, tab, entry.Symbol, true)) { ImGui.CloseCurrentPopup(); return; }
@@ -135,12 +134,11 @@ internal sealed class BeaconEmojiPicker
         {
             // No auto-sized table: every cell occupies the same fixed-size item.
             // The attribution is outside the grid and wraps independently.
-            float startX = ImGui.GetCursorPosX();
             for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)
             {
                 var entry = entries[i];
                 int col = (i - page * PageSize) % Columns;
-                if (col != 0) ImGui.SameLine(startX + col * (CellSize + CellGap), CellGap);
+                if (col != 0) ImGui.SameLine(0f, CellGap);
                 using var itemId = ImRaii.PushId(entry.Code);
                 var image = EmoteCache.GetEmote(entry.Code);
                 bool clicked;
