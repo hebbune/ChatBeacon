@@ -415,7 +415,7 @@ public partial class ChatLog : Window, IChatWindow
         var buttonWidth = ImGuiUtil.CalcIconButtonSize().X;
         var showNovice = Plugin.Config.ShowNoviceNetwork && GameFunctions.GameFunctions.IsMentor();
         var buttonsRight = 1 + (showNovice ? 1 : 0) + (Plugin.Config.ShowHideButton ? 1 : 0);
-        var showEmoji = Plugin.Config.ShowEmotes && !activeTab.InputDisabled &&
+        var showEmoji = !activeTab.InputDisabled &&
             ImGui.GetContentRegionAvail().X > (buttonWidth + ImGui.GetStyle().ItemSpacing.X) * (buttonsRight + 1) + 32f;
         if (showEmoji) buttonsRight++;
         var inputWidth = MathF.Max(1f, ImGui.GetContentRegionAvail().X - buttonWidth * buttonsRight - ImGui.GetStyle().ItemSpacing.X * buttonsRight);
