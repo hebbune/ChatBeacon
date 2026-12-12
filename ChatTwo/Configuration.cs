@@ -161,6 +161,7 @@ public class Configuration : IPluginConfiguration
     public bool Use24HourClock;
 
     public bool ShowEmotes = true;
+    public bool BeaconLegacyBareEmotes;
     public HashSet<string> BlockedEmotes = [];
 
     public bool FontsEnabled = true;
@@ -318,6 +319,7 @@ public class Configuration : IPluginConfiguration
         MaxLinesToRender = other.MaxLinesToRender;
         Use24HourClock = other.Use24HourClock;
         ShowEmotes = other.ShowEmotes;
+        BeaconLegacyBareEmotes = other.BeaconLegacyBareEmotes;
         BlockedEmotes = other.BlockedEmotes;
         FontsEnabled = other.FontsEnabled;
         ItalicEnabled = other.ItalicEnabled;
