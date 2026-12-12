@@ -10,19 +10,23 @@ public sealed class BeaconSoundChoice
 {
     // 0 = bundled chime, 1 = native chat sound, 2 = local file, 3 = silent.
     public int Source;
+    // -1 preserves the notification-specific default for existing configurations.
+    public int BuiltInChime = -1;
     public int GameSound = 1;
     public string FilePath = "";
     public float Volume = .65f;
 
     public BeaconSoundChoice Clone() => new()
     {
-        Source = Math.Clamp(Source, 0, 3), GameSound = Math.Clamp(GameSound, 1, 16),
+        Source = Math.Clamp(Source, 0, 3), BuiltInChime = Math.Clamp(BuiltInChime, -1, 2),
+        GameSound = Math.Clamp(GameSound, 1, 16),
         FilePath = FilePath ?? "", Volume = float.IsFinite(Volume) ? Math.Clamp(Volume, 0, 1) : .65f
     };
     public static BeaconSoundChoice Legacy(string? path) => new()
     {
         Source = string.IsNullOrWhiteSpace(path) ? 0 : 2, FilePath = path ?? "", Volume = 1f
     };
+    public int ResolveBuiltIn(int kind) => BuiltInChime is >= 0 and <= 2 ? BuiltInChime : Math.Clamp(kind, 0, 2);
     public static string BuiltInName(int kind) => kind == 0 ? "Dreamy" : kind == 1 ? "Glass" : "Droplet";
     public static string ConversationKey(string name, uint world) => $"{world}:{name.ToUpperInvariant()}";
 }
@@ -75,7 +79,8 @@ internal sealed class BeaconAudio : IDisposable
             string displayName;
             if (choice.Source == 0)
             {
-                string fileName = kind == 0 ? "target.wav" : kind == 1 ? "mention.wav" : "arrival.wav";
+                int chime = choice.ResolveBuiltIn(kind);
+                string fileName = chime == 0 ? "target.wav" : chime == 1 ? "mention.wav" : "arrival.wav";
                 // Dalamud can load a DLL from memory, so Assembly.Location is not reliable.
                 var stream = typeof(Plugin).Assembly.GetManifestResourceStream("ChatBeacon.Sounds." + fileName);
                 if (stream is null) { Status = "Built-in chime resource missing. Rebuild ChatBeacon."; return; }
@@ -90,7 +95,7 @@ internal sealed class BeaconAudio : IDisposable
                 if (samples.WaveFormat.Channels == 1)
                     samples = new MonoToStereoSampleProvider(samples);
                 provider = new VolumeSampleProvider(samples) { Volume = volume }.ToWaveProvider16();
-                displayName = BeaconSoundChoice.BuiltInName(kind) + " (built-in chime)";
+                displayName = BeaconSoundChoice.BuiltInName(chime) + " (built-in chime)";
             }
             else
             {
