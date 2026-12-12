@@ -124,7 +124,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconMessengerNamesAbove = true;
     // 0 = global, 1 = names above, 2 = hybrid inline.
     public Dictionary<ChatType, int> BeaconChannelLayouts = new();
-    public bool BeaconHybridHideOwnName = true;
+    public bool BeaconHybridHideOwnName = false;
 
     internal int MessengerLayoutFor(ChatType type)
     {
