@@ -45,6 +45,8 @@ Run-Checked git @('switch','main') | Out-Host
 Run-Checked git @('pull','--ff-only','origin','main') | Out-Host
 $base = (Run-Checked git @('rev-parse','HEAD') | Out-String).Trim()
 Assert-RemoteMain $base
+$untracked = @(Run-Checked git @('ls-files','--others','--exclude-standard'))
+if ($untracked.Count -gt 0) { $untracked | Out-Host; throw 'Untracked source files found. Review or move them before packaging.' }
 Run-Checked gh @('auth','status','--hostname','github.com') | Out-Host
 $visibility = (Run-Checked gh @('repo','view',$repo,'--json','visibility','--jq','.visibility') | Out-String).Trim()
 if ($visibility -ne 'PUBLIC') { throw 'Repository is not public.' }
@@ -54,7 +56,7 @@ $version = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Expected four-part project version.' }
 $tag = "v$version"
 $old = @(Get-Content -LiteralPath 'pluginmaster.json' -Raw | ConvertFrom-Json | Where-Object { $_.InternalName -eq 'ChatBeacon' })
-if ($old.Count -gt 1) { throw 'Duplicate ChatBeacon manifest entries.' }
+if ($old.Count -ne 1) { throw 'Expected exactly one existing ChatBeacon entry in the public feed.' }
 if ($old.Count -eq 1 -and ([version]$version) -le ([version]($old[0].AssemblyVersion))) {
     throw "Version $version is already published or older than the feed. Bump the project version first."
 }
@@ -111,7 +113,7 @@ if ((Read-Host "After testing, type PUBLISH $tag to upload publicly") -cne "PUBL
 }
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { throw 'Local ZIP changed during testing.' }
 $allowed = @('ChatTwo/ChatBeacon.yaml','ChatTwo/packages.lock.json')
-$changed = @(Run-Checked git @('diff','--name-only','HEAD','--'))
+$changed = @(Run-Checked git @('diff','--name-only','HEAD','--')) + @(Run-Checked git @('ls-files','--others','--exclude-standard'))
 foreach ($path in $changed) { if ($path -notin $allowed) { throw "Unexpected source change: $path" } }
 if (-not (Test-Path -LiteralPath 'ChatTwo/packages.lock.json')) { throw 'Missing lockfile.' }
 if ((Run-Checked git @('rev-parse','HEAD') | Out-String).Trim() -ne $base) { throw 'Local source commit changed during testing.' }
