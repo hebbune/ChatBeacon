@@ -1,3 +1,4 @@
+using ChatTwo.Code;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -29,6 +30,35 @@ public sealed class BeaconSoundChoice
     public int ResolveBuiltIn(int kind) => BuiltInChime is >= 0 and <= 2 ? BuiltInChime : Math.Clamp(kind, 0, 2);
     public static string BuiltInName(int kind) => kind == 0 ? "Dreamy" : kind == 1 ? "Glass" : "Droplet";
     public static string ConversationKey(string name, uint world) => $"{world}:{name.ToUpperInvariant()}";
+}
+
+// Keep the supported channel set explicit: no combat, loot or system spam.
+[Serializable]
+public sealed class BeaconChannelSound
+{
+    public bool Enabled;
+    public BeaconSoundChoice Choice = new();
+
+    public BeaconChannelSound Clone() => new()
+    {
+        Enabled = Enabled,
+        Choice = (Choice ?? new BeaconSoundChoice()).Clone()
+    };
+
+    internal static readonly ChatType[] Channels =
+    [
+        ChatType.CrossParty, ChatType.Alliance, ChatType.FreeCompany,
+        ChatType.Say, ChatType.Yell, ChatType.Shout, ChatType.NoviceNetwork,
+        ChatType.Linkshell1, ChatType.Linkshell2, ChatType.Linkshell3, ChatType.Linkshell4,
+        ChatType.Linkshell5, ChatType.Linkshell6, ChatType.Linkshell7, ChatType.Linkshell8,
+        ChatType.CrossLinkshell1, ChatType.CrossLinkshell2, ChatType.CrossLinkshell3, ChatType.CrossLinkshell4,
+        ChatType.CrossLinkshell5, ChatType.CrossLinkshell6, ChatType.CrossLinkshell7, ChatType.CrossLinkshell8,
+        ChatType.StandardEmote, ChatType.CustomEmote, ChatType.PvpTeam,
+        ChatType.ExtraChatLinkshell1, ChatType.ExtraChatLinkshell2, ChatType.ExtraChatLinkshell3, ChatType.ExtraChatLinkshell4,
+        ChatType.ExtraChatLinkshell5, ChatType.ExtraChatLinkshell6, ChatType.ExtraChatLinkshell7, ChatType.ExtraChatLinkshell8
+    ];
+
+    internal static bool Supports(ChatType type) => Array.IndexOf(Channels, type) >= 0;
 }
 
 // Single local playback channel. Native sounds use the game's mixer, not the Windows file player.
