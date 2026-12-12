@@ -67,7 +67,7 @@ internal sealed class BeaconSocial
             {
                 nextRead = now + 1500;
                 var flags = new Dictionary<Identity, int>();
-                if (c.BeaconFriends || c.BeaconFriendSound)
+                if (c.BeaconFriends || c.BeaconFriendSound || c.BeaconCustomFriendNameColor)
                 {
                     var proxy = InfoProxyFriendList.Instance();
                     if (proxy != null && proxy->EntryCount <= 200 && (proxy->EntryCount == 0 || proxy->CharData != null))
@@ -109,6 +109,37 @@ internal sealed class BeaconSocial
             if (text.Contains(word, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
+    internal (string Name, uint World)[] FriendNames() => snapshot.Flags
+        .Where(kv => (kv.Value & 8) != 0)
+        .Select(kv => (kv.Key.Name, kv.Key.World)).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    internal Vector4? NameColor(string name, uint world)
+    {
+        if (PlayerUtil.ScreenshotMode) return null;
+        var c = Plugin.Config;
+        if (world != 0 && c.BeaconPersonalNameColors != null &&
+            c.BeaconPersonalNameColors.TryGetValue(BeaconSoundChoice.ConversationKey(name, world), out var personal))
+            return personal with { W = 1f };
+        if (world != 0 && c.BeaconCustomFriendNameColor &&
+            (snapshot.Flags.GetValueOrDefault(new Identity(name, world)) & 8) != 0)
+            return c.BeaconFriendNameColor with { W = 1f };
+        return c.BeaconCustomNameColor ? c.BeaconNameColor with { W = 1f } : null;
+    }
+
+    internal Vector4? ChatTextColor(TextChunk text)
+    {
+        if (text.Message is not { } message || !SocialType(message.Code.Type) &&
+            message.Code.Type != ChatType.PvpTeam && message.ExtraChatChannel == Guid.Empty)
+            return null;
+        if (text.Source == ChunkSource.Sender && text.Link is PlayerPayload player)
+            return NameColor(player.PlayerName, player.World.RowId);
+        // Only override ordinary body text. Explicit payload colors, links and icons remain intact.
+        if (text.Source == ChunkSource.Content && text.Link == null && text.Foreground == null &&
+            text.Color == null && Plugin.Config.BeaconSeparateMessageColor)
+            return Plugin.Config.BeaconMessageTextColor with { W = 1f };
+        return null;
+    }
+
     public int Flags(Message m) => Sender(m.SenderSource) is { } id && id != snapshot.Self ? snapshot.Flags.GetValueOrDefault(id) : 0;
     public bool IsMention(Message m) => SocialType(m.Code.Type) && m.Code.Type != ChatType.TellOutgoing && m.Code.Source != XivChatRelationKind.LocalPlayer && Sender(m.SenderSource) is { } id && id != snapshot.Self && Mention(m.ContentSource.TextValue, Plugin.Config, snapshot.Self.Name);
     public void DrawTags(Message m, PayloadHandler handler, ChunkHandler chunks, float width)
