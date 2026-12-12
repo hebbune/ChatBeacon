@@ -1,4 +1,6 @@
 ﻿using ChatTwo.Http;
+using Dalamud;
+using Dalamud.Interface.FontIdentifier;
 using Dalamud.Interface;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -16,6 +18,64 @@ public class FontManager
     public IFontHandle? ItalicFont;
 
     public IFontHandle FontAwesome = null!;
+    public IFontHandle InterfaceFont = null!;
+    private IFontHandle? PrivateFont;
+    private IFontHandle? PrivateItalicFont;
+    private IFontHandle? PrivateAxis;
+    private IFontHandle? PrivateAxisItalic;
+    private bool privateFontActive;
+    public bool RebuildPending { get; set; }
+    public int FontRevision { get; private set; }
+
+    private static float SafeSize(float size) => float.IsFinite(size) ? Math.Clamp(size, 9f, 28f) : 12.75f;
+
+    // All text rendering in a message area shares this scope, including rich chunks.
+    public IDisposable PushMessageFont(bool isPrivate)
+    {
+        var previous = privateFontActive;
+        var usePrivate = isPrivate && Plugin.Config.BeaconSeparatePmFontSize;
+        var handle = Plugin.Config.FontsEnabled
+            ? (usePrivate ? PrivateFont ?? RegularFont : RegularFont)
+            : (usePrivate ? PrivateAxis ?? Axis : Axis);
+        var pushed = handle.Push();
+        privateFontActive = usePrivate;
+        return new MessageFontScope(this, previous, pushed);
+    }
+
+    public IFontHandle MessageItalic => Plugin.Config.FontsEnabled
+        ? (privateFontActive ? PrivateItalicFont ?? PrivateAxisItalic ?? AxisItalic : ItalicFont ?? AxisItalic)
+        : (privateFontActive ? PrivateAxisItalic ?? AxisItalic : AxisItalic);
+
+    private sealed class MessageFontScope(FontManager owner, bool previous, IDisposable pushed) : IDisposable
+    {
+        public void Dispose()
+        {
+            try { pushed.Dispose(); }
+            finally { owner.privateFontActive = previous; }
+        }
+    }
+
+    public void RebuildIfRequested()
+    {
+        if (!RebuildPending) return;
+        RebuildPending = false;
+        BuildFonts();
+    }
+
+    private IFontHandle BuildMergedFont(IFontId font, float size, IFontId japanese, float japaneseSize, float symbolsSize)
+    {
+        return Plugin.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(tk =>
+        {
+            var config = new SafeFontConfig { SizePt = size, GlyphRanges = Ranges };
+            config.MergeFont = font.AddToBuildToolkit(tk, config);
+            config.SizePt = japaneseSize;
+            config.GlyphRanges = JpRange;
+            japanese.AddToBuildToolkit(tk, config);
+            config.SizePt = symbolsSize;
+            tk.AddGameSymbol(config);
+            tk.Font = config.MergeFont;
+        }));
+    }
 
     public readonly byte[] GameSymFont;
 
@@ -101,7 +161,25 @@ public class FontManager
 
     public void BuildFonts()
     {
+        // Settings request a rebuild for the next draw, before any font is pushed.
+        Axis?.Dispose();
+        AxisItalic?.Dispose();
+        RegularFont?.Dispose();
+        ItalicFont?.Dispose();
+        FontAwesome?.Dispose();
+        InterfaceFont?.Dispose();
+        PrivateFont?.Dispose();
+        PrivateItalicFont?.Dispose();
+        PrivateAxis?.Dispose();
+        PrivateAxisItalic?.Dispose();
+        PrivateFont = PrivateItalicFont = PrivateAxis = PrivateAxisItalic = null;
         SetUpRanges();
+        FontRevision++;
+
+        var uiSize = SafeSize(Plugin.Config.BeaconInterfaceFontSize);
+        InterfaceFont = BuildMergedFont(
+            new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkRegular), uiSize,
+            new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium), uiSize, uiSize);
 
         Axis = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(Plugin.Config.FontSizeV2)));
         AxisItalic = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(Plugin.Config.FontSizeV2))
@@ -111,7 +189,7 @@ public class FontManager
 
         FontAwesome = Plugin.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
         {
-            e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = GetFontSize() }));
+            e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = SizeInPx(uiSize) }));
             e.OnPostBuild(tk => tk.FitRatio(tk.Font));
         });
 
@@ -156,6 +234,26 @@ public class FontManager
         else
         {
             ItalicFont = null;
+        }
+
+        if (Plugin.Config.BeaconSeparatePmFontSize)
+        {
+            var pmSize = SafeSize(Plugin.Config.BeaconPmFontSize);
+            var cfg = Plugin.Config;
+            var ratio = pmSize / MathF.Max(1f, cfg.GlobalFontV2.SizePt);
+            var jpSize = SafeSize(cfg.JapaneseFontV2.SizePt * ratio);
+            var symbolSize = SafeSize(cfg.SymbolsFontSizeV2 * ratio);
+            PrivateAxis = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(pmSize)));
+            PrivateAxisItalic = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(pmSize))
+            {
+                SkewStrength = SizeInPx(pmSize) / 6
+            });
+            if (cfg.FontsEnabled)
+            {
+                PrivateFont = BuildMergedFont(cfg.GlobalFontV2.FontId, pmSize, cfg.JapaneseFontV2.FontId, jpSize, symbolSize);
+                if (cfg.ItalicEnabled)
+                    PrivateItalicFont = BuildMergedFont(cfg.ItalicFontV2.FontId, SafeSize(cfg.ItalicFontV2.SizePt * ratio), cfg.JapaneseFontV2.FontId, jpSize, symbolSize);
+            }
         }
     }
 

@@ -153,6 +153,8 @@ public sealed class Plugin : IDalamudPlugin
 
             Interface.UiBuilder.DisableCutsceneUiHide = true;
             Interface.UiBuilder.DisableGposeUiHide = true;
+            // Handle the per-plugin game UI setting ourselves, independent of Dalamud's global preference.
+            Interface.UiBuilder.DisableUserUiHide = true;
 
             // let all the other components register, then initialize commands
             Commands.Initialise();
@@ -235,9 +237,11 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Draw()
     {
+        FontManager.RebuildIfRequested();
         ChatLog.BeginFrame();
 
-        if (Config.HideInLoadingScreens && Condition[ConditionFlag.BetweenAreas])
+        if ((Config.HideWhenUiHidden && GameGui.GameUiHidden) ||
+            (Config.HideInLoadingScreens && Condition[ConditionFlag.BetweenAreas]))
         {
             ChatLog.FinalizeFrame();
             TypingIpc.Update();
@@ -246,10 +250,9 @@ public sealed class Plugin : IDalamudPlugin
 
         ChatLog.IsHidden = HideStateHelper.HideStateCheck(ChatLog, Config.HideInBattle, Config.HideDuringCutscenes, Config.HideWhenNotLoggedIn, ChatLog.InputHandler.Activate);
 
-        Interface.UiBuilder.DisableUserUiHide = !Config.HideWhenUiHidden;
         DefaultText = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
 
-        using ((Config.FontsEnabled ? FontManager.RegularFont : FontManager.Axis).Push())
+        using (FontManager.InterfaceFont.Push())
             {
                 using var theme = new BeaconTheme(Config);
                 try { MessageManager.DrainTellPopouts(); }
