@@ -17,7 +17,7 @@ An unofficial, independent fork of [Chat 2](https://github.com/Infiziert90/ChatT
 
 ## Installation
 
-**Public beta — v0.2.20.** Requires Dalamud API 15. This is an unofficial custom repository, not an official Dalamud listing.
+**Public beta.** Requires Dalamud API 15. This is an unofficial custom repository, not an official Dalamud listing.
 
 1. Open Dalamud settings (`/xlsettings`) and go to **Experimental → Custom Plugin Repositories**.
 2. Add the following URL, enable the repository, then save:
@@ -29,11 +29,11 @@ An unofficial, independent fork of [Chat 2](https://github.com/Infiziert90/ChatT
 3. Open `/xlplugins`, search for **ChatBeacon**, and install it.
 4. Disable Chat 2 and any previous ChatBeacon development copy before enabling the installed plugin. Back up your configuration and chat history when migrating.
 
-[Latest beta release](https://github.com/hebbune/ChatBeacon/releases/tag/v0.2.20.0) · [Report a bug](https://github.com/hebbune/ChatBeacon/issues)
+[Beta releases](https://github.com/hebbune/ChatBeacon/releases) · [Report a bug](https://github.com/hebbune/ChatBeacon/issues)
 
-Future releases will use the same repository URL. The first installation through the feed still needs a smoke test. Please report problems with this fork to this repository.
+Future releases will use the same repository URL. The maintainer verified installation through the feed on v0.2.20. Please report problems with this fork to this repository.
 
-For local development on Windows, install the .NET 10 SDK and use `BUILD.cmd` with a matching Dalamud installation. See [RELEASING.md](RELEASING.md) for packaging.
+For local development on Windows, install the .NET 10 SDK and use `BUILD.cmd` with a matching Dalamud installation. Maintainers can use `PUBLISH.cmd` for guarded release publishing; see [RELEASING.md](RELEASING.md).
 
 ## Commands
 
