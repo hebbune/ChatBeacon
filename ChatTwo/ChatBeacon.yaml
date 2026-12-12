@@ -15,6 +15,7 @@ changelog: |-
   - Explicit :emote: syntax, regular static emoji and searchable smiley picker in chat and PMs.
   - Choose any of the three built-in chimes for every alert or personal tell sound.
   - Message length indicator below chat and PM input, with near-limit warnings.
+  - Optional custom party and cross-world party notification sound.
 accepts_feedback: false
 tags:
   - Social
