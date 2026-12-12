@@ -5,6 +5,7 @@
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.
 - Display up to 200 messages per history page in Messenger mode, with older/newer/latest navigation. System messages stay compact.
 - Optional incoming/outgoing bubble colors and adjustable corner roundness, including existing PM pop-outs.
+- Search saved tell conversations by character and home world, with a read-only local archive, 100-message pages, and explicit restoration of a normal reply tab (latest 10,000 saved matching tells). Unidentified legacy tells remain accessible via database history.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility
