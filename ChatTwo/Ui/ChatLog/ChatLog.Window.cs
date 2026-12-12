@@ -30,6 +30,7 @@ public partial class ChatLog : Window, IChatWindow
     public bool TellSpecial;
     private readonly Stopwatch LastResize = new();
     private readonly Dictionary<Guid, int> messageFontRevisions = new();
+    private readonly BeaconMessenger messenger = new();
 
     // Used to detect channel changes for the webinterface
     public Chunk[] PreviousChannel = [];
@@ -605,6 +606,11 @@ public partial class ChatLog : Window, IChatWindow
             return;
 
         using var messageFont = Plugin.FontManager.PushMessageFont(tab.BeaconConversation);
+        if (Plugin.Config.BeaconMessengerAllChats)
+        {
+            messenger.Draw(Plugin, tab, InputHandler.ChunkHandler, handler, switchedTab);
+            return;
+        }
         if (tab.DisplayTimestamp && Plugin.Config.PrettierTimestamps)
             DrawLogTableStyle(tab, handler, switchedTab);
         else
