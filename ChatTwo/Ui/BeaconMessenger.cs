@@ -115,6 +115,31 @@ internal sealed class BeaconMessenger
                 }
                 ImGui.SetCursorPosX(rowStart);
             }
+            if (start > first || end < count)
+            {
+                using var bottomId = ImRaii.PushId("bottom-history-controls");
+                ImGui.Separator();
+                if (start > first && ImGui.Button("Older messages"))
+                {
+                    pageEnds[tab.Identifier] = start;
+                    pageChanged = true;
+                }
+                if (end < count)
+                {
+                    if (start > first) ImGui.SameLine();
+                    if (ImGui.Button("Newer"))
+                    {
+                        pageEnds[tab.Identifier] = Math.Min(count, end + PageSize);
+                        pageChanged = true;
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button("Latest"))
+                    {
+                        pageEnds.Remove(tab.Identifier);
+                        pageChanged = true;
+                    }
+                }
+            }
             if (pageChanged || (follow && end == count)) ImGui.SetScrollHereY(1f);
         }
         catch (ApplicationException) { /* Timed-out message read lock. */ }
