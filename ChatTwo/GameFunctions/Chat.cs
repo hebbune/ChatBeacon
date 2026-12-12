@@ -138,16 +138,37 @@ public sealed unsafe class Chat : IDisposable
         return 0xFF | (rgb << 8);
     }
 
+    private bool initialChannelPending = true;
+
     private void Login()
     {
-        var agent = AgentChatLog.Instance();
-        if (agent == null)
-            return;
-
-        ChangeChannelNameDetour(agent);
-
-        // Inform all clients that a new login happened
+        // The native agent/label may not exist yet during a plugin reload or
+        // login. Finish initialization on the first ready framework update.
+        initialChannelPending = true;
         Plugin.ServerCore.SendNewLogin();
+    }
+
+    internal void EnsureInitialChannel()
+    {
+        if (!initialChannelPending || !Plugin.ClientState.IsLoggedIn) return;
+        var tab = Plugin.CurrentTab;
+        if (tab.InputDisabled || tab.PopOut) return;
+        if (tab.Channel is { } fixedChannel)
+        {
+            if (RaptureShellModule.Instance() == null || AgentChatLog.Instance() == null) return;
+            if (fixedChannel == InputChannel.Tell && tab.TellTarget.IsSet())
+                tab.CurrentChannel.TellTarget = tab.TellTarget.Clone();
+            SetChannelWithExtraChat(fixedChannel);
+            initialChannelPending = false;
+            return;
+        }
+        if (RefreshInputChannel()) initialChannelPending = false;
+    }
+
+    internal bool RefreshInputChannel()
+    {
+        var agent = AgentChatLog.Instance();
+        return agent != null && ReadNativeChannel(agent);
     }
 
     private byte ChatLogRefreshDetour(nint log, ushort eventId, AtkValue* value)
@@ -224,20 +245,23 @@ public sealed unsafe class Chat : IDisposable
     private CStringPointer ChangeChannelNameDetour(AgentChatLog* agent)
     {
         var ret = ChangeChannelNameHook!.Original(agent);
-        if (agent == null)
-            return ret;
+        if (agent != null) ReadNativeChannel(agent);
+        return ret;
+    }
 
-        var channel = (uint) RaptureShellModule.Instance()->ChatType;
+    private bool ReadNativeChannel(AgentChatLog* agent)
+    {
+        var shell = RaptureShellModule.Instance();
+        if (shell == null) return false;
+        var channel = (uint) shell->ChatType;
         if (channel is 17 or 18)
             channel = (uint) InputChannel.Tell;
 
+        var inputChannel = (InputChannel)channel;
+        if (!Enum.IsDefined(inputChannel) || inputChannel == InputChannel.Invalid) return false;
+        // A blank native label is normal before the chat addon finishes loading.
+        // Channel identity is independent of the label; the renderer has a fallback.
         var name = SeString.Parse(agent->ChannelLabel);
-        if (name.Payloads.Count == 0)
-            name = null;
-
-        if (name == null)
-            return ret;
-
         var nameChunks = ChunkUtil.ToChunks(name, ChunkSource.None, null).ToList();
         if (nameChunks.Count > 0 && nameChunks[0] is TextChunk text)
             text.Content = text.Content.TrimStart('\uE01E').TrimStart();
@@ -256,14 +280,18 @@ public sealed unsafe class Chat : IDisposable
         // Native callbacks may return the same target without a content ID.
         if (nextTarget?.IsSet() == true && previous.TellTarget?.CompareNames(nextTarget) == true)
             nextTarget = previous.TellTarget;
-        Plugin.CurrentTab.CurrentChannel = new UsedChannel
-        {
-            Channel = (InputChannel) channel,
-            Name = nameChunks,
-            TellTarget = nextTarget?.IsSet() == true ? nextTarget : null
-        };
-
-        return ret;
+        var tab = Plugin.CurrentTab;
+        var selected = tab.CurrentChannel;
+        // Fixed-channel tabs own their routing; a native slash command must not
+        // silently replace their configured channel or private recipient.
+        if (tab.Channel is { } fixedChannel && fixedChannel != inputChannel) return true;
+        if (tab.Channel == InputChannel.Tell && tab.TellTarget.IsSet())
+            nextTarget = tab.TellTarget.Clone();
+        selected.Channel = inputChannel;
+        selected.Name = nameChunks;
+        selected.TellTarget = nextTarget?.IsSet() == true ? nextTarget : null;
+        initialChannelPending = false;
+        return true;
     }
 
     private void ReplyInSelectedChatModeDetour(RaptureShellModule* agent)
@@ -411,6 +439,7 @@ public sealed unsafe class Chat : IDisposable
     public void SetChannelWithExtraChat(InputChannel? channel)
     {
         channel ??= InputChannel.Say;
+        if (!Enum.IsDefined(channel.Value) || channel == InputChannel.Invalid) return;
         if (channel != InputChannel.Tell)
         {
             Plugin.CurrentTab.CurrentChannel.TellTarget = null;
@@ -442,7 +471,7 @@ public sealed unsafe class Chat : IDisposable
             : null;
         // Never ask the native client to enter Tell without a named recipient.
         if (channel == InputChannel.Tell && target?.IsSet() != true) return;
-        Plugin.Functions.Chat.SetChannel(channel.Value, target);
+        SetChannel(channel.Value, target);
         // Native channel-name callbacks are not guaranteed to fire synchronously.
         // Retain the explicitly selected input channel and named target locally.
         Plugin.CurrentTab.CurrentChannel.SetChannel(channel.Value);

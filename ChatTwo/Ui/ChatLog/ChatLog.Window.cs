@@ -107,6 +107,7 @@ public partial class ChatLog : Window, IChatWindow
 
     public unsafe void Activated(ChatActivatedArgs args)
     {
+        Plugin.Functions.Chat.EnsureInitialChannel();
         TellSpecial = args.TellSpecial;
 
         InputHandler.Activate = true;
@@ -261,10 +262,19 @@ public partial class ChatLog : Window, IChatWindow
     {
         // Use the fixed channel if set by the user, or set it to the current tabs channel if this tab wasn't accessed before
         if (newTab.Channel is not null)
-            newTab.CurrentChannel.Channel = newTab.Channel.Value;
+        {
+            newTab.CurrentChannel.SetChannel(newTab.Channel.Value);
+            newTab.CurrentChannel.TellTarget = newTab.Channel == InputChannel.Tell && newTab.TellTarget.IsSet()
+                ? newTab.TellTarget.Clone() : null;
+        }
         else if (newTab.CurrentChannel.Channel is InputChannel.Invalid)
-            newTab.CurrentChannel = previousTab.CurrentChannel;
-
+        {
+            newTab.CurrentChannel = previousTab.CurrentChannel.Clone();
+            if (newTab.CurrentChannel.Channel == InputChannel.Invalid)
+                Plugin.Functions.Chat.RefreshInputChannel();
+        }
+        newTab.CurrentChannel.ResetTempChannel();
+        TellSpecial = false;
         Plugin.Functions.Chat.SetChannelWithExtraChat(newTab.CurrentChannel.Channel);
 
         // Inform the webinterface about tab switch
@@ -392,8 +402,12 @@ public partial class ChatLog : Window, IChatWindow
         var activeTab = Plugin.CurrentTab;
 
         // This tab has a fixed channel, so we force this channel to be always set as current
-        if (activeTab.Channel is not null)
+        if (activeTab.Channel is not null && activeTab.CurrentChannel.Channel != activeTab.Channel.Value)
+        {
             activeTab.CurrentChannel.SetChannel(activeTab.Channel.Value);
+            activeTab.CurrentChannel.TellTarget = activeTab.Channel == InputChannel.Tell && activeTab.TellTarget.IsSet()
+                ? activeTab.TellTarget.Clone() : null;
+        }
 
         if (Plugin.Config.PreviewPosition is PreviewPosition.Inside && Plugin.InputPreview.IsDrawable)
             Plugin.InputPreview.DrawPreview();

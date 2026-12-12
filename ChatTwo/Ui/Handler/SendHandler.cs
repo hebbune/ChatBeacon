@@ -42,6 +42,9 @@ public class SendHandler
                 return;
             }
 
+            // Explicit slash commands must always reach the game command parser,
+            // even if a prior native Tell activation left this flag set.
+            if (trimmed.StartsWith('/')) tellSpecial = false;
             if (tellSpecial)
             {
                 var tellBytes = Encoding.UTF8.GetBytes(trimmed);
@@ -98,20 +101,47 @@ public class SendHandler
                     return;
                 }
 
-                if (activeTab.CurrentChannel.UseTempChannel)
-                    trimmed = $"{activeTab.CurrentChannel.TempChannel.Prefix()} {trimmed}";
-                else
-                    trimmed = $"{activeTab.CurrentChannel.Channel.Prefix()} {trimmed}";
+                if (channel == InputChannel.Invalid)
+                {
+                    Plugin.ChatGui.PrintError("ChatBeacon: Chat channel is not initialized. Select a channel or use a slash command.");
+                    return;
+                }
+                trimmed = $"{channel.Prefix()} {trimmed}";
             }
 
             var bytes = Encoding.UTF8.GetBytes(trimmed);
             AutoTranslate.ReplaceWithPayload(ref bytes);
 
             ChatBox.SendMessageUnsafe(bytes);
+            // A bare native channel command can change the shell before the
+            // hidden chat addon's label callback fires. Read the actual result
+            // immediately, not a guessed channel, and don't override fixed tabs.
+            if (IsStandaloneChannelCommand(trimmed) && ReferenceEquals(activeTab, Plugin.CurrentTab) &&
+                activeTab.Channel == null && !activeTab.PopOut)
+                Plugin.Functions.Chat.RefreshInputChannel();
         }
 
         activeTab.CurrentChannel.ResetTempChannel();
         chatInput = string.Empty;
+    }
+
+    private static readonly HashSet<string> StandaloneChannelCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "/s", "/say", "/p", "/party", "/a", "/alliance", "/fc", "/freecompany",
+        "/y", "/yell", "/sh", "/shout", "/b", "/beginner", "/pt", "/pvpteam",
+        "/l", "/linkshell", "/cwl", "/cwlinkshell",
+    };
+
+    private static bool IsStandaloneChannelCommand(string text)
+    {
+        if (StandaloneChannelCommands.Contains(text)) return true;
+        for (int i = 1; i <= 8; i++)
+            if (text.Equals($"/l{i}", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals($"/linkshell{i}", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals($"/cwl{i}", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals($"/cwlinkshell{i}", StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
     }
 
     private bool HasTranslationCommand(string trimmed)

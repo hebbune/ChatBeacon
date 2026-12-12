@@ -312,6 +312,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void FrameworkUpdate(IFramework framework)
     {
+        Functions.Chat.EnsureInitialChannel();
         Social.Update();
         if (DeferredSaveFrames >= 0 && DeferredSaveFrames-- == 0)
             SaveConfig();
