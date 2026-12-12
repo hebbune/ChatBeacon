@@ -11,6 +11,7 @@ changelog: |-
   - Incoming/outgoing bubble colors and adjustable corner roundness.
   - Paged bubble history and compact system messages.
   - Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.
+  - Separate ordinary message text and name colors, with optional individual character colors.
 accepts_feedback: false
 tags:
   - Social
