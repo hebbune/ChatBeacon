@@ -35,14 +35,15 @@ internal sealed class BeaconSocial
         return p is not null && p.World.RowId != 0 ? new(p.PlayerName, p.World.RowId) : null;
     }
     private static bool SocialType(ChatType t) => new ChatCode((XivChatType)t, (XivChatRelationKind)0, (XivChatRelationKind)0).IsPlayerMessage() || t is ChatType.StandardEmote or ChatType.CustomEmote;
+    private static bool PartyType(ChatType t) => t is ChatType.Party or ChatType.CrossParty;
     public void Enqueue(IChatMessage message)
     {
         try
         {
             var c = Plugin.Config;
             var type = (ChatType)message.LogKind;
-            if (c.BeaconQuiet || !(c.BeaconTellSound || c.BeaconMentionSound || c.BeaconFriendSound) ||
-                !SocialType(type) || type == ChatType.TellOutgoing || message.SourceKind == XivChatRelationKind.LocalPlayer || alerts.Count >= 64) return;
+            if (c.BeaconQuiet || !(c.BeaconTellSound || c.BeaconMentionSound || c.BeaconFriendSound || c.BeaconPartySound) ||
+                !(SocialType(type) || PartyType(type)) || type == ChatType.TellOutgoing || message.SourceKind == XivChatRelationKind.LocalPlayer || alerts.Count >= 64) return;
             if (Sender(message.Sender) is { } id) alerts.Enqueue((id, type, message.Message.TextValue));
         }
         catch (Exception) { /* Never interrupt the original chat pipeline. */ }
@@ -97,6 +98,7 @@ internal sealed class BeaconSocial
                     Play(c, 0, choice: choice);
                 }
                 else if (c.BeaconMentionSound && Mention(a.Text, c, self.Name)) Play(c, 1);
+                else if (c.BeaconPartySound && PartyType(a.Type)) Play(c, 3);
                 else if (c.BeaconFriendSound && (snapshot.Flags.GetValueOrDefault(a.Person) & 8) != 0) Play(c, 2);
             }
         }
