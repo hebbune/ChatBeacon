@@ -16,6 +16,7 @@ changelog: |-
   - Choose any of the three built-in chimes for every alert or personal tell sound.
   - Message length indicator below chat and PM input, with near-limit warnings.
   - Independent notification sounds for player chat channels, including individual linkshells, alliance, FC and party.
+  - Restore saved private conversations on open/reopen independently of the general chat history limit.
 accepts_feedback: false
 tags:
   - Social
