@@ -55,10 +55,12 @@ internal static class BeaconConversationArchive
                 if (reader.IsDBNull(0)) { unidentified += count; continue; }
                 var blob = reader.GetFieldValue<byte[]>(0);
                 var source = MessagePackSerializer.Deserialize<SeString>(blob, MessageStore.MsgPackOptions);
-                var person = source.Payloads.OfType<PlayerPayload>().FirstOrDefault();
-                if (person is null || string.IsNullOrWhiteSpace(person.PlayerName) || person.World.RowId == 0 ||
-                    (person.World.RowId == selfWorld && string.Equals(person.PlayerName, selfName, StringComparison.OrdinalIgnoreCase)))
-                { unidentified += count; continue; }
+                var candidates = source.Payloads.OfType<PlayerPayload>()
+                    .Where(p => !string.IsNullOrWhiteSpace(p.PlayerName) && p.World.RowId != 0 &&
+                        !(p.World.RowId == selfWorld && string.Equals(p.PlayerName, selfName, StringComparison.OrdinalIgnoreCase)))
+                    .DistinctBy(p => (p.PlayerName.ToUpperInvariant(), p.World.RowId)).Take(2).ToArray();
+                if (candidates.Length != 1) { unidentified += count; continue; }
+                var person = candidates[0];
                 var key = (person.PlayerName.ToUpperInvariant(), person.World.RowId);
                 var date = reader.GetInt64(1);
                 if (!groups.TryGetValue(key, out var existing))
@@ -106,7 +108,8 @@ internal static class BeaconConversationArchive
         using var db = Open(path);
         PrepareContact(db, contact, token);
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "SELECT m.Date, m.ChatType, m.ContentSource" + Where;
+        cmd.CommandText = "SELECT m.Date, m.ChatType, m.ContentSource" + Where.Replace("ORDER BY", "AND m.Date <= $asOf ORDER BY");
+        cmd.Parameters.AddWithValue("$asOf", contact.LastDate);
         BindReceiver(cmd, receiver);
         cmd.Parameters.AddWithValue("$limit", PageSize + 1);
         cmd.Parameters.AddWithValue("$offset", (long)Math.Max(0, page) * PageSize);
