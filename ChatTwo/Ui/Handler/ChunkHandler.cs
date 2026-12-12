@@ -77,7 +77,7 @@ public class ChunkHandler
         if (chunk is not TextChunk text)
             return;
 
-        if (chunk.Link is EmotePayload emotePayload && Plugin.Config.ShowEmotes)
+        if (chunk.Link is EmotePayload emotePayload && BeaconEmoji.CanRender(text, emotePayload.Code))
         {
             var emoteSize = ImGui.CalcTextSize("W");
             emoteSize = emoteSize with { Y = emoteSize.X } * 1.5f;
