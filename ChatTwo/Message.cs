@@ -25,11 +25,28 @@ public partial class Message
     // A view-only, lazily cached alternative. Never change Sender, SenderSource,
     // player payloads or persisted messages when the world visibility option changes.
     private IReadOnlyList<Chunk>? senderWithoutWorlds;
+    private IReadOnlyList<Chunk>? senderWithWorlds;
 
     internal IReadOnlyList<Chunk> DisplaySender(bool showWorlds)
     {
-        if (showWorlds) return Sender;
+        if (showWorlds) return senderWithWorlds ??= BuildSenderWithLinkedWorld();
         return senderWithoutWorlds ??= BuildSenderWithoutWorlds();
+    }
+
+    private IReadOnlyList<Chunk> BuildSenderWithLinkedWorld()
+    {
+        // The native client can omit a same-world sender suffix even when
+        // the original player payload contains a valid home world.
+        if (Sender.Any(c => c is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld))
+            return Sender;
+        if (!Code.IsPlayerMessage() && Code.Type != ChatType.PvpTeam && ExtraChatChannel == Guid.Empty)
+            return Sender;
+        var player = SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault()
+            ?? Sender.Where(c => c.Source == ChunkSource.Sender).Select(c => c.Link)
+                .OfType<PlayerPayload>().FirstOrDefault();
+        if (player == null || string.IsNullOrWhiteSpace(player.PlayerName) || player.World.RowId == 0)
+            return Sender;
+        return BuildSenderWithOwnWorld(player.PlayerName, player.World.RowId);
     }
 
     private (string Name, uint World)? ownWorldKey;
@@ -47,8 +64,8 @@ public partial class Message
 
     private IReadOnlyList<Chunk> BuildSenderWithOwnWorld(string name, uint worldId)
     {
-        // FFXIV normally omits the local player's world in group chat. Add it
-        // only to a view of the sender, without touching the original identity.
+        // Add a known home world to a display-only sender view, without
+        // touching the original identity, formatting, or saved chat history.
         if (Sender.Any(c => c is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld) ||
             !Sheets.WorldSheet.TryGetRow(worldId, out var world) || !world.IsPublic)
             return Sender;
