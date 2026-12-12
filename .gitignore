@@ -371,6 +371,7 @@ TestResults
 # ChatBeacon local builds and private runtime data
 /Plugin/
 /release-out/
+/release-out-*/
 /build.log
 *.db
 *.db-wal
