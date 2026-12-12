@@ -11,7 +11,7 @@ An unofficial, independent fork of [Chat 2](https://github.com/Infiziert90/ChatT
 - Custom chat themes, adjustable sidebars, compact and stacked layouts.
 - Automatic tell windows, individual conversations and messenger-style bubbles.
 - Local SQLite chat history and previous-session restoration.
-- Friend hearts, optional sync badges, mentions and message search.
+- Friend hearts, optional sync badges, mentions and message search. Independent message and per-character name colors in the v0.2.22 candidate.
 - Sixteen native game notification sounds, community-contributed chimes (Dreamy, Glass, Droplet), WAV/MP3 files and per-conversation sound choices.
 - No FriendBeacon dependency. Sync badges require the corresponding optional sync plugin.
 
