@@ -113,6 +113,11 @@ public class Configuration : IPluginConfiguration
     public bool BeaconConversationList = true;
     public bool BeaconConversationWorlds = false;
     public bool BeaconMessengerPrivateLayout = true;
+    public bool BeaconMessengerAllChats;
+    public bool BeaconCustomBubbleColors;
+    public System.Numerics.Vector4 BeaconIncomingBubbleColor = new(.14f,.16f,.20f,.85f);
+    public System.Numerics.Vector4 BeaconOutgoingBubbleColor = new(.23f,.42f,.58f,.90f);
+    public float BeaconBubbleRounding = 8f;
     public System.Numerics.Vector4 BeaconLightlessColor = new(.70f,.54f,1f,1f);
     public System.Numerics.Vector4 BeaconPlayerSyncColor = new(.34f,.73f,1f,1f);
     public System.Numerics.Vector4 BeaconSnowcloakColor = new(.38f,.84f,.69f,1f);
@@ -239,6 +244,11 @@ public class Configuration : IPluginConfiguration
         BeaconConversationList = other.BeaconConversationList;
         BeaconConversationWorlds = other.BeaconConversationWorlds;
         BeaconMessengerPrivateLayout = other.BeaconMessengerPrivateLayout;
+        BeaconMessengerAllChats = other.BeaconMessengerAllChats;
+        BeaconCustomBubbleColors = other.BeaconCustomBubbleColors;
+        BeaconIncomingBubbleColor = other.BeaconIncomingBubbleColor;
+        BeaconOutgoingBubbleColor = other.BeaconOutgoingBubbleColor;
+        BeaconBubbleRounding = float.IsFinite(other.BeaconBubbleRounding) ? Math.Clamp(other.BeaconBubbleRounding, 0f, 18f) : 8f;
         BeaconLightlessColor = other.BeaconLightlessColor;
         BeaconPlayerSyncColor = other.BeaconPlayerSyncColor;
         BeaconSnowcloakColor = other.BeaconSnowcloakColor;
