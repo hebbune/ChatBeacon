@@ -29,6 +29,7 @@ public partial class ChatLog : Window, IChatWindow
 
     public bool TellSpecial;
     private readonly Stopwatch LastResize = new();
+    private readonly Dictionary<Guid, int> messageFontRevisions = new();
 
     // Used to detect channel changes for the webinterface
     public Chunk[] PreviousChannel = [];
@@ -603,6 +604,7 @@ public partial class ChatLog : Window, IChatWindow
         if (!child.Success)
             return;
 
+        using var messageFont = Plugin.FontManager.PushMessageFont(tab.BeaconConversation);
         if (tab.DisplayTimestamp && Plugin.Config.PrettierTimestamps)
             DrawLogTableStyle(tab, handler, switchedTab);
         else
@@ -658,7 +660,9 @@ public partial class ChatLog : Window, IChatWindow
             // This may produce ApplicationException which is catched below.
             using var messages = tab.Messages.GetReadOnly(3);
 
-            var reset = false;
+            var revision = Plugin.FontManager.FontRevision;
+            var reset = !messageFontRevisions.TryGetValue(tab.Identifier, out var previousRevision) || previousRevision != revision;
+            messageFontRevisions[tab.Identifier] = revision;
             if (LastResize is { IsRunning: true, Elapsed.TotalSeconds: > 0.25 })
             {
                 LastResize.Stop();
