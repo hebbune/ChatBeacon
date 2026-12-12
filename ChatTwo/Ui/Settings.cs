@@ -88,7 +88,7 @@ public sealed class SettingsWindow : Window
             Initialise();
         }
 
-        ImGui.TextColored(Mutable.BeaconAccent, "CHATBEACON   /   0.2.20");
+        ImGui.TextColored(Mutable.BeaconAccent, "CHATBEACON   /   0.2.21");
         ImGui.TextDisabled("Professional yapper equipment.");
         ImGui.Separator();
         var scale = Math.Max(0.5f, ImGuiHelpers.GlobalScale);
@@ -190,7 +190,11 @@ public sealed class SettingsWindow : Window
                           || Mutable.ItalicFontV2 != Plugin.Config.ItalicFontV2
                           || Mutable.ExtraGlyphRanges != Plugin.Config.ExtraGlyphRanges;
         var fontSizeChanged = Math.Abs(Mutable.SymbolsFontSizeV2 - Plugin.Config.SymbolsFontSizeV2) > 0.001
-                          || Math.Abs(Mutable.FontSizeV2 - Plugin.Config.FontSizeV2) > 0.001;
+                          || Math.Abs(Mutable.FontSizeV2 - Plugin.Config.FontSizeV2) > 0.001
+                          || Math.Abs(Mutable.BeaconInterfaceFontSize - Plugin.Config.BeaconInterfaceFontSize) > 0.001
+                          || Math.Abs(Mutable.BeaconPmFontSize - Plugin.Config.BeaconPmFontSize) > 0.001
+                          || Mutable.BeaconSeparatePmFontSize != Plugin.Config.BeaconSeparatePmFontSize
+                          || Mutable.FontsEnabled != Plugin.Config.FontsEnabled;
         var italicStateChanged = Mutable.ItalicEnabled != Plugin.Config.ItalicEnabled;
 
         Plugin.Config.UpdateFrom(Mutable, true);
@@ -202,7 +206,7 @@ public sealed class SettingsWindow : Window
         Plugin.MessageManager.FilterAllTabsAsync();
 
         if (fontChanged || fontSizeChanged || italicStateChanged)
-            Plugin.FontManager.BuildFonts();
+            Plugin.FontManager.RebuildPending = true;
 
         if (languageChanged)
             Plugin.LanguageChanged(Plugin.Interface.UiLanguage);
