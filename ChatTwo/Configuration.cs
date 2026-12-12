@@ -433,6 +433,14 @@ public class Tab
 
     [NonSerialized] public Guid Identifier = Guid.NewGuid();
 
+    internal TellTarget? ResolveInputTellTarget()
+    {
+        if (TellTarget.IsSet()) return TellTarget;
+        if (CurrentChannel.UseTempChannel)
+            return CurrentChannel.TempChannel == InputChannel.Tell ? CurrentChannel.TempTellTarget : null;
+        return CurrentChannel.Channel == InputChannel.Tell ? CurrentChannel.TellTarget : null;
+    }
+
     public bool Matches(Message message)
     {
         if (BeaconConversation && TellTarget.IsSet())

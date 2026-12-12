@@ -57,7 +57,13 @@ public class SendHandler
 
             if (!trimmed.StartsWith('/'))
             {
-                var target = activeTab.TellTarget.IsSet() ? activeTab.TellTarget : activeTab.CurrentChannel.TempTellTarget ?? activeTab.CurrentChannel.TellTarget;
+                var target = activeTab.ResolveInputTellTarget();
+                var channel = activeTab.CurrentChannel.UseTempChannel ? activeTab.CurrentChannel.TempChannel : activeTab.CurrentChannel.Channel;
+                if ((activeTab.TellTarget.IsSet() || channel == InputChannel.Tell) && target?.IsSet() != true)
+                {
+                    Plugin.ChatGui.PrintError("ChatBeacon: Select a valid tell recipient before sending.");
+                    return;
+                }
                 if (target != null)
                 {
                     // ContentId 0 is a case where we can't directly send messages, so we send a /tell formatted message and let the game handle it

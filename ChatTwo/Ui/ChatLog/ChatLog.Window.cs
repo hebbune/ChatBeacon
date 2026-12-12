@@ -153,8 +153,15 @@ public partial class ChatLog : Window, IChatWindow
                             ? -1 : 1;
 
                     var tellInfo = Plugin.Functions.Chat.GetTellHistoryInfo(idx);
-                    if (tellInfo != null && reason != null)
-                        Plugin.CurrentTab.CurrentChannel.TempTellTarget = new TellTarget(tellInfo.Name, (ushort) tellInfo.World, tellInfo.ContentId, reason.Value);
+                    if (tellInfo == null || reason == null) return;
+                    var replyTarget = new TellTarget(tellInfo.Name, (ushort) tellInfo.World, tellInfo.ContentId, reason.Value);
+                    if (!replyTarget.IsSet()) return;
+                    if (info.Permanent)
+                    {
+                        SelectMainTell(Plugin.CurrentTab, replyTarget);
+                        return;
+                    }
+                    Plugin.CurrentTab.CurrentChannel.TempTellTarget = replyTarget;
                 }
                 else
                 {
@@ -175,7 +182,9 @@ public partial class ChatLog : Window, IChatWindow
             }
             else
             {
-                Plugin.CurrentTab.CurrentChannel.TellTarget = null;
+                Plugin.CurrentTab.CurrentChannel.TempTellTarget = null;
+                if (info.Permanent)
+                    Plugin.CurrentTab.CurrentChannel.TellTarget = null;
             }
 
             if (info.Channel is InputChannel.Linkshell1 or InputChannel.CrossLinkshell1 && info.Rotate != RotateMode.None)
@@ -211,6 +220,7 @@ public partial class ChatLog : Window, IChatWindow
 
             if (info.Permanent)
             {
+                Plugin.CurrentTab.CurrentChannel.ResetTempChannel();
                 Plugin.Functions.Chat.SetChannelWithExtraChat(targetChannel);
             }
             else
@@ -404,9 +414,34 @@ public partial class ChatLog : Window, IChatWindow
         {
             if (popup)
             {
+                if (!PlayerUtil.ScreenshotMode && !Plugin.ClientState.IsPvP && !Sheets.IsInForay())
+                {
+                    ImGui.TextDisabled("Tell — reply in main chat");
+                    var targets = new List<TellTarget>();
+                    var recent = Plugin.Functions.Chat.GetTellHistoryInfo(0);
+                    if (recent != null)
+                        targets.Add(new TellTarget(recent.Name, recent.World, recent.ContentId, TellReason.Reply));
+                    targets.AddRange(Plugin.Config.Tabs.Where(t => t.BeaconConversation && t.TellTarget.IsSet())
+                        .OrderByDescending(t => t.LastActivity).Select(t => t.TellTarget));
+                    foreach (var target in targets.Where(t => t.IsSet() &&
+                        Sheets.WorldSheet.TryGetRow(t.World, out var world) && world.IsPublic)
+                        .DistinctBy(t => (t.Name.ToUpperInvariant(), t.World)))
+                    {
+                        if (ImGui.Selectable("Tell: " + target.ToTargetString()))
+                        {
+                            SelectMainTell(activeTab, target);
+                            break;
+                        }
+                    }
+                    if (targets.Count == 0) ImGui.TextDisabled("No recent tell contacts.");
+                    ImGui.Separator();
+                }
                 foreach (var (name, channel) in GetValidChannels())
-                    if (ImGui.Selectable(name))
+                    if (channel != InputChannel.Tell && ImGui.Selectable(name))
+                    {
+                        activeTab.CurrentChannel.ResetTempChannel();
                         Plugin.Functions.Chat.SetChannelWithExtraChat(channel);
+                    }
             }
         }
 
@@ -449,6 +484,25 @@ public partial class ChatLog : Window, IChatWindow
         }
 
         InputHandler.DrawMessageLength(activeTab, TellSpecial);
+    }
+
+    // Select a named recipient, not the bare Tell enum. Pop-outs stay independent.
+    private void SelectMainTell(Tab tab, TellTarget target)
+    {
+        if (tab.InputDisabled || tab.Channel is not null || !target.IsSet() ||
+            !Sheets.WorldSheet.TryGetRow(target.World, out var world) || !world.IsPublic)
+            return;
+        var selected = target.Clone();
+        tab.CurrentChannel.ResetTempChannel();
+        tab.CurrentChannel.TellTarget = selected;
+        Plugin.Functions.Chat.SetChannelWithExtraChat(InputChannel.Tell);
+        // The native channel hook can replace UsedChannel during ChangeChatChannel.
+        // Keep the explicitly selected identity (including its content ID) in our input.
+        tab.CurrentChannel.SetChannel(InputChannel.Tell);
+        tab.CurrentChannel.TellTarget = selected;
+        TellSpecial = false;
+        InputHandler.Activate = true;
+        InputHandler.LastActivityTime = InputHandler.FrameTime;
     }
 
     public Dictionary<string, InputChannel> GetValidChannels()

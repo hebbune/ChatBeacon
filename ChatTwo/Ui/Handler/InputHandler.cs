@@ -192,8 +192,7 @@ public class InputHandler
         if (trimmed.Length > 0 && !trimmed.StartsWith('/') && !tellSpecial &&
             !trimmed.StartsWith("<at:", StringComparison.Ordinal))
         {
-            var target = tab.TellTarget.IsSet() ? tab.TellTarget :
-                tab.CurrentChannel.TempTellTarget ?? tab.CurrentChannel.TellTarget;
+            var target = tab.ResolveInputTellTarget();
             if (target != null)
             {
                 if (target.ContentId == 0)
