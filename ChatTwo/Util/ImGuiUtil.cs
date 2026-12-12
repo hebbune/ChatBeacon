@@ -111,6 +111,17 @@ public static class ImGuiUtil
                 // Wrap within that edge, preserving the original rich-text payload handling.
                 if (float.IsFinite(wrapRight))
                 {
+                    // The native word-wrap helper can be more conservative than
+                    // CalcTextSize at custom font sizes. If the actual rendered
+                    // text fits, draw the entire chunk via the same payload-aware
+                    // path instead of splitting its last character onto a new line.
+                    float available = MathF.Min(ImGui.GetContentRegionAvail().X,
+                        wrapRight - ImGui.GetCursorScreenPos().X);
+                    if (ImGui.CalcTextSize(part).X <= available)
+                    {
+                        Text(text, textEnd);
+                        continue;
+                    }
                     while (text < textEnd)
                     {
                         float remaining = MathF.Min(ImGui.GetContentRegionAvail().X, wrapRight - ImGui.GetCursorScreenPos().X);

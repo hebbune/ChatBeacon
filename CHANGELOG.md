@@ -6,6 +6,8 @@
 
 - Initialize the main chat input channel after reload/login even when the native label is empty. Refresh native routing after standalone channel commands, isolate per-tab channel state and preserve explicit slash commands after Tell activation. Fixed-channel tabs retain their configured recipient. Pending reload and channel-switch runtime testing.
 
+- Restore the compact bubble width allowance and skip native word wrapping when a rich text chunk already fits at the active font size. Prevents needless short-word wrapping while retaining sender grouping and alignment. Pending runtime visual verification.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.

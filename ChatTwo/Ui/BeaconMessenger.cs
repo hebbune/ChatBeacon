@@ -399,13 +399,10 @@ internal sealed class BeaconMessenger
         float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
         float minWidth = MathF.Min(maxWidth, compact ? 24f : 48f);
-        // Standalone message bubbles need no reserved space for inline names.
-        // Keep the larger allowance for the original inline layout and for
-        // bubbles containing channel labels or inline timestamps.
-        bool bodyOnly = sender.Count == 0 && !showChannel && inlineTime == null;
-        float desired = bodyOnly ? MathF.Ceiling(bodyWidth) + 2f :
-            compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 18f
-            : MathF.Max(bodyWidth, MathF.Max(headerWidth, labelWidth)) + 6f;
+        // Restore the proven compact width allowance. A two-pixel margin
+        // caused the native word wrapper to split even very short messages.
+        float desired = compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 18f
+            : MathF.Max(bodyWidth, MathF.Max(headerWidth, labelWidth)) + 10f;
         float width = Math.Clamp(desired + padX * 2, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
         var row = ImGui.GetCursorScreenPos();
