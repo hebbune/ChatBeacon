@@ -22,12 +22,19 @@ public class Fonts : ISettingsTab
     {
         using var wrap = ImRaii.TextWrapPos(0.0f);
 
-        ImGui.Checkbox(Language.Options_FontsEnabled, ref Mutable.FontsEnabled);
+        ImGui.TextColored(Mutable.BeaconAccent, "Interface");
+        ImGui.SliderFloat("Interface font size", ref Mutable.BeaconInterfaceFontSize, 9f, 22f, "%.1f pt");
+        ImGuiUtil.HelpText("Tabs, buttons, settings and the message input. Changing the chat font no longer changes these.");
+        if (ImGui.Button("Reset##interface")) Mutable.BeaconInterfaceFontSize = 12.75f;
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextColored(Mutable.BeaconAccent, "Message text");
+        ImGui.Checkbox("Enable custom message fonts", ref Mutable.FontsEnabled);
         ImGui.Spacing();
 
         if (!Mutable.FontsEnabled)
         {
-            ImGuiUtil.FontSizeCombo(Language.Options_FontSize_Name, ref Mutable.FontSizeV2);
+            ImGuiUtil.FontSizeCombo("Message font size", ref Mutable.FontSizeV2);
         }
         else
         {
@@ -92,6 +99,16 @@ public class Fonts : ISettingsTab
         ImGuiUtil.FontSizeCombo(Language.Options_SymbolsFontSize_Name, ref Mutable.SymbolsFontSizeV2);
         ImGuiUtil.HelpText(Language.Options_SymbolsFontSize_Description);
 
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextColored(Mutable.BeaconAccent, "Private messages");
+        ImGui.Checkbox("Use separate PM font size", ref Mutable.BeaconSeparatePmFontSize);
+        using (ImRaii.Disabled(!Mutable.BeaconSeparatePmFontSize))
+        {
+            ImGui.SliderFloat("PM font size", ref Mutable.BeaconPmFontSize, 9f, 28f, "%.1f pt");
+            if (ImGui.Button("Reset##pm")) Mutable.BeaconPmFontSize = 12.75f;
+        }
+        ImGuiUtil.HelpText("Applies to private conversation messages and bubbles; uses the selected message font family.");
         ImGui.Spacing();
     }
 }
