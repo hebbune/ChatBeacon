@@ -32,7 +32,7 @@ public class ChunkHandler
             {
                 ImGui.SameLine();
             }
-            else if (chunks[i].Link is EmotePayload && Plugin.Config.ShowEmotes)
+            else if (chunks[i] is TextChunk finalText && finalText.Link is EmotePayload finalEmote && BeaconEmoji.CanRender(finalText, finalEmote.Code))
             {
                 // Emote payloads seem to not automatically put newlines, which
                 // is an issue when modern mode is disabled.
