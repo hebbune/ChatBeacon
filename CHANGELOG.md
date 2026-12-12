@@ -1,5 +1,12 @@
 # ChatBeacon changelog
 
+## 0.2.22 — Messenger everywhere (test candidate)
+- Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
+- Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.
+- Display up to 200 messages per history page in Messenger mode, with older/newer/latest navigation. System messages stay compact.
+- Optional incoming/outgoing bubble colors and adjustable corner roundness, including existing PM pop-outs.
+- Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
+
 ## 0.2.21 — Fonts and UI visibility
 - Interface font size independent of message font; optional private-message size override.
 - Scope rich text, message icons and bubble measurement to the selected message font; invalidate cached message heights after font rebuilds.
