@@ -169,7 +169,7 @@ internal sealed class BeaconMessenger
                 if (player)
                 {
                     bool outgoing = IsOutgoing(plugin, message);
-                    var channelKey = (message.Code.Type, message.ExtraChatChannel);
+                    var channelKey = (Type: message.Code.Type, Extra: message.ExtraChatChannel);
                     // Reset both sides on a channel change, except the two directions of Tell.
                     static ChatType GroupChannel(ChatType type) => type == ChatType.TellOutgoing ? ChatType.TellIncoming : type;
                     if (lastChannel is { } last && (GroupChannel(last.Type) != GroupChannel(channelKey.Type) ||
