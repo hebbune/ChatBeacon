@@ -80,8 +80,31 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.TextWrapped("When enabled, these colors take priority over the older custom ImGui style for chat windows.");
             ImGui.Checkbox("Sidebar tabs", ref c.SidebarTabView);
             ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
-            ImGui.Checkbox("Put messages on a separate line", ref c.BeaconStacked);
-            ImGui.TextWrapped(c.BeaconStacked ? "Stacked: sender above each message." : "Inline: name and message share a line. More room for yapping.");
+            ImGui.Separator();
+            ImGui.TextColored(c.BeaconAccent, "Chat layout");
+            if (ImGui.RadioButton("Classic / inline", !c.BeaconMessengerAllChats && !c.BeaconStacked))
+            { c.BeaconMessengerAllChats = false; c.BeaconStacked = false; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Stacked", !c.BeaconMessengerAllChats && c.BeaconStacked))
+            { c.BeaconMessengerAllChats = false; c.BeaconStacked = true; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Messenger", c.BeaconMessengerAllChats))
+                c.BeaconMessengerAllChats = true;
+            ImGuiUtil.HelpText("Messenger turns player messages in every channel into bubbles: your messages on the right, everyone else's on the left. System and battle messages stay compact. Browse older messages using the history page controls. Classic timestamp and duplicate-collapse settings apply to the classic layouts.");
+            ImGui.Checkbox("Custom message bubble colors", ref c.BeaconCustomBubbleColors);
+            if (c.BeaconCustomBubbleColors)
+            {
+                ImGui.ColorEdit4("Incoming bubble", ref c.BeaconIncomingBubbleColor);
+                ImGui.ColorEdit4("Outgoing bubble", ref c.BeaconOutgoingBubbleColor);
+                if (ImGui.Button("Match current theme##bubble-colors"))
+                {
+                    c.BeaconIncomingBubbleColor = c.BeaconControlColor with { W = .85f };
+                    c.BeaconOutgoingBubbleColor = System.Numerics.Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, .35f) with { W = .90f };
+                }
+            }
+            ImGui.SliderFloat("Bubble roundness", ref c.BeaconBubbleRounding, 0f, 18f, "%.0f");
+            ImGuiUtil.HelpText("Bubble colors and roundness also apply to Messenger-style private windows.");
+            ImGui.Spacing();
             ImGui.TextColored(c.BeaconAccent, "Your color palette");
             ImGui.ColorEdit4("Accent / headings", ref c.BeaconAccent, ImGuiColorEditFlags.NoAlpha);
             if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip("Color used for headings, checkmarks and other accent details.");
@@ -141,7 +164,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip("Show home worlds next to character names. Identical names on different worlds remain distinguishable.");
         }
         ImGui.Checkbox("Messenger-style PM windows", ref c.BeaconMessengerPrivateLayout);
-        ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. Main chat is unchanged.");
+        ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. The main chat's Messenger layout is controlled separately under Social & appearance. If Messenger is selected there, all ordinary channel windows use bubbles even when this private-window option is off.");
         ImGui.Checkbox("Automatically pop out incoming tells", ref c.BeaconAutoTellPopouts);
         ImGuiUtil.HelpText("Open a separate movable reply window when someone new sends you a tell. Messages from that person reuse the same window.");
         if (c.BeaconAutoTellPopouts)
