@@ -9,7 +9,7 @@ repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
   - Optional Messenger layout for all chat channels and ordinary pop-outs.
   - Incoming/outgoing bubble colors and adjustable corner roundness.
-  - Paged bubble history, compact system messages and adjustable Messenger density.
+  - Paged bubble history, compact system messages, centered date/time dividers and adjustable Messenger density.
   - Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.
   - Separate ordinary message text and name colors, with optional individual character colors.
   - Explicit :emote: syntax, regular static emoji and searchable smiley picker in chat and PMs.
