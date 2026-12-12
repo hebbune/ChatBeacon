@@ -207,27 +207,59 @@ internal sealed class BeaconMessenger
         handler.Draw();
     }
 
+    // Keep diagnostics bounded and exclude message text, names and raw IDs.
+    private static readonly HashSet<Guid> alignmentDiagnostics = new();
+
+    private static string BareSenderName(string value)
+    {
+        // Native party slots, brackets, cross-world glyphs and formatting marks
+        // can be represented as text instead of separate IconPayloads.
+        static bool Decoration(char c) => char.IsWhiteSpace(c) || char.IsPunctuation(c) ||
+            char.IsSymbol(c) || char.IsDigit(c) || char.IsControl(c) ||
+            char.GetUnicodeCategory(c) is UnicodeCategory.PrivateUse or UnicodeCategory.Format;
+        int start = 0, end = value.Length;
+        while (start < end && Decoration(value[start])) start++;
+        while (end > start && Decoration(value[end - 1])) end--;
+        return value[start..end];
+    }
+
     private static bool IsOutgoing(Plugin plugin, Message message)
     {
-        // An outgoing tell's linked sender is actually its recipient.
         if (message.Code.Type == ChatType.TellOutgoing) return true;
         if (message.Code.Type == ChatType.TellIncoming) return false;
-        if (message.Code.Source == XivChatRelationKind.LocalPlayer ||
-            (message.Receiver != 0 && message.ContentId == message.Receiver)) return true;
+        if (message.Code.Source == XivChatRelationKind.LocalPlayer) return true;
 
-        // Some group-channel events (including restored rows) omit the local
-        // relation flag and content ID. Use the original linked sender identity.
-        if (Plugin.ObjectTable.LocalPlayer is not { } self ||
-            message.Receiver == 0 || message.Receiver != Plugin.PlayerState.ContentId) return false;
-        var linked = message.SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault();
-        if (linked != null)
-            return linked.World.RowId == self.HomeWorld.RowId &&
-                string.Equals(linked.PlayerName, self.Name.TextValue, StringComparison.OrdinalIgnoreCase);
+        if (Plugin.ObjectTable.LocalPlayer is not { } self)
+            return message.Receiver != 0 && message.ContentId == message.Receiver;
+        var receiver = plugin.MessageManager.CurrentContentId;
+        if (receiver != 0 && message.Receiver != 0 && message.Receiver != receiver) return false;
+        var selfName = self.Name.TextValue;
+        var linked = message.SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault()
+            ?? message.Sender.Where(c => c.Source == ChunkSource.Sender)
+                .Select(c => c.Link).OfType<PlayerPayload>().FirstOrDefault();
+        bool linkedName = linked != null && string.Equals(BareSenderName(linked.PlayerName), selfName,
+            StringComparison.OrdinalIgnoreCase);
+        bool knownWorld = linked != null && linked.World.RowId != 0 &&
+            Sheets.WorldSheet.TryGetRow(linked.World.RowId, out var world) && world.IsPublic;
+        // A valid linked identity wins over potentially stale resolver metadata.
+        if (knownWorld)
+            return linkedName && linked!.World.RowId == self.HomeWorld.RowId;
 
-        // Some native party/FC sender strings have no player link at all.
-        // Only accept an exact raw name, never a substring of rendered chat.
-        return message.ContentId == 0 &&
-            string.Equals(message.SenderSource.TextValue.Trim(), self.Name.TextValue, StringComparison.OrdinalIgnoreCase);
+        var rawName = BareSenderName(message.SenderSource.TextValue);
+        var chunkName = BareSenderName(string.Concat(message.Sender.OfType<TextChunk>()
+            .Where(c => c.Source == ChunkSource.Sender).Select(c => c.Content)));
+        bool rawMatch = string.Equals(rawName, selfName, StringComparison.OrdinalIgnoreCase);
+        bool chunkMatch = string.Equals(chunkName, selfName, StringComparison.OrdinalIgnoreCase);
+        bool idMatch = receiver != 0 && message.ContentId == receiver;
+        // Unlinked same-world sender names may include a party slot or brackets.
+        bool outgoing = linked != null ? linkedName : rawMatch || chunkMatch || idMatch;
+        if (message.Code.Type is ChatType.Party or ChatType.CrossParty &&
+            DateTimeOffset.UtcNow - message.Date < TimeSpan.FromMinutes(2) &&
+            alignmentDiagnostics.Count < 24 && alignmentDiagnostics.Add(message.Id))
+        {
+            Plugin.Log.Debug($"Messenger party alignment: source={message.Code.Source}, linked={linked != null}, linkedNameMatch={linkedName}, knownWorld={knownWorld}, rawMatch={rawMatch}, chunkMatch={chunkMatch}, idMatch={idMatch}, outgoing={outgoing}");
+        }
+        return outgoing;
     }
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
