@@ -130,7 +130,7 @@ internal sealed class BeaconEmojiPicker
         var token = ":" + shortcode + ":";
         // Append safely instead of splitting a UTF-8 cursor position or replacing a draft.
         var next = draft + (draft.Length > 0 && !char.IsWhiteSpace(draft[^1]) ? " " : "") + token + " ";
-        if (Encoding.UTF8.GetByteCount(next) >= 500)
+        if (Encoding.UTF8.GetByteCount(next) >= InputHandler.DraftBufferSize)
         {
             notice = "Your draft is too long for another emoji.";
             return false;
