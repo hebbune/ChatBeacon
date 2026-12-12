@@ -251,13 +251,7 @@ public class Popout : Window, IChatWindow
 
     private void DrawCenteredTimestamp(DateTimeOffset localTime, bool includeDate)
     {
-        var text = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.CreateSpecificCulture("de-DE"));
-        if (includeDate) text = localTime.ToString("d") + "  ·  " + text;
-        var size = ImGui.CalcTextSize(text);
-        var startX = ImGui.GetCursorPosX();
-        ImGui.SetCursorPosX(startX + MathF.Max(0f, (ImGui.GetContentRegionAvail().X - size.X) / 2f));
-        ImGui.TextDisabled(text);
-        ImGui.SetCursorPosX(startX);
+        BeaconMessenger.DrawTimeDivider(localTime, includeDate, true, false);
     }
 
     private void DrawBubbleMessage(Message message, bool outgoing)
