@@ -1,17 +1,17 @@
 # ChatBeacon changelog
 
-## 0.2.21 — Fonts and UI visibility (test candidate)
+## 0.2.21 — Fonts and UI visibility
 - Interface font size independent of message font; optional private-message size override.
 - Scope rich text, message icons and bubble measurement to the selected message font; invalidate cached message heights after font rebuilds.
 - Respect the actual game UI hidden state independently of Dalamud's global preference, including PM pop-outs.
-- Pending compilation and in-game verification. Public installation feed remains on 0.2.20.
+- Maintainer confirmed independent font sizes and game UI hiding; release packaging succeeded and the public installation feed was updated to 0.2.21. Automatic update installation still needs confirmation.
 
 ## 0.2.20 — First public beta
 - Use Microsoft.Data.Sqlite.Core 10.0.14, SQLitePCLRaw.config.e_sqlite3 3.0.5 and SourceGear.sqlite3 3.53.4 instead of the legacy native package. Database schema unchanged; log the runtime SQLite version.
 - Remove ImageSharp and its unused image conversion helper. Use SkiaSharp 4.153.1 for animated GIF emotes; static emotes still use Dalamud textures.
 - Limit GIF dimensions, encoded size, frame count and total decoded pixels; dispose partially loaded textures on decode failure.
 - Enable transitive NuGet auditing and provide a strict dependency check. Keep MessagePack 3.1.12.
-- Windows compilation, strict dependency audit and maintainer in-game smoke tests passed; public beta release and installation manifest published. Installation through the feed still needs verification.
+- Windows compilation, strict dependency audit and maintainer in-game smoke tests passed; public beta release and installation manifest published. Maintainer verified installation through the feed and preservation of existing settings.
 
 ## 0.2.19 — New notification sounds
 - Replaced the three bundled chimes with community-contributed Dreamy (incoming tell), Glass (mention), and Droplet (friend message).
