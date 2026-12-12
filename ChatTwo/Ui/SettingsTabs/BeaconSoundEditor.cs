@@ -13,16 +13,32 @@ internal static class BeaconSoundEditor
         try
         {
             choice.Source = Math.Clamp(choice.Source, 0, Sources.Length - 1);
-            string SourceLabel(int index) => index == 0 ? $"Built-in chime: {BeaconSoundChoice.BuiltInName(kind)}" : Sources[index];
+            string ChimeLabel(int chime) => $"Built-in chime: {BeaconSoundChoice.BuiltInName(chime)}";
+            string SourceLabel(int index) => index == 0 ? ChimeLabel(choice.ResolveBuiltIn(kind)) : Sources[index];
             ImGui.SetNextItemWidth(-1);
             if (ImGui.BeginCombo("##source", SourceLabel(choice.Source)))
             {
                 try
                 {
-                    for (int i = 0; i < Sources.Length; i++)
+                    // Every notification (and personal tell override) shares the same chime library.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (ImGui.Selectable(ChimeLabel(i), choice.Source == 0 && choice.ResolveBuiltIn(kind) == i))
+                        {
+                            choice.Source = 0;
+                            choice.BuiltInChime = i;
+                        }
+                    }
+                    ImGui.Separator();
+                    for (int i = 1; i < Sources.Length; i++)
                         if (ImGui.Selectable(SourceLabel(i), choice.Source == i)) choice.Source = i;
                 }
                 finally { ImGui.EndCombo(); }
+            }
+            if (choice.Source == 0)
+            {
+                if (ImGui.SmallButton("Reset chime to default"))
+                    choice.BuiltInChime = -1;
             }
             if (choice.Source == 1)
             {
