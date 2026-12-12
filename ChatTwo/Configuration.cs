@@ -94,6 +94,7 @@ public class Configuration : IPluginConfiguration
     public BeaconSoundChoice? BeaconMentionAudio;
     public BeaconSoundChoice? BeaconFriendAudio;
     public BeaconSoundChoice? BeaconPartyAudio;
+    public Dictionary<ChatType, BeaconChannelSound> BeaconChannelSounds = new();
     public Dictionary<string, BeaconSoundChoice> BeaconConversationSounds = new(StringComparer.Ordinal);
 
     public BeaconSoundChoice SoundFor(int kind) => kind switch
@@ -245,6 +246,9 @@ public class Configuration : IPluginConfiguration
         BeaconMentionAudio = other.SoundFor(1).Clone();
         BeaconFriendAudio = other.SoundFor(2).Clone();
         BeaconPartyAudio = other.SoundFor(3).Clone();
+        BeaconChannelSounds = (other.BeaconChannelSounds ?? new())
+            .Where(kv => BeaconChannelSound.Supports(kv.Key) && kv.Value != null)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.Clone());
         BeaconConversationSounds = (other.BeaconConversationSounds ?? new())
             .Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal);
 
