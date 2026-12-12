@@ -41,6 +41,10 @@ public sealed class Emote : ISettingsTab
         using var wrap = ImRaii.TextWrapPos(0.0f);
 
         ImGuiUtil.OptionCheckbox(ref Mutable.ShowEmotes, Language.Options_ShowEmotes_Name, Language.Options_ShowEmotes_Desc);
+        ImGui.Checkbox("Legacy bare-word emotes", ref Mutable.BeaconLegacyBareEmotes);
+        ImGuiUtil.HelpText("Off by default: type :hello: to use an emote; typing hello stays text. Legacy mode also recognizes bare BetterTTV names for Chat 2 compatibility.");
+        ImGui.TextWrapped(BeaconEmoji.Attribution);
+        ImGui.TextWrapped("https://github.com/twitter/twemoji | https://creativecommons.org/licenses/by/4.0/");
         ImGui.Spacing();
 
         ImGui.TextUnformatted(Language.Options_Emote_BlockedEmotes);
