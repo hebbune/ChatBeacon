@@ -47,7 +47,7 @@ public static class EmoteCache
     }
 
     // All of this data is uninitalized while State is not `LoadingState.Done`
-    public static LoadingState State = LoadingState.Unloaded;
+    public static volatile LoadingState State = LoadingState.Unloaded;
 
     private static readonly Dictionary<string, Emote> Cache = new();
     private static readonly Dictionary<string, EmoteBase> EmoteImages = new();
@@ -95,12 +95,15 @@ public static class EmoteCache
         return State is LoadingState.Done && SortedCodeArray.Contains(code);
     }
 
+    public static bool IsAnimated(string code) =>
+        State == LoadingState.Done && Cache.TryGetValue(code, out var emote) && emote.ImageType == "gif";
+
     public static EmoteBase? GetEmote(string code)
     {
-        if (State is not LoadingState.Done)
-            return null;
-
-        if (!Cache.TryGetValue(code, out var emoteDetail))
+        Emote emoteDetail;
+        if (BeaconEmoji.TryRegular(code, out var regular))
+            emoteDetail = new Emote { Code = code, Id = "twemoji-" + regular, ImageType = "png" };
+        else if (State is not LoadingState.Done || !Cache.TryGetValue(code, out emoteDetail))
             return null;
 
         if (EmoteImages.TryGetValue(emoteDetail.Id, out var emote))
@@ -153,8 +156,22 @@ public static class EmoteCache
             }
             else
             {
-                var content = await ServerCore.HttpClient.GetAsync(EmotePath.Format(emote.Id));
-                RawData = await content.Content.ReadAsByteArrayAsync();
+                var regular = BeaconEmoji.TryRegular(emote.Code, out var file);
+                var url = regular ? BeaconEmoji.ArtUrl + file + ".png" : EmotePath.Format(emote.Id);
+                using var content = await ServerCore.HttpClient.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                content.EnsureSuccessStatusCode();
+                int limit = regular ? 128 * 1024 : 8 * 1024 * 1024;
+                if (content.Content.Headers.ContentLength > limit) throw new InvalidDataException("Emote exceeds size limit.");
+                await using var input = await content.Content.ReadAsStreamAsync();
+                using var output = new MemoryStream();
+                var buffer = new byte[8192];
+                int read;
+                while ((read = await input.ReadAsync(buffer)) > 0)
+                {
+                    if (output.Length + read > limit) throw new InvalidDataException("Emote exceeds size limit.");
+                    output.Write(buffer, 0, read);
+                }
+                RawData = output.ToArray();
 
                 await using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
                 stream.Write(RawData, 0, RawData.Length);
