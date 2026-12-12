@@ -7,9 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - New ChatBeacon icon and release preparation.
-  - MessagePack updated to 3.1.12; further dependency review required.
-  - Messenger bubbles, automatic PMs, themes and soft chimes retained.
+  - Separate interface and message fonts; optional PM font size.
+  - Respect the game UI hide toggle for all ChatBeacon windows.
+  - Preserve existing settings and message history.
 accepts_feedback: false
 tags:
   - Social
