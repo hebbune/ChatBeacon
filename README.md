@@ -17,11 +17,23 @@ An unofficial, independent fork of [Chat 2](https://github.com/Infiziert90/ChatT
 
 ## Installation
 
-**Development preview only.** No hosted binary release has been published yet. Known dependency advisories must be resolved and a local build tested before public distribution. See [SECURITY.md](SECURITY.md).
+**Public beta — v0.2.20.** Requires Dalamud API 15. This is an unofficial custom repository, not an official Dalamud listing.
 
-For local testing on Windows: install the .NET 10 SDK, run XIVLauncher/Dalamud API 15, extract the source to a new folder and run `BUILD.cmd`. Disable Chat 2 and any older ChatBeacon development DLL before enabling `Plugin/ChatBeacon.dll` through Dalamud's development plugin locations. Do not run the original Chat 2 simultaneously with this fork. Back up your existing ChatBeacon configuration and message database before updating.
+1. Open Dalamud settings (`/xlsettings`) and go to **Experimental → Custom Plugin Repositories**.
+2. Add the following URL, enable the repository, then save:
 
-Once a verified binary release and repository manifest are hosted, users can install via Dalamud's custom repositories setting instead. See [RELEASING.md](RELEASING.md).
+   ```text
+   https://raw.githubusercontent.com/hebbune/ChatBeacon/main/pluginmaster.json
+   ```
+
+3. Open `/xlplugins`, search for **ChatBeacon**, and install it.
+4. Disable Chat 2 and any previous ChatBeacon development copy before enabling the installed plugin. Back up your configuration and chat history when migrating.
+
+[Latest beta release](https://github.com/hebbune/ChatBeacon/releases/tag/v0.2.20.0) · [Report a bug](https://github.com/hebbune/ChatBeacon/issues)
+
+Future releases will use the same repository URL. The first installation through the feed still needs a smoke test. Please report problems with this fork to this repository.
+
+For local development on Windows, install the .NET 10 SDK and use `BUILD.cmd` with a matching Dalamud installation. See [RELEASING.md](RELEASING.md) for packaging.
 
 ## Commands
 
