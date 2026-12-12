@@ -1,9 +1,67 @@
+using ChatTwo.Code;
 using ChatTwo.Util;
 using Dalamud.Bindings.ImGui;
 namespace ChatTwo.Ui.SettingsTabs;
 internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISettingsTab
 {
     private string selectedSoundPerson = "";
+    private ChatType selectedSoundChannel = ChatType.Alliance;
+    private string channelSoundSearch = "";
+
+    private void DrawChannelSounds()
+    {
+        ImGui.TextColored(c.BeaconAccent, "A different ding for each channel");
+        ImGuiUtil.HelpText("Choose a channel to set its own notification. Each linkshell has its own sound slot. All new channel alerts are off until enabled.");
+        c.BeaconChannelSounds ??= new();
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.BeginCombo("##sound-channel", selectedSoundChannel.Name()))
+        {
+            try
+            {
+                ImGui.SetNextItemWidth(-1);
+                ImGui.InputTextWithHint("##channel-sound-search", "Find a channel...", ref channelSoundSearch, 128);
+                foreach (var type in BeaconChannelSound.Channels)
+                {
+                    string label = type.Name();
+                    if (!label.Contains(channelSoundSearch, StringComparison.OrdinalIgnoreCase) &&
+                        !type.ToString().Contains(channelSoundSearch, StringComparison.OrdinalIgnoreCase)) continue;
+                    bool enabled = c.BeaconChannelSounds.TryGetValue(type, out var entry) && entry != null
+                        ? entry.Enabled : type == ChatType.CrossParty && c.BeaconPartySound;
+                    if (ImGui.Selectable(label + (enabled ? "  [on]" : "") + "###sound-channel-" + type,
+                        selectedSoundChannel == type)) selectedSoundChannel = type;
+                }
+            }
+            finally { ImGui.EndCombo(); }
+        }
+
+        if (selectedSoundChannel == ChatType.CrossParty)
+        {
+            bool inherit = !c.BeaconChannelSounds.ContainsKey(selectedSoundChannel);
+            if (ImGui.Checkbox("Use the regular party sound", ref inherit))
+            {
+                if (inherit) c.BeaconChannelSounds.Remove(selectedSoundChannel);
+                else c.BeaconChannelSounds[selectedSoundChannel] = new BeaconChannelSound
+                {
+                    Enabled = c.BeaconPartySound, Choice = c.SoundFor(3).Clone()
+                };
+            }
+            if (inherit)
+            {
+                ImGui.TextDisabled("Cross-world party inherits your party notification.");
+                return;
+            }
+        }
+
+        if (!c.BeaconChannelSounds.TryGetValue(selectedSoundChannel, out var setting) || setting == null)
+            c.BeaconChannelSounds[selectedSoundChannel] = setting = new BeaconChannelSound();
+        setting.Choice ??= new BeaconSoundChoice();
+        ImGui.Checkbox("Enable sound for " + selectedSoundChannel.Name() + "###channel-alert-enabled", ref setting.Enabled);
+        BeaconSoundEditor.Draw(c, plugin, "channel-" + selectedSoundChannel, setting.Choice, 3);
+        if (selectedSoundChannel == ChatType.PvpTeam)
+            ImGuiUtil.HelpText("Automatic sounds remain disabled while in PvP.");
+        if (selectedSoundChannel.IsExtraChatLinkshell())
+            ImGuiUtil.HelpText("Requires ExtraChat to deliver this chat type with a linked sender. Availability depends on its integration.");
+    }
 
     private void DrawConversationSounds()
     {
@@ -215,13 +273,15 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         BeaconSoundEditor.Draw(c, plugin, "friend", c.BeaconFriendAudio, 2);
         ImGui.Separator();
         ImGui.Checkbox("Party chat sound", ref c.BeaconPartySound);
-        ImGuiUtil.HelpText("Plays when another player sends a party or cross-world party message. Your own messages and alliance chat do not trigger it.");
+        ImGuiUtil.HelpText("Plays for regular party chat and, by default, cross-world party. Customize cross-world party separately below if you like.");
         c.BeaconPartyAudio ??= c.SoundFor(3).Clone();
         BeaconSoundEditor.Draw(c, plugin, "party", c.BeaconPartyAudio, 3);
+        ImGui.Separator();
+        DrawChannelSounds();
         ImGui.Separator();
         DrawConversationSounds();
         ImGui.Separator();
         ImGui.TextWrapped(plugin.Social.SoundStatus);
-        ImGui.TextWrapped("Test buttons work without enabling automatic alerts, including in quiet mode. Save to apply. Automatic alerts share a 2.5-second cooldown; one alert per message: tells, then mentions, then party chat, then friend alerts.");
+        ImGui.TextWrapped("Test buttons work without enabling automatic alerts, including in quiet mode. Save to apply. Automatic alerts share a 2.5-second cooldown; one alert per message: tells, then mentions, then channel-specific alerts, then friend alerts. Own messages, combat/system spam and unidentifiable senders do not trigger channel sounds.");
     }
 }
