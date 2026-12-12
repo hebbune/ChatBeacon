@@ -102,7 +102,7 @@ public class ChunkHandler
             }
         }
 
-        var color = text.Color;
+        var color = Plugin.Social.ChatTextColor(text) ?? text.Color;
         if (color == null && text.FallbackColor != null)
         {
             var type = text.FallbackColor.Value;
