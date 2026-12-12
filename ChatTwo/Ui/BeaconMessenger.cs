@@ -217,8 +217,8 @@ internal sealed class BeaconMessenger
 
         // Some group-channel events (including restored rows) omit the local
         // relation flag and content ID. Use the original linked sender identity.
-        if (plugin.ObjectTable.LocalPlayer is not { } self ||
-            message.Receiver == 0 || message.Receiver != plugin.PlayerState.ContentId) return false;
+        if (Plugin.ObjectTable.LocalPlayer is not { } self ||
+            message.Receiver == 0 || message.Receiver != Plugin.PlayerState.ContentId) return false;
         var linked = message.SenderSource.Payloads.OfType<PlayerPayload>().FirstOrDefault();
         if (linked != null)
             return linked.World.RowId == self.HomeWorld.RowId &&
