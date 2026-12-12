@@ -1,5 +1,11 @@
 # ChatBeacon changelog
 
+## 0.2.21 — Fonts and UI visibility (test candidate)
+- Interface font size independent of message font; optional private-message size override.
+- Scope rich text, message icons and bubble measurement to the selected message font; invalidate cached message heights after font rebuilds.
+- Respect the actual game UI hidden state independently of Dalamud's global preference, including PM pop-outs.
+- Pending compilation and in-game verification. Public installation feed remains on 0.2.20.
+
 ## 0.2.20 — First public beta
 - Use Microsoft.Data.Sqlite.Core 10.0.14, SQLitePCLRaw.config.e_sqlite3 3.0.5 and SourceGear.sqlite3 3.53.4 instead of the legacy native package. Database schema unchanged; log the runtime SQLite version.
 - Remove ImageSharp and its unused image conversion helper. Use SkiaSharp 4.153.1 for animated GIF emotes; static emotes still use Dalamud textures.
