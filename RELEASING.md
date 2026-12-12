@@ -1,6 +1,14 @@
 # Publishing ChatBeacon
 
-This is a GitHub-ready source tree, not a live repository or a compiled release. You own the repository and decide when it becomes public.
+The public ChatBeacon beta is hosted at https://github.com/hebbune/ChatBeacon. Maintainers can publish a new tested version with `PUBLISH.cmd`.
+
+## One-click publishing (maintainer only)
+
+After a version bump, updated changelog and successful in-game tests, run `PUBLISH.cmd` from the local checkout. The script switches to main, fast-forwards from GitHub, checks the repository and version, archives previous output, runs strict dependency audit and packaging, checks ZIP contents and prompts for a smoke test of the packaged DLL and explicit public-release confirmation. It commits only generated metadata/lockfile, tags the exact source commit, uploads the ZIP as a prerelease, checks the anonymous ZIP and icon downloads against local SHA-256 hashes, and publishes the feed last. No force pushes or release overwrites. It does not run in-game tests automatically. Review third-party redistribution notices and consent before confirming. Keep an exact backup of chat history and settings.
+
+If an existing tag or partial failure stops the script, inspect the existing release and local Git status; do not replace the tag or uploaded binary. Resolve the error, verify the existing artifact and complete the remaining steps manually as appropriate. The public feed is updated only after release asset checks. If no new project version is available, the helper stops without publishing.
+
+## Manual workflow / recovery
 
 1. Create a repository called `ChatBeacon` in your GitHub account (start private while testing). Upload this clean source tree, including hidden `.github` and `.gitignore` files. Do not upload your existing game installation, chat databases, plugin config, build logs or credentials. Preserve `LICENCE` and upstream credits. You may also fork the upstream repository and apply these source changes there.
 2. Resolve the blockers in `SECURITY.md`; regenerate the NuGet lockfile, compile via `BUILD.cmd`, and test login, chat sending/receiving, history restoration, PM pop-outs, custom/native sounds, emotes, resizing, theme settings and unloading. Back up the database first. Test on the matching Dalamud API.
