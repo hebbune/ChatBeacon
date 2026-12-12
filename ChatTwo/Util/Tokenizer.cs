@@ -17,6 +17,7 @@ public static class Tokenizer
         Equals,
         OpenParenthesis,
         UrlString,
+        EmoteCode,
         StringValue,
         Leftover,
         SequenceTerminator
@@ -48,6 +49,7 @@ public static class Tokenizer
                 new TokenDefinition(TokenType.Equals, "=", 1),
                 new TokenDefinition(TokenType.OpenParenthesis, "\\(", 1),
                 new TokenDefinition(TokenType.UrlString, UrlRegex, 1),
+                new TokenDefinition(TokenType.EmoteCode, @"(?<![\w:]):[A-Za-z0-9_+\-!()&]{1,80}:(?![\w:])", 1),
                 new TokenDefinition(TokenType.StringValue, "\\p{IsBasicLatin}", 2),
                 new TokenDefinition(TokenType.Leftover, ".", 3)
             ];
