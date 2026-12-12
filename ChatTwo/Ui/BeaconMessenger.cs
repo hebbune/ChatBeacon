@@ -232,6 +232,21 @@ internal sealed class BeaconMessenger
         return value[start..end];
     }
 
+    internal static IReadOnlyList<Chunk> DisplaySender(Plugin plugin, Message message, bool? outgoing = null)
+    {
+        var config = Plugin.Config;
+        // Both directions of Tell display the other person's identity, not ours.
+        bool groupSender = message.Code.Type is not (ChatType.TellIncoming or ChatType.TellOutgoing) &&
+            (message.Code.IsPlayerMessage() || message.Code.Type == ChatType.PvpTeam || message.ExtraChatChannel != Guid.Empty);
+        if (groupSender && (outgoing ?? IsOutgoing(plugin, message)))
+        {
+            if (Plugin.ObjectTable.LocalPlayer is { } self)
+                return message.DisplayOwnSender(config.BeaconOwnWorld, self.Name.TextValue, self.HomeWorld.RowId);
+            return message.DisplaySender(config.BeaconOwnWorld);
+        }
+        return message.DisplaySender(config.BeaconConversationWorlds);
+    }
+
     private static bool IsOutgoing(Plugin plugin, Message message)
     {
         if (message.Code.Type == ChatType.TellOutgoing) return true;
@@ -284,7 +299,7 @@ internal sealed class BeaconMessenger
                 : ImGui.CalcTextSize(part.StringValue()).X);
         float bodyWidth = Measure(message.Content);
         var label = message.Code.Type.Name();
-        var sender = message.DisplaySender(Plugin.Config.BeaconConversationWorlds);
+        var sender = DisplaySender(plugin, message, outgoing);
         float headerWidth = Measure(sender);
         if (message.Sender.Count > 0)
         {

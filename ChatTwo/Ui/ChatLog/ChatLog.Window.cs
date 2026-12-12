@@ -29,7 +29,7 @@ public partial class ChatLog : Window, IChatWindow
 
     public bool TellSpecial;
     private readonly Stopwatch LastResize = new();
-    private readonly Dictionary<Guid, (int Font, bool Worlds)> messageFontRevisions = new();
+    private readonly Dictionary<Guid, (int Font, bool Worlds, bool OwnWorld)> messageFontRevisions = new();
     private readonly BeaconMessenger messenger = new();
 
     // Used to detect channel changes for the webinterface
@@ -740,7 +740,7 @@ public partial class ChatLog : Window, IChatWindow
             // This may produce ApplicationException which is catched below.
             using var messages = tab.Messages.GetReadOnly(3);
 
-            var revision = (Plugin.FontManager.FontRevision, Plugin.Config.BeaconConversationWorlds);
+            var revision = (Plugin.FontManager.FontRevision, Plugin.Config.BeaconConversationWorlds, Plugin.Config.BeaconOwnWorld);
             var reset = !messageFontRevisions.TryGetValue(tab.Identifier, out var previousRevision) || previousRevision != revision;
             messageFontRevisions[tab.Identifier] = revision;
             if (LastResize is { IsRunning: true, Elapsed.TotalSeconds: > 0.25 })
@@ -884,7 +884,7 @@ public partial class ChatLog : Window, IChatWindow
                 if (message.Sender.Count > 0)
                 {
                     Plugin.Social.DrawTags(message, handler, InputHandler.ChunkHandler, lineWidth);
-                    InputHandler.ChunkHandler.DrawChunks(message.DisplaySender(Plugin.Config.BeaconConversationWorlds), true, handler, lineWidth);
+                    InputHandler.ChunkHandler.DrawChunks(BeaconMessenger.DisplaySender(Plugin, message), true, handler, lineWidth);
                     if (!Plugin.Config.BeaconStacked || !message.Code.IsPlayerMessage())
                         ImGui.SameLine();
                 }

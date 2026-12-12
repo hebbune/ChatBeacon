@@ -234,8 +234,9 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         ImGui.TextColored(c.BeaconAccent, "Private messages");
         ImGui.Checkbox("Separate conversation list", ref c.BeaconConversationList);
         ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out. Private chats restore saved tells independently of the general chat history limit; use Find conversations for older history.");
-        ImGui.Checkbox("Show worlds in conversations and messages", ref c.BeaconConversationWorlds);
-        ImGuiUtil.HelpText("Save to show or hide home-world suffixes in existing and new chat messages, and in the conversation list. Full names and world IDs are always retained for tells, archives and player links. Identical names on different worlds still show their worlds in the conversation list.");
+        ImGui.Checkbox("Show other players' worlds", ref c.BeaconConversationWorlds);
+        ImGui.Checkbox("Show my own world in messages", ref c.BeaconOwnWorld);
+        ImGuiUtil.HelpText("Independent display options for old and new messages. Your own world is normally omitted by the game, so the second option adds it to your group-chat sender name where possible. Tell headers show the other person's identity. Full names and world IDs are retained for tells, archives and player links. Identical names on different worlds still show their worlds in the conversation list.");
         ImGui.Checkbox("Messenger-style PM windows", ref c.BeaconMessengerPrivateLayout);
         ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. The main chat's Messenger layout is controlled separately under Social & appearance. If Messenger is selected there, all ordinary channel windows use bubbles even when this private-window option is off.");
         ImGui.Checkbox("Automatically pop out incoming tells", ref c.BeaconAutoTellPopouts);

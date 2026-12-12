@@ -19,6 +19,7 @@
 - Subtle idle Messenger bubble colors with a brighter highlight only on the hovered message, in main chat and private pop-outs. Custom idle colors remain unchanged.
 - Exclude the removed Boss emote asset by ID, fall back to text on missing CDN images without error stack traces, and avoid logging the full BetterTTV catalog. Add rate-limited timing breakdowns for slow UI frames; the source of the observed startup hitch still needs runtime measurement.
 - The existing conversation world visibility setting now also controls displayed world suffixes in old and new message headers and private conversation headers. Rendering uses a separate cached view of the original sender chunks; world IDs, player links and database contents are unchanged. Classic message height caches are invalidated when the setting changes. Pending in-game verification.
+- Separate own-world visibility from other-player worlds, adding a display-only local home-world suffix where the original sender name supports it. Tell headers still represent the other person. The emoji picker opens on Game symbols each time, with Game symbols first and an eight-column grid sized to the search field and tab labels. Pending runtime verification.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility

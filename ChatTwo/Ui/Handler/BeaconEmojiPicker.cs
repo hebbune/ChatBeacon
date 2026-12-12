@@ -11,11 +11,10 @@ namespace ChatTwo.Ui.Handler;
 internal sealed class BeaconEmojiPicker
 {
     private const int PageSize = 24;
-    private const int Columns = 6;
-    private const float CellSize = 36f;
+    private const int Columns = 8;
     private const float CellGap = 4f;
-    private const float PanelWidth = 300f;
-    private enum Category { Emoji, GameSymbols, BetterTTV }
+    private float panelWidth = 300f;
+    private enum Category { GameSymbols, Emoji, BetterTTV }
     private string query = "";
     private Category category;
     private int page;
@@ -53,10 +52,10 @@ internal sealed class BeaconEmojiPicker
         notice = "";
     }
 
-    private static void WrappedMuted(string text)
+    private void WrappedMuted(string text)
     {
         using var color = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + PanelWidth);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + panelWidth);
         try { ImGui.TextUnformatted(text); }
         finally { ImGui.PopTextWrapPos(); }
     }
@@ -65,6 +64,10 @@ internal sealed class BeaconEmojiPicker
     {
         if (ImGuiUtil.IconButton(FontAwesomeIcon.Smile, "cb-emoji", "Emojis & game symbols"))
         {
+            SelectCategory(Category.GameSymbols);
+            query = "";
+            page = 0;
+            hoverCode = null;
             notice = "";
             ImGui.OpenPopup("##cb-emoji-picker");
         }
@@ -74,15 +77,22 @@ internal sealed class BeaconEmojiPicker
         bool imagesEnabled = Plugin.Config.ShowEmotes;
         if (!imagesEnabled) SelectCategory(Category.GameSymbols);
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Express yourself!");
+        // Size the search and grid from the actual tab labels, so the popup
+        // remains balanced at larger font sizes and doesn't leave a blank strip.
+        var style = ImGui.GetStyle();
+        panelWidth = MathF.Max(300f, ImGui.CalcTextSize("Game symbols").X +
+            ImGui.CalcTextSize("Emoji").X + ImGui.CalcTextSize("BetterTTV").X +
+            3f * (ImGui.GetFrameHeight() + style.ItemInnerSpacing.X) + 2f * style.ItemSpacing.X + 4f);
+        float cellSize = MathF.Floor((panelWidth - (Columns - 1) * CellGap) / Columns);
+        if (ImGui.RadioButton("Game symbols", category == Category.GameSymbols)) SelectCategory(Category.GameSymbols);
+        ImGui.SameLine();
         using (ImRaii.Disabled(!imagesEnabled))
             if (ImGui.RadioButton("Emoji", category == Category.Emoji)) SelectCategory(Category.Emoji);
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Game symbols", category == Category.GameSymbols)) SelectCategory(Category.GameSymbols);
         ImGui.SameLine();
         using (ImRaii.Disabled(!imagesEnabled))
             if (ImGui.RadioButton("BetterTTV", category == Category.BetterTTV)) SelectCategory(Category.BetterTTV);
 
-        ImGui.SetNextItemWidth(PanelWidth);
+        ImGui.SetNextItemWidth(panelWidth);
         if (ImGui.InputTextWithHint("##cb-emoji-search", "Search by name...", ref query, 128)) page = 0;
         string filter = query.Trim().Trim(':');
 
@@ -99,7 +109,7 @@ internal sealed class BeaconEmojiPicker
                 int col = (i - page * PageSize) % Columns;
                 if (col != 0) ImGui.SameLine(0f, CellGap);
                 using var itemId = ImRaii.PushId(entry.Name);
-                if (ImGui.Button(entry.Symbol + "##symbol", new Vector2(CellSize, CellSize)) &&
+                if (ImGui.Button(entry.Symbol + "##symbol", new Vector2(cellSize, cellSize)) &&
                     Insert(input, tab, entry.Symbol, true)) { ImGui.CloseCurrentPopup(); return; }
                 if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(entry.Name + " — " + entry.Symbol);
             }
@@ -132,8 +142,8 @@ internal sealed class BeaconEmojiPicker
         bool hoveredAny = false;
         if (regular)
         {
-            // No auto-sized table: every cell occupies the same fixed-size item.
-            // The attribution is outside the grid and wraps independently.
+            // Eight equal cells fill the same width as the search field.
+            // The attribution wraps independently of the grid.
             for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)
             {
                 var entry = entries[i];
@@ -144,14 +154,14 @@ internal sealed class BeaconEmojiPicker
                 bool clicked;
                 if (image is { IsLoaded: true, Failed: false })
                 {
-                    image.Draw(new Vector2(CellSize, CellSize));
+                    image.Draw(new Vector2(cellSize, cellSize));
                     clicked = ImGui.IsItemClicked();
                 }
                 else
                 {
                     string fallback = entry.Shortcode.Contains("heart", StringComparison.Ordinal) ? "♡" :
                         image is { Failed: true } ? "!" : "...";
-                    clicked = ImGui.Button(fallback + "##emoji", new Vector2(CellSize, CellSize));
+                    clicked = ImGui.Button(fallback + "##emoji", new Vector2(cellSize, cellSize));
                 }
                 if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(":" + entry.Shortcode + ":");
                 if (clicked && Insert(input, tab, entry.Shortcode)) { ImGui.CloseCurrentPopup(); return; }
@@ -162,7 +172,7 @@ internal sealed class BeaconEmojiPicker
         else
         {
             WrappedMuted("Hover a name to preview; click to insert.");
-            using var list = ImRaii.Child("##bttv-emoji-list", new Vector2(PanelWidth, 240f));
+            using var list = ImRaii.Child("##bttv-emoji-list", new Vector2(panelWidth, 240f));
             if (list.Success)
             {
                 for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)

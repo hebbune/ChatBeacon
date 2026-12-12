@@ -32,6 +32,56 @@ public partial class Message
         return senderWithoutWorlds ??= BuildSenderWithoutWorlds();
     }
 
+    private (string Name, uint World)? ownWorldKey;
+    private IReadOnlyList<Chunk>? senderWithOwnWorld;
+
+    internal IReadOnlyList<Chunk> DisplayOwnSender(bool showWorld, string name, uint worldId)
+    {
+        if (!showWorld) return DisplaySender(false);
+        if (worldId == 0 || string.IsNullOrWhiteSpace(name)) return Sender;
+        var key = (name, worldId);
+        if (ownWorldKey == key && senderWithOwnWorld != null) return senderWithOwnWorld;
+        ownWorldKey = key;
+        return senderWithOwnWorld = BuildSenderWithOwnWorld(name, worldId);
+    }
+
+    private IReadOnlyList<Chunk> BuildSenderWithOwnWorld(string name, uint worldId)
+    {
+        // FFXIV normally omits the local player's world in group chat. Add it
+        // only to a view of the sender, without touching the original identity.
+        if (Sender.Any(c => c is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld) ||
+            !Sheets.WorldSheet.TryGetRow(worldId, out var world) || !world.IsPublic)
+            return Sender;
+        var worldName = world.Name.ToString();
+        if (string.IsNullOrWhiteSpace(worldName)) return Sender;
+        for (int i = 0; i < Sender.Count; i++)
+        {
+            if (Sender[i] is not TextChunk text || text.Source != ChunkSource.Sender) continue;
+            var value = text.Content ?? "";
+            int index = value.IndexOf(name, StringComparison.OrdinalIgnoreCase);
+            if (index < 0) continue;
+            int end = index + name.Length;
+            if ((index > 0 && char.IsLetter(value[index - 1])) ||
+                (end < value.Length && char.IsLetter(value[end]))) continue;
+            if (value[end..].Contains(worldName, StringComparison.OrdinalIgnoreCase)) return Sender;
+            var result = new List<Chunk>(Sender.Count + 3);
+            result.AddRange(Sender.Take(i));
+            TextChunk Copy(string part)
+            {
+                var copy = text.NewWithStyle(text, part);
+                copy.Message = this;
+                return copy;
+            }
+            result.Add(Copy(value[..end]));
+            result.Add(new IconChunk(ChunkSource.Sender, text.Link, BitmapFontIcon.CrossWorld) { Message = this });
+            result.Add(Copy(worldName));
+            if (end < value.Length) result.Add(Copy(value[end..]));
+            result.AddRange(Sender.Skip(i + 1));
+            return result;
+        }
+        return Sender;
+    }
+
     private IReadOnlyList<Chunk> BuildSenderWithoutWorlds()
     {
         if (!Sender.Any(c => c is IconChunk icon && icon.Icon == BitmapFontIcon.CrossWorld))
