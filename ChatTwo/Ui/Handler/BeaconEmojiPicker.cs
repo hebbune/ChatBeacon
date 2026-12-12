@@ -7,20 +7,63 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace ChatTwo.Ui.Handler;
 
-/// <summary>Per-input picker. It inserts text into the draft, never sends it.</summary>
+/// <summary>Per-input picker. Inserts text into the draft, never sends it.</summary>
 internal sealed class BeaconEmojiPicker
 {
     private const int PageSize = 24;
+    private const int Columns = 6;
+    private const float CellSize = 36f;
+    private const float CellGap = 4f;
+    private const float PanelWidth = 300f;
+    private enum Category { Emoji, GameSymbols, BetterTTV }
     private string query = "";
-    private bool regular = true;
+    private Category category;
     private int page;
     private string? hoverCode;
     private long hoverSince;
     private string notice = "";
 
+    // Put the most useful hearts and reactions on page one, without changing shortcodes.
+    private static readonly string[] Priority =
+    [
+        "heart", "pink_heart", "purple_heart", "blue_heart", "broken_heart", "love",
+        "smile", "grin", "joy", "laugh", "wink", "blush",
+        "heart_eyes", "kiss", "pleading", "sob", "thinking", "sparkles",
+        "thumbsup", "wave", "hug", "fire", "skull", "cat"
+    ];
+
+    // Characters supported by the game font; send the literal symbol, not a plugin shortcode.
+    private static readonly (string Name, string Symbol)[] GameSymbols =
+    [
+        ("heart", "♥"), ("outline heart", "♡"), ("star", "★"), ("outline star", "☆"),
+        ("music note", "♪"), ("double music note", "♫"), ("diamond", "◆"), ("outline diamond", "◇"),
+        ("club", "♣"), ("spade", "♠"), ("circle", "●"), ("outline circle", "○"),
+        ("square", "■"), ("outline square", "□"), ("triangle up", "▲"), ("triangle down", "▼"),
+        ("right arrow", "→"), ("left arrow", "←"), ("up arrow", "↑"), ("down arrow", "↓"),
+        ("double arrow", "⇔"), ("reference mark", "※"), ("high quality", "\uE03C"), ("collectible", "\uE03D")
+    ];
+
+    private void SelectCategory(Category next)
+    {
+        if (category == next) return;
+        category = next;
+        page = 0;
+        query = "";
+        hoverCode = null;
+        notice = "";
+    }
+
+    private static void WrappedMuted(string text)
+    {
+        using var color = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + PanelWidth);
+        try { ImGui.TextUnformatted(text); }
+        finally { ImGui.PopTextWrapPos(); }
+    }
+
     internal void DrawButton(InputHandler input, Tab tab)
     {
-        if (ImGuiUtil.IconButton(FontAwesomeIcon.Smile, "cb-emoji", "Emojis & emotes"))
+        if (ImGuiUtil.IconButton(FontAwesomeIcon.Smile, "cb-emoji", "Emojis & game symbols"))
         {
             notice = "";
             ImGui.OpenPopup("##cb-emoji-picker");
@@ -28,69 +71,100 @@ internal sealed class BeaconEmojiPicker
 
         using var popup = ImRaii.Popup("##cb-emoji-picker");
         if (!popup.Success) { hoverCode = null; return; }
+        bool imagesEnabled = Plugin.Config.ShowEmotes;
+        if (!imagesEnabled) SelectCategory(Category.GameSymbols);
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Express yourself!");
-        if (ImGui.RadioButton("Emoji", regular)) { regular = true; page = 0; }
+        using (ImRaii.Disabled(!imagesEnabled))
+            if (ImGui.RadioButton("Emoji", category == Category.Emoji)) SelectCategory(Category.Emoji);
         ImGui.SameLine();
-        if (ImGui.RadioButton("BetterTTV", !regular)) { regular = false; page = 0; }
-        ImGui.SetNextItemWidth(300f);
-        if (ImGui.InputTextWithHint("##cb-emoji-search", "Search by name...", ref query, 128)) page = 0;
+        if (ImGui.RadioButton("Game symbols", category == Category.GameSymbols)) SelectCategory(Category.GameSymbols);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!imagesEnabled))
+            if (ImGui.RadioButton("BetterTTV", category == Category.BetterTTV)) SelectCategory(Category.BetterTTV);
 
+        ImGui.SetNextItemWidth(PanelWidth);
+        if (ImGui.InputTextWithHint("##cb-emoji-search", "Search by name...", ref query, 128)) page = 0;
+        string filter = query.Trim().Trim(':');
+
+        if (category == Category.GameSymbols)
+        {
+            var symbols = GameSymbols.Where(s => s.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                (filter.Length > 0 && s.Symbol.Contains(filter, StringComparison.Ordinal))).ToArray();
+            if (symbols.Length == 0) ImGui.TextDisabled("No matching symbols.");
+            DrawPaging(symbols.Length);
+            ImGui.Separator();
+            float startX = ImGui.GetCursorPosX();
+            for (int i = page * PageSize; i < Math.Min(symbols.Length, (page + 1) * PageSize); i++)
+            {
+                var entry = symbols[i];
+                int col = (i - page * PageSize) % Columns;
+                if (col != 0) ImGui.SameLine(startX + col * (CellSize + CellGap), CellGap);
+                using var itemId = ImRaii.PushId(entry.Name);
+                if (ImGui.Button(entry.Symbol + "##symbol", new Vector2(CellSize, CellSize)) &&
+                    Insert(input, tab, entry.Symbol, true)) { ImGui.CloseCurrentPopup(); return; }
+                if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(entry.Name + " — " + entry.Symbol);
+            }
+            WrappedMuted("Native game symbols: visible without ChatBeacon.");
+            if (!imagesEnabled) WrappedMuted("Image emotes are disabled in settings.");
+            if (!string.IsNullOrEmpty(notice)) WrappedMuted(notice);
+            return;
+        }
+
+        bool regular = category == Category.Emoji;
         var blocked = Plugin.Config.BlockedEmotes;
         var entries = (regular
-            ? BeaconEmoji.Regular.Keys.Select(k => (Shortcode: k, Code: BeaconEmoji.Prefix + k))
+            ? Priority.Where(BeaconEmoji.Regular.ContainsKey).Concat(BeaconEmoji.Regular.Keys).Distinct(StringComparer.Ordinal)
+                .Select(k => (Shortcode: k, Code: BeaconEmoji.Prefix + k))
             : EmoteCache.SortedCodeArray.Where(BeaconEmoji.IsSafeCode)
                 .Select(k => (Shortcode: BeaconEmoji.BttvShortcode(k), Code: k)))
             .Where(e => !blocked.Contains(e.Code) && !blocked.Contains(e.Shortcode) &&
-                e.Shortcode.Contains(query.Trim().Trim(':'), StringComparison.OrdinalIgnoreCase))
+                e.Shortcode.Contains(filter, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
         if (!regular && EmoteCache.State != EmoteCache.LoadingState.Done)
-            ImGui.TextDisabled("BetterTTV catalogue is loading or unavailable.");
+            WrappedMuted("BetterTTV catalogue is loading or unavailable.");
         if (entries.Length == 0)
         {
             ImGui.TextDisabled("Nothing found. Even emojis have boundaries.");
             return;
         }
-        int pages = Math.Max(1, (entries.Length + PageSize - 1) / PageSize);
-        page = Math.Clamp(page, 0, pages - 1);
-        using (ImRaii.Disabled(page == 0))
-            if (ImGui.Button("<##emoji-page")) page--;
-        ImGui.SameLine();
-        ImGui.TextDisabled($"Page {page + 1}/{pages}  |  {entries.Length} results");
-        ImGui.SameLine();
-        using (ImRaii.Disabled(page + 1 >= pages))
-            if (ImGui.Button(">##emoji-page")) page++;
+        DrawPaging(entries.Length);
         ImGui.Separator();
         bool hoveredAny = false;
         if (regular)
         {
-            using var grid = ImRaii.Table("##regular-emoji-grid", 6, ImGuiTableFlags.SizingFixedSame);
-            if (grid.Success)
+            // No auto-sized table: every cell occupies the same fixed-size item.
+            // The attribution is outside the grid and wraps independently.
+            float startX = ImGui.GetCursorPosX();
+            for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)
             {
-                for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)
+                var entry = entries[i];
+                int col = (i - page * PageSize) % Columns;
+                if (col != 0) ImGui.SameLine(startX + col * (CellSize + CellGap), CellGap);
+                using var itemId = ImRaii.PushId(entry.Code);
+                var image = EmoteCache.GetEmote(entry.Code);
+                bool clicked;
+                if (image is { IsLoaded: true, Failed: false })
                 {
-                    var entry = entries[i];
-                    ImGui.TableNextColumn();
-                    using var itemId = ImRaii.PushId(entry.Code);
-                    var image = EmoteCache.GetEmote(entry.Code);
-                    bool clicked;
-                    if (image is { IsLoaded: true, Failed: false })
-                    {
-                        image.Draw(new Vector2(36, 36));
-                        clicked = ImGui.IsItemClicked();
-                    }
-                    else
-                        clicked = ImGui.Button(entry.Shortcode + "##emoji", new Vector2(48, 36));
-                    if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(":" + entry.Shortcode + ":");
-                    if (clicked && Insert(input, tab, entry.Shortcode)) { ImGui.CloseCurrentPopup(); return; }
+                    image.Draw(new Vector2(CellSize, CellSize));
+                    clicked = ImGui.IsItemClicked();
                 }
+                else
+                {
+                    string fallback = entry.Shortcode.Contains("heart", StringComparison.Ordinal) ? "♡" :
+                        image is { Failed: true } ? "!" : "...";
+                    clicked = ImGui.Button(fallback + "##emoji", new Vector2(CellSize, CellSize));
+                }
+                if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(":" + entry.Shortcode + ":");
+                if (clicked && Insert(input, tab, entry.Shortcode)) { ImGui.CloseCurrentPopup(); return; }
             }
-            ImGui.TextDisabled(BeaconEmoji.Attribution);
+            WrappedMuted("Twemoji · CC BY 4.0");
+            if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(BeaconEmoji.Attribution);
         }
         else
         {
-            ImGui.TextDisabled("Hover a name to preview; click to insert.");
-            using var list = ImRaii.Child("##bttv-emoji-list", new Vector2(300f, 240f));
+            WrappedMuted("Hover a name to preview; click to insert.");
+            using var list = ImRaii.Child("##bttv-emoji-list", new Vector2(PanelWidth, 240f));
             if (list.Success)
             {
                 for (int i = page * PageSize; i < Math.Min(entries.Length, (page + 1) * PageSize); i++)
@@ -105,7 +179,6 @@ internal sealed class BeaconEmojiPicker
                     {
                         hoveredAny = true;
                         if (hoverCode != entry.Code) { hoverCode = entry.Code; hoverSince = Environment.TickCount64; }
-                        // Don't fetch a whole page of animated images; only preview a deliberate hover.
                         if (Environment.TickCount64 - hoverSince >= 350)
                         {
                             using var tip = ImRaii.Tooltip();
@@ -119,17 +192,30 @@ internal sealed class BeaconEmojiPicker
             }
         }
         if (!hoveredAny) hoverCode = null;
-        if (!string.IsNullOrEmpty(notice)) ImGui.TextWrapped(notice);
-        ImGui.TextDisabled("Inserts a shortcode. Enter sends your message as usual.");
+        if (!string.IsNullOrEmpty(notice)) WrappedMuted(notice);
+        WrappedMuted("Click to insert. Enter sends as usual.");
     }
 
-    private bool Insert(InputHandler input, Tab tab, string shortcode)
+    private void DrawPaging(int count)
+    {
+        int pages = Math.Max(1, (count + PageSize - 1) / PageSize);
+        page = Math.Clamp(page, 0, pages - 1);
+        using (ImRaii.Disabled(page == 0))
+            if (ImGui.Button("<##emoji-page")) page--;
+        ImGui.SameLine();
+        ImGui.TextDisabled($"Page {page + 1}/{pages}  |  {count} results");
+        ImGui.SameLine();
+        using (ImRaii.Disabled(page + 1 >= pages))
+            if (ImGui.Button(">##emoji-page")) page++;
+    }
+
+    private bool Insert(InputHandler input, Tab tab, string value, bool literal = false)
     {
         if (tab.InputDisabled) return false;
         var draft = input.ChatInput;
-        var token = ":" + shortcode + ":";
-        // Append safely instead of splitting a UTF-8 cursor position or replacing a draft.
-        var next = draft + (draft.Length > 0 && !char.IsWhiteSpace(draft[^1]) ? " " : "") + token + " ";
+        var token = literal ? value : ":" + value + ":";
+        var next = literal ? draft + token :
+            draft + (draft.Length > 0 && !char.IsWhiteSpace(draft[^1]) ? " " : "") + token + " ";
         if (Encoding.UTF8.GetByteCount(next) >= InputHandler.DraftBufferSize)
         {
             notice = "Your draft is too long for another emoji.";
