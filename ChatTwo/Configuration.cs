@@ -116,6 +116,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconMessengerAllChats;
     public bool BeaconCompactMessenger = true;
     public bool BeaconCompactChannelLabels = true;
+    public bool BeaconInlineMessengerTimes;
     public bool BeaconCustomBubbleColors;
     public bool BeaconSeparateMessageColor;
     public System.Numerics.Vector4 BeaconMessageTextColor = new(1f,1f,1f,1f);
@@ -257,6 +258,7 @@ public class Configuration : IPluginConfiguration
         BeaconMessengerAllChats = other.BeaconMessengerAllChats;
         BeaconCompactMessenger = other.BeaconCompactMessenger;
         BeaconCompactChannelLabels = other.BeaconCompactChannelLabels;
+        BeaconInlineMessengerTimes = other.BeaconInlineMessengerTimes;
         BeaconCustomBubbleColors = other.BeaconCustomBubbleColors;
         BeaconSeparateMessageColor = other.BeaconSeparateMessageColor;
         BeaconMessageTextColor = other.BeaconMessageTextColor;
