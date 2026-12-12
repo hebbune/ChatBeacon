@@ -1,5 +1,12 @@
 # ChatBeacon changelog
 
+## 0.2.20 — Dependency migration (test candidate)
+- Use Microsoft.Data.Sqlite.Core 10.0.14, SQLitePCLRaw.config.e_sqlite3 3.0.5 and SourceGear.sqlite3 3.53.4 instead of the legacy native package. Database schema unchanged; log the runtime SQLite version.
+- Remove ImageSharp and its unused image conversion helper. Use SkiaSharp 4.153.1 for animated GIF emotes; static emotes still use Dalamud textures.
+- Limit GIF dimensions, encoded size, frame count and total decoded pixels; dispose partially loaded textures on decode failure.
+- Enable transitive NuGet auditing and provide a strict dependency check. Keep MessagePack 3.1.12.
+- Pending Windows compilation, dependency audit, animated emote and database testing. No public release is enabled.
+
 ## 0.2.19 — New notification sounds
 - Replaced the three bundled chimes with community-contributed Dreamy (incoming tell), Glass (mention), and Droplet (friend message).
 - Sound picker and playback status display the new names. Existing custom sound selections, volume and enable toggles are preserved.

@@ -88,7 +88,7 @@ public sealed class SettingsWindow : Window
             Initialise();
         }
 
-        ImGui.TextColored(Mutable.BeaconAccent, "CHATBEACON   /   0.2.19");
+        ImGui.TextColored(Mutable.BeaconAccent, "CHATBEACON   /   0.2.20");
         ImGui.TextDisabled("Professional yapper equipment.");
         ImGui.Separator();
         var scale = Math.Max(0.5f, ImGuiHelpers.GlobalScale);

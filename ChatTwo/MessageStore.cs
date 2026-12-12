@@ -154,6 +154,7 @@ public class MessageStore : IDisposable
 
         var conn = new SqliteConnection(uriBuilder.ToString());
         conn.Open();
+        ChatTwo.Plugin.Log.Information($"ChatBeacon SQLite runtime: {conn.ServerVersion}");
         conn.Execute(@"PRAGMA journal_mode=WAL;");
         conn.Execute(@"PRAGMA synchronous=NORMAL;");
         if (DalamudUtil.IsWine())

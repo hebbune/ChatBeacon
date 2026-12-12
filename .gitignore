@@ -381,3 +381,6 @@ TestResults
 *.sqlite-shm
 *.log
 .env
+
+# Local Six Labors license (never upload)
+sixlabors.lic
