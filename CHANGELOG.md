@@ -16,6 +16,7 @@
 - Fix stretched emoji picker by using fixed 36px cells with six columns and wrapping attribution outside the grid. Hearts appear first; native game-symbol tab inserts literal characters such as ♥ and ♡ without requiring ChatBeacon on the recipient's side. Native picker remains available with image emotes disabled.
 - Main chat channel picker now lists recent tell recipients and existing private conversations (including open pop-outs). Selecting a recipient keeps Tell as the main input channel, so Enter can focus the ordinary chat input for repeated replies. Permanent reply shortcuts retain the named target; temporary non-tell shortcuts no longer route to a stale tell target. Pending in-game routing and focus tests.
 - Fix Messenger self-alignment for ordinary channels by checking original linked sender name and home world when relation/content-ID metadata is missing. Incoming/outgoing tells retain their explicit direction. Preserve the chosen main input channel when native callbacks lag; never request an unnamed Tell channel. Pending runtime verification.
+- Subtle idle Messenger bubble colors with a brighter highlight only on the hovered message, in main chat and private pop-outs. Custom idle colors remain unchanged.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility

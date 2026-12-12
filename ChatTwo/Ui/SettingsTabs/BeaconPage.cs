@@ -175,11 +175,11 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                 if (ImGui.Button("Match current theme##bubble-colors"))
                 {
                     c.BeaconIncomingBubbleColor = c.BeaconControlColor with { W = .85f };
-                    c.BeaconOutgoingBubbleColor = System.Numerics.Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, .35f) with { W = .90f };
+                    c.BeaconOutgoingBubbleColor = System.Numerics.Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, .08f) with { W = .85f };
                 }
             }
             ImGui.SliderFloat("Bubble roundness", ref c.BeaconBubbleRounding, 0f, 18f, "%.0f");
-            ImGuiUtil.HelpText("Bubble colors and roundness also apply to Messenger-style private windows.");
+            ImGuiUtil.HelpText("Bubble colors and roundness also apply to Messenger-style private windows. Hover a bubble to highlight it; custom colors are preserved when idle.");
             ImGui.Spacing();
             ImGui.TextColored(c.BeaconAccent, "Your color palette");
             ImGui.ColorEdit4("Accent / headings", ref c.BeaconAccent, ImGuiColorEditFlags.NoAlpha);

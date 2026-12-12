@@ -16,12 +16,21 @@ internal sealed class BeaconMessenger
     private const int PageSize = 200;
     private readonly Dictionary<Guid, int> pageEnds = new();
 
-    internal static Vector4 BubbleColor(Configuration c, bool outgoing) =>
-        c.BeaconCustomBubbleColors
-            ? (outgoing ? c.BeaconOutgoingBubbleColor : c.BeaconIncomingBubbleColor)
-            : (outgoing
-                ? Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, .35f) with { W = .90f }
-                : c.BeaconControlColor with { W = .85f });
+    internal static Vector4 BubbleColor(Configuration c, bool outgoing, bool hovered = false)
+    {
+        if (c.BeaconCustomBubbleColors)
+        {
+            var color = outgoing ? c.BeaconOutgoingBubbleColor : c.BeaconIncomingBubbleColor;
+            return hovered ? Vector4.Lerp(color, Vector4.One, .12f) with { W = color.W } : color;
+        }
+        // Direction is indicated by alignment; reserve the bright accent for hover.
+        float tint = hovered ? (outgoing ? .35f : .20f) : (outgoing ? .08f : 0f);
+        return Vector4.Lerp(c.BeaconControlColor, c.BeaconAccent, tint) with
+            { W = hovered ? .90f : .85f };
+    }
+
+    internal static bool BubbleHovered(Vector2 top, Vector2 bottom) =>
+        ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, bottom);
 
     // Center within the message pane, not the whole window (which includes the sidebar).
     internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact)
@@ -360,8 +369,9 @@ internal sealed class BeaconMessenger
             draw.ChannelsSetCurrent(0);
             float rounding = float.IsFinite(Plugin.Config.BeaconBubbleRounding)
                 ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f;
-            draw.AddRectFilled(top, new Vector2(top.X + width, bottom),
-                ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing)), rounding);
+            var end = new Vector2(top.X + width, bottom);
+            draw.AddRectFilled(top, end,
+                ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
         }
         finally { draw.ChannelsMerge(); }
         if (tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
