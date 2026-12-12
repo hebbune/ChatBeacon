@@ -5,17 +5,21 @@
         <RootNamespace>ChatTwo</RootNamespace>
         <ImplicitUsings>enable</ImplicitUsings>
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+        <NuGetAudit>true</NuGetAudit>
+        <NuGetAuditMode>all</NuGetAuditMode>
+        <NuGetAuditLevel>low</NuGetAuditLevel>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="NAudio" Version="2.2.1" />
         <PackageReference Include="MessagePack" Version="3.1.12" />
-        <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="9.0.0" />
-        <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+        <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
+        <PackageReference Include="SQLitePCLRaw.config.e_sqlite3" Version="3.0.5" />
         <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
         <PackageReference Include="morelinq" Version="4.4.0" />
         <PackageReference Include="Pidgin" Version="3.3.0" />
-        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+        <PackageReference Include="SkiaSharp" Version="4.153.1" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.153.1" />
         <PackageReference Include="Watson.Lite" Version="6.3.9" />
     </ItemGroup>
 
