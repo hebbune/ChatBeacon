@@ -266,9 +266,7 @@ public class Popout : Window, IChatWindow
         var row = ImGui.GetCursorScreenPos();
         var top = row + new Vector2(offset, 0);
         float inner = MathF.Max(1f, width - padX * 2);
-        var color = outgoing
-            ? Vector4.Lerp(Plugin.Config.BeaconControlColor, Plugin.Config.BeaconAccent, .35f) with { W = .90f }
-            : Plugin.Config.BeaconControlColor with { W = .85f };
+        var color = BeaconMessenger.BubbleColor(Plugin.Config, outgoing);
         var draw = ImGui.GetWindowDrawList();
         // Render rich content in the foreground channel, then paint the measured
         // background behind it. No guessed line count, invisible button or second wrap pass.
@@ -294,7 +292,7 @@ public class Popout : Window, IChatWindow
             }
             finally { ImGui.Unindent(offset + padX); }
             draw.ChannelsSetCurrent(0);
-            draw.AddRectFilled(top, new Vector2(top.X + width, bottom), ColourUtil.Vector4ToAbgr(color), 8f);
+            draw.AddRectFilled(top, new Vector2(top.X + width, bottom), ColourUtil.Vector4ToAbgr(color), float.IsFinite(Plugin.Config.BeaconBubbleRounding) ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f);
         }
         finally { draw.ChannelsMerge(); }
         if (Tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
