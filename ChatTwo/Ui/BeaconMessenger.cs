@@ -176,7 +176,7 @@ internal sealed class BeaconMessenger
                             (lastChannel != channelKey || (c.BeaconMessengerNamesAbove && !grouped))));
                     if (grouped && c.BeaconMessengerGroupMessages) showChannel = false;
                     if (c.BeaconMessengerGroupMessages && !grouped && previousPlayer != null && !timestampBreak)
-                        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 4f : 7f));
+                        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 3f : 6f));
                     DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact, showChannel, inlineTime, !grouped);
                     previousPlayer = message;
                     previousIdentity = identity;
@@ -343,20 +343,23 @@ internal sealed class BeaconMessenger
         var label = message.Code.Type.Name();
         var sender = showSender ? DisplaySender(plugin, message, outgoing) : Array.Empty<Chunk>();
         float headerWidth = Measure(sender);
+        var itemSpacing = ImGui.GetStyle().ItemSpacing;
+        float TagWidth(string? value) => string.IsNullOrWhiteSpace(value) ? 0f :
+            ImGui.CalcTextSize(value.Trim()).X + itemSpacing.X;
         if (sender.Count > 0)
         {
             int flags = plugin.Social.Flags(message);
             var cfg = Plugin.Config;
             if (!PlayerUtil.ScreenshotMode)
             {
-                if (cfg.BeaconFriends && (flags & 8) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconFriendSymbol ?? "").X + 4f;
+                if (cfg.BeaconFriends && (flags & 8) != 0) headerWidth += TagWidth(cfg.BeaconFriendSymbol);
                 if (cfg.BeaconSync)
                 {
-                    if ((flags & 1) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconLightlessSymbol ?? "").X + 4f;
-                    if ((flags & 2) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconPlayerSyncSymbol ?? "").X + 4f;
-                    if ((flags & 4) != 0) headerWidth += ImGui.CalcTextSize(cfg.BeaconSnowcloakSymbol ?? "").X + 4f;
+                    if ((flags & 1) != 0) headerWidth += TagWidth(cfg.BeaconLightlessSymbol);
+                    if ((flags & 2) != 0) headerWidth += TagWidth(cfg.BeaconPlayerSyncSymbol);
+                    if ((flags & 4) != 0) headerWidth += TagWidth(cfg.BeaconSnowcloakSymbol);
                 }
-                if (cfg.BeaconMentions && plugin.Social.IsMention(message)) headerWidth += ImGui.CalcTextSize("@ ").X + 4f;
+                if (cfg.BeaconMentions && plugin.Social.IsMention(message)) headerWidth += TagWidth("@ ");
             }
         }
         // The sender header occupies its own row, independently of the
@@ -364,23 +367,30 @@ internal sealed class BeaconMessenger
         // so player links, world icons and social tags remain interactive.
         if (Plugin.Config.BeaconMessengerNamesAbove && sender.Count > 0)
         {
+            // Use exactly the same inner edge as the message text. A small
+            // rounding allowance prevents rich chunks wrapping at the last glyph.
             float headerMax = MathF.Max(1f, avail - 2f * padX);
-            float headerOffset = outgoing ? MathF.Max(padX, avail - padX - MathF.Min(headerWidth, headerMax)) : padX;
+            float headerInner = Math.Clamp(MathF.Ceiling(headerWidth) + 2f, 1f, headerMax);
+            float headerOffset = outgoing ? avail - padX - headerInner : padX;
             var headerStart = ImGui.GetCursorScreenPos();
             float headerRowX = ImGui.GetCursorPosX();
-            ImGui.Indent(headerOffset);
-            try
+            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(itemSpacing.X, compact ? 1f : 2f)))
             {
-                ImGui.BeginGroup();
+                ImGui.Indent(headerOffset);
                 try
                 {
-                    float headerRight = headerStart.X + avail - padX;
-                    plugin.Social.DrawTags(message, handler, chunks, headerMax);
-                    chunks.DrawChunks(sender, true, handler, headerMax, headerRight);
+                    ImGui.SetCursorScreenPos(headerStart + new Vector2(headerOffset, 0f));
+                    ImGui.BeginGroup();
+                    try
+                    {
+                        float headerRight = headerStart.X + headerOffset + headerInner;
+                        plugin.Social.DrawTags(message, handler, chunks, headerInner);
+                        chunks.DrawChunks(sender, true, handler, headerInner, headerRight);
+                    }
+                    finally { ImGui.EndGroup(); }
                 }
-                finally { ImGui.EndGroup(); }
+                finally { ImGui.Unindent(headerOffset); }
             }
-            finally { ImGui.Unindent(headerOffset); }
             ImGui.SetCursorPosX(headerRowX);
             sender = Array.Empty<Chunk>();
             headerWidth = 0f;
@@ -389,7 +399,12 @@ internal sealed class BeaconMessenger
         float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
         float minWidth = MathF.Min(maxWidth, compact ? 24f : 48f);
-        float desired = compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 18f
+        // Standalone message bubbles need no reserved space for inline names.
+        // Keep the larger allowance for the original inline layout and for
+        // bubbles containing channel labels or inline timestamps.
+        bool bodyOnly = sender.Count == 0 && !showChannel && inlineTime == null;
+        float desired = bodyOnly ? MathF.Ceiling(bodyWidth) + 2f :
+            compact ? bodyWidth + headerWidth + labelWidth + timeWidth + 18f
             : MathF.Max(bodyWidth, MathF.Max(headerWidth, labelWidth)) + 6f;
         float width = Math.Clamp(desired + padX * 2, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
