@@ -7,6 +7,45 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
     private string selectedSoundPerson = "";
     private ChatType selectedSoundChannel = ChatType.Alliance;
     private string channelSoundSearch = "";
+    private ChatType selectedLayoutChannel = ChatType.Party;
+    private static readonly string[] LayoutNames = ["Use global layout", "Messenger (names above)", "Hybrid (small inline names)"];
+
+    private void DrawChannelLayouts()
+    {
+        ImGui.TextColored(c.BeaconAccent, "Per-channel Messenger layout");
+        ImGuiUtil.HelpText("Overrides apply to the actual message channel, including mixed tabs such as All. Party, cross-world party, Alliance, Shout and Yell default to Hybrid. Classic and Stacked layouts are unchanged.");
+        if (ImGui.BeginCombo("Channel##messenger-layout", selectedLayoutChannel.Name()))
+        {
+            try
+            {
+                foreach (var type in BeaconChannelSound.Channels.Append(ChatType.TellIncoming)
+                    .Where(t => t != ChatType.TellOutgoing).Distinct())
+                {
+                    if (ImGui.Selectable(type.Name() + "###layout-channel-" + type, selectedLayoutChannel == type))
+                        selectedLayoutChannel = type;
+                }
+            }
+            finally { ImGui.EndCombo(); }
+        }
+        int mode = c.MessengerLayoutFor(selectedLayoutChannel);
+        if (ImGui.BeginCombo("Layout##messenger-channel", LayoutNames[mode]))
+        {
+            try
+            {
+                for (int i = 0; i < LayoutNames.Length; i++)
+                    if (ImGui.Selectable(LayoutNames[i], mode == i))
+                    {
+                        c.BeaconChannelLayouts ??= new();
+                        c.BeaconChannelLayouts[selectedLayoutChannel] = i;
+                    }
+            }
+            finally { ImGui.EndCombo(); }
+        }
+        if (ImGui.Button("Reset channel layout defaults"))
+            c.BeaconChannelLayouts = new();
+        ImGui.Checkbox("Hide my name in Hybrid", ref c.BeaconHybridHideOwnName);
+        ImGuiUtil.HelpText("Outgoing group messages are already identifiable by their right alignment. Turn this off to display your own name and optional world. Tell recipient names are never hidden by this option. Dedicated PM pop-outs retain their existing layout.");
+    }
 
     private void DrawChannelSounds()
     {
@@ -166,8 +205,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                     ImGui.Checkbox("Remember last sender on each side", ref c.BeaconMessengerRememberSide);
                     ImGui.SliderInt("Repeat sender header after (minutes)", ref c.BeaconMessengerHeaderMinutes, 1, 5);
                 }
-                if (c.BeaconMessengerNamesAbove)
-                    ImGui.SliderInt("Sender header size", ref c.BeaconMessengerHeaderPercent, 65, 100, "%d%%");
+                ImGui.SliderInt("Sender header size", ref c.BeaconMessengerHeaderPercent, 65, 100, "%d%%");
                 ImGuiUtil.HelpText("Remember each side independently to avoid repeated names during rapid replies. Headers return for different senders, channels, timestamp breaks or after the selected interval. Smaller headers use a cached font; message text keeps its original size. Turn grouping and names-above off for the previous layout.");
                 if (c.BeaconCompactMessenger)
                 {
@@ -176,6 +214,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
                     ImGui.Checkbox("Channel labels in mixed tabs", ref c.BeaconCompactChannelLabels);
                     ImGuiUtil.HelpText("Show channel labels in tabs such as All. Dedicated Party or FC tabs do not repeat their channel name on every bubble.");
                 }
+                DrawChannelLayouts();
             }
             ImGui.Checkbox("Custom message bubble colors", ref c.BeaconCustomBubbleColors);
             if (c.BeaconCustomBubbleColors)

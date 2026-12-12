@@ -14,6 +14,8 @@
 
 - Show other players' known home worlds even when the native sender text omits the world suffix (e.g. same-world Shout, Say, Party). Use the original linked player identity and a lazily cached display-only sender view; no object-table scans, network requests, database changes or guessed worlds. Pending runtime verification.
 
+- Per-channel Messenger layout overrides: global, names-above, or compact Hybrid with smaller inline names. Party, cross-world party, Alliance, Shout and Yell default to Hybrid; other channels inherit the global setting. Optional own-name suppression in Hybrid excludes tells. Existing sender grouping, rich links and cached header fonts are reused; no additional background processing or history scans. Classic/Stacked and dedicated PM pop-outs are unchanged. Pending compilation and in-game layout/FPS verification.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.

@@ -284,7 +284,7 @@ public class FontManager
         // Header fonts are built once per settings/font change, never in the
         // message loop. Reuse the existing message font when set to 100%.
         var headerRatio = Math.Clamp(Plugin.Config.BeaconMessengerHeaderPercent, 65, 100) / 100f;
-        if (Plugin.Config.BeaconMessengerNamesAbove && headerRatio < 1f)
+        if (headerRatio < 1f)
         {
             var cfg = Plugin.Config;
             float baseSize = cfg.FontsEnabled ? cfg.GlobalFontV2.SizePt : cfg.FontSizeV2;

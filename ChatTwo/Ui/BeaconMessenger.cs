@@ -169,6 +169,10 @@ internal sealed class BeaconMessenger
                 if (player)
                 {
                     bool outgoing = IsOutgoing(plugin, message);
+                    int layout = c.MessengerLayoutFor(message.Code.Type);
+                    bool hybrid = layout == 2;
+                    bool namesAbove = layout == 1 || (layout == 0 && c.BeaconMessengerNamesAbove);
+                    bool rowCompact = compact || hybrid;
                     var channelKey = (Type: message.Code.Type, Extra: message.ExtraChatChannel);
                     // Reset both sides on a channel change, except the two directions of Tell.
                     static ChatType GroupChannel(ChatType type) => type == ChatType.TellOutgoing ? ChatType.TellIncoming : type;
@@ -184,13 +188,16 @@ internal sealed class BeaconMessenger
                         message.Date >= run.LastMessage && time.Date == run.LastMessage.ToLocalTime().Date &&
                         (message.Date - run.HeaderAt).TotalMinutes < repeatMinutes &&
                         !(c.BeaconMentions && plugin.Social.IsMention(message));
-                    bool showChannel = !tab.BeaconConversation && (!compact ||
+                    bool showChannel = !tab.BeaconConversation && (!rowCompact ||
                         (mixed && c.BeaconCompactChannelLabels &&
-                            (lastChannel != channelKey || (c.BeaconMessengerNamesAbove && !grouped))));
-                    if (grouped && c.BeaconMessengerGroupMessages) showChannel = false;
-                    if (c.BeaconMessengerGroupMessages && !grouped && previousWasPlayer && !timestampBreak)
-                        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 3f : 6f));
-                    DrawBubble(plugin, tab, message, chunks, handler, outgoing, compact, showChannel, inlineTime, !grouped);
+                            (lastChannel != channelKey || (namesAbove && !grouped))));
+                    if (grouped && c.BeaconMessengerGroupMessages && lastChannel == channelKey) showChannel = false;
+                    if (!hybrid && c.BeaconMessengerGroupMessages && !grouped && previousWasPlayer && !timestampBreak)
+                        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (rowCompact ? 3f : 6f));
+                    bool hideOwn = hybrid && c.BeaconHybridHideOwnName && outgoing &&
+                        message.Code.Type is not (ChatType.TellOutgoing or ChatType.TellIncoming);
+                    DrawBubble(plugin, tab, message, chunks, handler, outgoing, rowCompact, showChannel, inlineTime,
+                        !grouped && !hideOwn, namesAbove, hybrid);
                     var nextRun = new SenderRun(identity, channelKey, message.Date, grouped ? run.HeaderAt : message.Date);
                     if (outgoing) outgoingRun = nextRun;
                     else incomingRun = nextRun;
@@ -358,7 +365,8 @@ internal sealed class BeaconMessenger
     }
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
-        PayloadHandler handler, bool outgoing, bool compact, bool showChannel, string? inlineTime, bool showSender)
+        PayloadHandler handler, bool outgoing, bool compact, bool showChannel, string? inlineTime, bool showSender,
+        bool namesAbove, bool hybrid)
     {
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
@@ -398,7 +406,7 @@ internal sealed class BeaconMessenger
         // The sender header occupies its own row, independently of the
         // message width. Anchor it to the pane edge and use the rich renderer
         // so player links, world icons and social tags remain interactive.
-        if (Plugin.Config.BeaconMessengerNamesAbove && sender.Count > 0)
+        if (namesAbove && sender.Count > 0)
         {
             using var headerFont = plugin.FontManager.PushSenderHeaderFont();
             float measuredHeaderWidth = MeasureHeader();
@@ -451,7 +459,12 @@ internal sealed class BeaconMessenger
             sender = Array.Empty<Chunk>();
         }
         else if (sender.Count > 0)
+        {
+            // Measure inline names using the same cached font used to render
+            // them. Leave body measurement and wrapping at the normal size.
+            using var headerFont = hybrid ? plugin.FontManager.PushSenderHeaderFont() : null;
             headerWidth = MeasureHeader();
+        }
         float labelWidth = showChannel ? ImGui.CalcTextSize(label).X + 4f : 0f;
         float timeWidth = inlineTime != null ? ImGui.CalcTextSize(inlineTime).X + 4f : 0f;
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * (compact ? .97f : .84f)));
@@ -506,8 +519,12 @@ internal sealed class BeaconMessenger
                         ImGui.BeginGroup();
                         try
                         {
+                            using var headerFont = hybrid ? plugin.FontManager.PushSenderHeaderFont() : null;
                             plugin.Social.DrawTags(message, handler, chunks, inner);
-                            chunks.DrawChunks(sender, true, handler, inner, right);
+                            // Only wrap names that cannot fit in the remaining
+                            // line; preserve rich links and normal word wrapping.
+                            bool wrapSender = !hybrid || headerWidth + 4f > right - ImGui.GetCursorScreenPos().X;
+                            chunks.DrawChunks(sender, wrapSender, handler, inner, right);
                         }
                         finally { ImGui.EndGroup(); }
                         ContinueInline(bodyWidth);

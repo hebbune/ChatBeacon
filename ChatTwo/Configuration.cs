@@ -122,6 +122,18 @@ public class Configuration : IPluginConfiguration
     public bool BeaconMessengerAllChats;
     public bool BeaconCompactMessenger = true;
     public bool BeaconMessengerNamesAbove = true;
+    // 0 = global, 1 = names above, 2 = hybrid inline.
+    public Dictionary<ChatType, int> BeaconChannelLayouts = new();
+    public bool BeaconHybridHideOwnName = true;
+
+    internal int MessengerLayoutFor(ChatType type)
+    {
+        if (type == ChatType.TellOutgoing) type = ChatType.TellIncoming;
+        if (BeaconChannelLayouts != null && BeaconChannelLayouts.TryGetValue(type, out var mode))
+            return Math.Clamp(mode, 0, 2);
+        return type is ChatType.Party or ChatType.CrossParty or ChatType.Alliance or
+            ChatType.Shout or ChatType.Yell ? 2 : 0;
+    }
     public bool BeaconMessengerGroupMessages = true;
     public bool BeaconMessengerRememberSide = true;
     public int BeaconMessengerHeaderPercent = 80;
@@ -275,6 +287,8 @@ public class Configuration : IPluginConfiguration
         BeaconMessengerAllChats = other.BeaconMessengerAllChats;
         BeaconCompactMessenger = other.BeaconCompactMessenger;
         BeaconMessengerNamesAbove = other.BeaconMessengerNamesAbove;
+        BeaconChannelLayouts = (other.BeaconChannelLayouts ?? new()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        BeaconHybridHideOwnName = other.BeaconHybridHideOwnName;
         BeaconMessengerGroupMessages = other.BeaconMessengerGroupMessages;
         BeaconMessengerRememberSide = other.BeaconMessengerRememberSide;
         BeaconMessengerHeaderPercent = other.BeaconMessengerHeaderPercent;
