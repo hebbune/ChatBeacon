@@ -179,6 +179,7 @@ public class Popout : Window, IChatWindow
             ImGui.SameLine();
             InputHandler.EmojiPicker.DrawButton(InputHandler, Tab);
         }
+        InputHandler.DrawMessageLength(Tab, tellSpecial);
     }
 
     private void DrawMessengerConversationLog(float childHeight)
