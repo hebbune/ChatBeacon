@@ -1,7 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace ChatTwo.Util;
 
@@ -149,10 +147,4 @@ public static class IconUtil
         }
     }
 
-    public static byte[] ImageToRaw(this Image<Rgba32> image)
-    {
-        var data = new byte[4 * image.Width * image.Height];
-        image.CopyPixelDataTo(data);
-        return data;
-    }
 }
