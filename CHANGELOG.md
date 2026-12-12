@@ -10,6 +10,7 @@
 - Optional separate plain message text color, default name color, friend name color and per-character name overrides. Search the friend palette in Chat colours or right-click a linked player name. Existing channel colors, rich links and explicit game colors remain available.
 - Emotes require explicit colon-delimited shortcodes by default; optional legacy bare-word mode. Searchable smiley picker in main chat and input-enabled pop-outs, with 64 static Twemoji choices and existing BetterTTV catalog/hover previews. Inserts text into the draft, never sends automatically. Twemoji graphics fetched on demand from pinned CDN; attribution in Emotes settings and README.
 - All three built-in chimes (Dreamy, Glass, Droplet) are selectable for every notification and personal tell override. Existing notification defaults and custom sound settings are preserved.
+- Optional message-length bar below the input in all layouts and input-enabled pop-outs; theme accent, amber and red warning states, with draft and estimated outgoing UTF-8 byte counts on hover. Does not change sending or truncation behavior.
 - Classic timestamp table and duplicate collapse remain available in classic modes. Pending compilation and runtime verification; public feed unchanged.
 
 ## 0.2.21 — Fonts and UI visibility
