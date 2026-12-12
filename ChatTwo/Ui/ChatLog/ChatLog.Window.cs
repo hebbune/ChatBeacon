@@ -228,6 +228,9 @@ public partial class ChatLog : Window, IChatWindow
     {
         var height = ImGui.GetContentRegionAvail().Y - ImGui.CalcTextSize("A").Y * 2 - ImGui.GetStyle().ItemSpacing.Y - ImGui.GetStyle().FramePadding.Y * 2;
 
+        if (Plugin.Config.BeaconShowMessageLength)
+            height -= InputHandler.MessageLengthBarHeight;
+
         if (supportsInputPreview && Plugin.Config.PreviewPosition is PreviewPosition.Inside)
             height -= Plugin.InputPreview.PreviewHeight;
 
@@ -438,13 +441,14 @@ public partial class ChatLog : Window, IChatWindow
         if (ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))
             InputHandler.LastActivityTime = InputHandler.FrameTime;
 
-        if (!showNovice)
-            return;
+        if (showNovice)
+        {
+            ImGui.SameLine();
+            if (ImGuiUtil.IconButton(FontAwesomeIcon.Leaf))
+                GameFunctions.GameFunctions.ClickNoviceNetworkButton();
+        }
 
-        ImGui.SameLine();
-
-        if (ImGuiUtil.IconButton(FontAwesomeIcon.Leaf))
-            GameFunctions.GameFunctions.ClickNoviceNetworkButton();
+        InputHandler.DrawMessageLength(activeTab, TellSpecial);
     }
 
     public Dictionary<string, InputChannel> GetValidChannels()
