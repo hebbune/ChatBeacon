@@ -63,7 +63,8 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.TextColored(c.BeaconAccent,"Your chat, your rules");
             ImGui.TextWrapped("ChatBeacon keeps Chat 2's chat engine, emotes, links, popouts, tabs and local history. Use the sidebar to find things without opening twelve menus.");
             ImGui.Separator();
-            ImGui.TextWrapped("/chatbeacon  |  settings\n/cbsearch  |  quick search\n/cbhistory  |  database search\n/cbclear  |  clear current tab");
+            ImGui.TextWrapped("/chatbeacon  |  settings\n/cbsearch  |  quick search\n/cbconversations  |  find saved private chats\n/cbhistory  |  database search\n/cbclear  |  clear current tab");
+            if (ImGui.Button("Find saved conversations")) plugin.Archive.Toggle();
             ImGui.TextWrapped("Disable original Chat 2 and the standalone ChatBeacon preview before enabling this fork. Your original database is separate.");
             ImGui.Spacing();
             ImGui.TextColored(c.BeaconAccent,"Made possible by Chat 2");
