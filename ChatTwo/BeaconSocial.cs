@@ -67,7 +67,7 @@ internal sealed class BeaconSocial
             {
                 nextRead = now + 1500;
                 var flags = new Dictionary<Identity, int>();
-                if (c.BeaconFriends || c.BeaconFriendSound || c.BeaconCustomFriendNameColor)
+                // Keep the friend palette available even when hearts and alerts are disabled.
                 {
                     var proxy = InfoProxyFriendList.Instance();
                     if (proxy != null && proxy->EntryCount <= 200 && (proxy->EntryCount == 0 || proxy->CharData != null))
@@ -131,8 +131,12 @@ internal sealed class BeaconSocial
         if (text.Message is not { } message || !SocialType(message.Code.Type) &&
             message.Code.Type != ChatType.PvpTeam && message.ExtraChatChannel == Guid.Empty)
             return null;
-        if (text.Source == ChunkSource.Sender && text.Link is PlayerPayload player)
-            return NameColor(player.PlayerName, player.World.RowId);
+        if (text.Source == ChunkSource.Sender)
+        {
+            if (text.Link is PlayerPayload player) return NameColor(player.PlayerName, player.World.RowId);
+            if (text.Link == null && text.Foreground == null && !PlayerUtil.ScreenshotMode && Plugin.Config.BeaconCustomNameColor)
+                return Plugin.Config.BeaconNameColor with { W = 1f };
+        }
         // Only override ordinary body text. Explicit payload colors, links and icons remain intact.
         if (text.Source == ChunkSource.Content && text.Link == null && text.Foreground == null &&
             text.Color == null && Plugin.Config.BeaconSeparateMessageColor)
