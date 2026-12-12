@@ -16,6 +16,8 @@
 
 - Per-channel Messenger layout overrides: global, names-above, or compact Hybrid with smaller inline names. Party, cross-world party, Alliance, Shout and Yell default to Hybrid; other channels inherit the global setting. Optional own-name suppression in Hybrid excludes tells. Existing sender grouping, rich links and cached header fonts are reused; no additional background processing or history scans. Classic/Stacked and dedicated PM pop-outs are unchanged. Pending compilation and in-game layout/FPS verification.
 
+- Split the crowded settings pages into focused sidebar sections for layout, sender names/worlds, per-channel layouts, bubbles, theme, tags, private messages and sounds. Search matches common setting keywords as well as section names; switching pages returns to the top. Settings header now reads the actual manifest version instead of a hardcoded 0.2.22. Existing configuration values and save behavior are unchanged. Pending in-game verification.
+
 ## 0.2.22 — Messenger everywhere (development, not publicly released)
 - Optional Messenger layout for main chat and ordinary channel pop-outs, retaining the classic and stacked modes.
 - Channel labels, rich sender/content chunks, local-player alignment, social tags and grouped timestamps.

@@ -39,7 +39,15 @@ public sealed class SettingsWindow : Window
         [
             new BeaconPage(Mutable, Plugin, 0),
             new BeaconPage(Mutable, Plugin, 1),
+            new BeaconPage(Mutable, Plugin, 3),
+            new BeaconPage(Mutable, Plugin, 4),
+            new BeaconPage(Mutable, Plugin, 5),
+            new BeaconPage(Mutable, Plugin, 6),
+            new BeaconPage(Mutable, Plugin, 7),
+            new BeaconPage(Mutable, Plugin, 8),
             new BeaconPage(Mutable, Plugin, 2),
+            new BeaconPage(Mutable, Plugin, 9),
+            new BeaconPage(Mutable, Plugin, 10),
             new Display(Mutable),
             new ChatLogConfig(Plugin, Mutable),
             new Emote(Plugin, Mutable),
@@ -88,7 +96,7 @@ public sealed class SettingsWindow : Window
             Initialise();
         }
 
-        ImGui.TextColored(Mutable.BeaconAccent, "CHATBEACON   /   0.2.22");
+        ImGui.TextColored(Mutable.BeaconAccent, $"CHATBEACON   /   {Plugin.Interface.Manifest.AssemblyVersion.ToString(3)}");
         ImGui.TextDisabled("Professional yapper equipment.");
         ImGui.Separator();
         var scale = Math.Max(0.5f, ImGuiHelpers.GlobalScale);
@@ -109,14 +117,27 @@ public sealed class SettingsWindow : Window
                 ImGui.SetNextItemWidth(-1);
                 ImGui.InputTextWithHint("##page-search", "Find a section...", ref SectionSearch, 80);
                 ImGui.Separator();
+                string? lastGroup = null;
+                var search = SectionSearch.Trim();
                 for (var i = 0; i < Tabs.Count; i++)
                 {
                     var name = Tabs[i].Name.Split("###")[0];
-                    if (SectionSearch.Length > 0 && !name.Contains(SectionSearch, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (i == 0 || i == 3 || i == 10 || i == 13)
+                    if (search.Length > 0 && !name.Contains(search, StringComparison.OrdinalIgnoreCase) &&
+                        !(Tabs[i] is BeaconPage beacon && beacon.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase))) continue;
+                    string group = i switch
+                    {
+                        0 => "BEACON",
+                        <= 6 => "APPEARANCE",
+                        <= 10 => "MESSAGING & ALERTS",
+                        <= 17 => "ADVANCED CHAT",
+                        <= 20 => "STORAGE & TOOLS",
+                        _ => "ABOUT"
+                    };
+                    if (group != lastGroup)
                     {
                         ImGui.Spacing();
-                        ImGuiUtil.HelpText(i == 0 ? "BEACON" : i == 3 ? "CHAT & APPEARANCE" : i == 10 ? "STORAGE & TOOLS" : "ABOUT");
+                        ImGui.TextDisabled(group);
+                        lastGroup = group;
                     }
                     var fits = ImGui.CalcTextSize(name).X <= ImGui.GetContentRegionAvail().X;
                     if (ImGui.Selectable($"{name}###beacon-page-{i}", CurrentTab == i))
@@ -155,6 +176,7 @@ public sealed class SettingsWindow : Window
         {
             if (child.Success)
             {
+                if (changed) ImGui.SetScrollY(0f);
                 ImGui.TextColored(Mutable.BeaconAccent, Tabs[CurrentTab].Name.Split("###")[0]);
                 ImGui.Separator();
                 ImGui.Spacing();
