@@ -95,7 +95,10 @@ public sealed class Plugin : IDalamudPlugin
         {
             GameStarted = Process.GetCurrentProcess().StartTime.ToUniversalTime();
 
-            Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
+            var savedConfiguration = Interface.GetPluginConfig() as Configuration;
+            Config = savedConfiguration ?? new Configuration();
+            // Only brand-new installations receive the recommended setup.
+            if (savedConfiguration is null) ChatTwo.Ui.QuickSettings.ApplyRecommended(Config);
 
             if (!Config.BeaconInlineLayoutMigrated)
             {
