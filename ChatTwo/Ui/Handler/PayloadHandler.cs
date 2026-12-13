@@ -514,22 +514,7 @@ public sealed class PayloadHandler
             !InputHandler.Plugin.SettingsWindow.IsOpen && !Sheets.IsInForay() &&
             ImGui.Selectable("Open tell conversation"))
         {
-            var tabs = Plugin.Config.Tabs;
-            int index = tabs.FindIndex(t => t.BeaconConversation && t.TellTarget.Name == player.PlayerName && t.TellTarget.World == world.RowId);
-            if (index < 0)
-            {
-                var conversation = TabsUtil.VanillaTellExclusive;
-                conversation.Name = player.PlayerName + " @ " + world.Value.Name.ExtractText();
-                conversation.BeaconConversation = true;
-                conversation.SupportsInput = true;
-                conversation.AllSenderMessages = false;
-                conversation.TellTarget = new TellTarget(player.PlayerName, world.RowId, 0, TellReason.Direct);
-                tabs.Add(conversation);
-                index = tabs.Count - 1;
-                InputHandler.Plugin.SaveConfig();
-                InputHandler.Plugin.MessageManager.FilterAllTabsAsync();
-            }
-            InputHandler.Plugin.ChatLog.ChangeTab(index);
+            InputHandler.Plugin.MessageManager.QueueManualTell(player.PlayerName, world.RowId);
         }
         if (!PlayerUtil.ScreenshotMode && !InputHandler.Plugin.SettingsWindow.IsOpen && world.RowId != 0 && world.Value.IsPublic)
         {
