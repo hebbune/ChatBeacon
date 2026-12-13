@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.28.0",
+        "AssemblyVersion":  "0.2.29.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Sync service tags (Lightless, PlayerSync and Snowcloak) are disabled by default for new configurations.\n- Users can opt in under Friend \u0026 sync tags. Existing saved preferences and native friend hearts remain unchanged.\n- Optional automatic opening and reopening of PM windows when sending a Tell, independent of incoming Tell settings.\n- Find conversations can explicitly include other local characters\u0027 saved Tell history in separate read-only threads; live replies remain character-specific.\n- Automatically show a wrapped, bounded draft preview for long PMs, with an optional setting and a full-draft hover tooltip. Keep the existing composer and send behavior.\n- Incoming and outgoing automatic Tell windows no longer wait for Settings to close. Keep new and reopened conversations synchronized with the settings editor.",
+        "Changelog":  "- Optional keep-typing mode for private pop-outs: return keyboard focus after sending a PM, without changing normal main-chat input behavior.\n- Escape or clicking elsewhere releases typing focus. Disabled by default.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.28.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.28.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.28.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.28.0/ChatBeacon.zip",
-        "LastUpdate":  "1797152726"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.29.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.29.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.29.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.29.0/ChatBeacon.zip",
+        "LastUpdate":  "1797153373"
     }
 ]
