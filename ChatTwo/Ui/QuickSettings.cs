@@ -263,6 +263,21 @@ internal sealed class QuickSettings(Configuration config)
             [nameof(Configuration.BeaconInlineMessengerTimes)] = false,
         };
     }
+    internal static void ApplyRecommended(Configuration target)
+    {
+        foreach (var (key, value) in Preset(0)) ByKey[key].Write(target, value);
+    }
+
+    private void ApplyPalette(Vector4 accent, Vector4 background)
+    {
+        config.BeaconAccent = accent;
+        config.BeaconBackground = background;
+        config.BeaconPrivateColor = background;
+        config.BeaconGlowColor = accent;
+        config.BeaconTabColor = new(accent.X * .32f, accent.Y * .32f, accent.Z * .32f, 1f);
+        config.BeaconControlColor = new(background.X + .075f, background.Y + .075f, background.Z + .075f, 1f);
+    }
+
     internal void DrawHome(Action<int> openPage)
     {
         ImGui.TextWrapped("Make yourself at home. Pick a preset or just change what you need. Nothing applies until you Save.");
@@ -288,6 +303,18 @@ internal sealed class QuickSettings(Configuration config)
             ImGui.SameLine();
             if (ImGui.Button("Close preview")) presetIndex = -1;
         }
+
+        Heading("Quick theme");
+        ImGui.TextWrapped("Choose a palette or use Themes & colors for fine tuning. Custom sound and font choices stay unchanged.");
+        if (ImGui.Button("Amber")) ApplyPalette(new(1f,.63f,.25f,1), new(.075f,.085f,.105f,1));
+        ImGui.SameLine();
+        if (ImGui.Button("Lavender")) ApplyPalette(new(.76f,.57f,1f,1), new(.09f,.065f,.13f,1));
+        ImGui.SameLine();
+        if (ImGui.Button("Rose")) ApplyPalette(new(1f,.48f,.70f,1), new(.12f,.07f,.105f,1));
+        ImGui.SameLine();
+        if (ImGui.Button("Ocean")) ApplyPalette(new(.35f,.76f,1f,1), new(.055f,.10f,.14f,1));
+        using (ImRaii.PushColor(ImGuiCol.Header, config.BeaconTabColor))
+            ImGui.Selectable("Selected tab preview", true);
 
         Heading("Favorites");
         var favorites = Options.Where(o => config.BeaconFavoriteSettings.Contains(o.Key)).ToArray();
