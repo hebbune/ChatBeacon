@@ -20,6 +20,7 @@ changelog: |-
   - Stabilize bottom-follow in dedicated PM windows: stop repeatedly targeting the final item when chat geometry is unchanged, and respect upward scrolling.
   - Restrict experimental plain PM row clipping to older-history browsing; restore normal row layout near the live bottom to avoid the reported jitter. Bubble paint culling remains independent.
   - Report managed allocations per sampled draw and per capture.
+  - Restore the optional, session-only lower-allocation rendering experiment for controlled A/B comparisons. Off by default; no additional scroll or layout changes.
 accepts_feedback: false
 tags:
   - Social

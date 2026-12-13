@@ -52,11 +52,12 @@ internal sealed class BeaconMessenger
         ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, bottom);
 
     // Center within the message pane, not the whole window (which includes the sidebar).
-    internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact)
+    internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact, bool reduceAllocations = false)
     {
-        var day = localTime.Date == DateTime.Today ? "Today" :
+        var day = reduceAllocations && !includeDate ? "" : localTime.Date == DateTime.Today ? "Today" :
             localTime.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : localTime.ToString("d");
-        var time = localTime.ToString("t", Plugin.Config.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
+        var time = reduceAllocations && includeDate && !includeTime ? "" :
+            localTime.ToString("t", Plugin.Config.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
         var label = includeDate ? (includeTime ? day + "  ·  " + time : day) : time;
         var startX = ImGui.GetCursorPosX();
         float avail = ImGui.GetContentRegionAvail().X;
@@ -187,14 +188,16 @@ internal sealed class BeaconMessenger
                 if (timestampBreak)
                 {
                     incomingRun = outgoingRun = default;
-                    var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
+                    var stamp = !plugin.Performance.ReduceBubbleAllocations || (compact && c.BeaconInlineMessengerTimes)
+                        ? time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null)
+                        : null;
                     bool showDate = newDay || !lastTime.HasValue;
                     if (compact && c.BeaconInlineMessengerTimes)
                     {
                         inlineTime = stamp;
-                        if (showDate) DrawTimeDivider(time, true, false, true);
+                        if (showDate) DrawTimeDivider(time, true, false, true, plugin.Performance.ReduceBubbleAllocations);
                     }
-                    else DrawTimeDivider(time, showDate, true, compact);
+                    else DrawTimeDivider(time, showDate, true, compact, plugin.Performance.ReduceBubbleAllocations);
                     lastTime = message.Date;
                 }
 
@@ -418,7 +421,7 @@ internal sealed class BeaconMessenger
                 ? ImGui.CalcTextSize("W").X * 1.5f
                 : ImGui.CalcTextSize(part.StringValue()).X);
         float bodyWidth = Measure(message.Content);
-        var label = message.Code.Type.Name();
+        var label = showChannel || !plugin.Performance.ReduceBubbleAllocations ? message.Code.Type.Name() : "";
         var sender = showSender ? DisplaySender(plugin, message, outgoing) : Array.Empty<Chunk>();
         var itemSpacing = ImGui.GetStyle().ItemSpacing;
         float MeasureHeader()

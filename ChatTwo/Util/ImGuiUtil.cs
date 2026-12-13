@@ -101,9 +101,23 @@ public static class ImGuiUtil
         if (csText.Length == 0)
             return;
 
-        foreach (var part in csText.Split(["\r\n", "\r", "\n"], StringSplitOptions.None))
+        // Only the bounded bubble wrapper participates in this experiment.
+        // Preserve the exact split rules, UTF-8 encoding, pointer lengths and
+        // all native word wrapping / payload handling below.
+        bool reduceAllocations = Plugin.Performance.ReduceBubbleAllocations &&
+            float.IsFinite(wrapRight);
+        Span<byte> scratch = reduceAllocations ? stackalloc byte[1024] : Span<byte>.Empty;
+        string[]? parts = reduceAllocations && csText.IndexOf('\r') < 0 && csText.IndexOf('\n') < 0
+            ? null : csText.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
+        for (int partIndex = 0; partIndex < (parts?.Length ?? 1); partIndex++)
         {
-            var bytes = Encoding.UTF8.GetBytes(part);
+            string part = parts == null ? csText : parts[partIndex];
+            // UTF-8 uses at most three bytes per UTF-16 code unit (a valid
+            // surrogate pair uses four bytes for two units). Empty and long
+            // strings retain the original array path. No stackalloc in loop.
+            Span<byte> bytes = reduceAllocations && part.Length is > 0 and <= 256
+                ? scratch[..Encoding.UTF8.GetBytes(part.AsSpan(), scratch)]
+                : Encoding.UTF8.GetBytes(part);
             fixed (byte* rawText = bytes)
             {
                 var text = rawText;
