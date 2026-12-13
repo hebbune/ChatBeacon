@@ -130,7 +130,7 @@ public sealed class SettingsWindow : Window
     // unsaved settings, including tab edits and ordering.
     internal void SyncAutomaticConversation(Tab live, bool created)
     {
-        if (!IsOpen || !live.BeaconConversation || !Plugin.Config.Tabs.Contains(live)) return;
+        if (!IsOpen || !Plugin.Config.Tabs.Contains(live)) return;
         var editable = Mutable.Tabs.FirstOrDefault(t => t.Identifier == live.Identifier);
         if (editable == null)
         {
@@ -140,7 +140,7 @@ public sealed class SettingsWindow : Window
         }
         editable.PopOut = live.PopOut;
         editable.BeaconKeepConversationDocked = live.BeaconKeepConversationDocked;
-        if (live.PopOut) editable.SupportsInput = live.SupportsInput;
+        if (live.PopOut && live.BeaconConversation) editable.SupportsInput = live.SupportsInput;
     }
 
     // Native Selectable owns mouse/keyboard interaction. Only the paint is custom,
