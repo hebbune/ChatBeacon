@@ -59,13 +59,6 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
                 perf.SetPrivateVirtualization(privateRows);
         }
         ImGuiUtil.HelpText("Session only; off by default. Dedicated Messenger PM windows only: reuse measured heights for off-screen plain-text bubbles while browsing older history. Near the live bottom, use the original row renderer to prevent scroll jitter. Rich messages and timestamps remain fully rendered. Turn off if scrolling behaves unexpectedly.");
-        bool reduceAllocations = perf.ReduceBubbleAllocations;
-        using (ImRaii.Disabled(perf.Running))
-        {
-            if (ImGui.Checkbox("Experimental lower-allocation bubble rendering", ref reduceAllocations))
-                perf.SetAllocationReduction(reduceAllocations);
-        }
-        ImGuiUtil.HelpText("Session only; off by default. Avoid temporary arrays for short wrapped bubble text and redundant timestamp formatting. No cached geometry or changes to the wrapping algorithm. Independent of row clipping.");
         if (perf.Running)
         {
             if (ImGui.Button("Stop capture")) perf.Stop();
@@ -93,7 +86,6 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
                 ImGui.TextUnformatted($"Skipped plain PM rows (approx.): {perf.SkippedPrivateRows / n:F1} per draw");
                 ImGui.TextDisabled("Row clipping pauses near the live bottom of PM history.");
             }
-            ImGui.TextDisabled("Lower-allocation bubble rendering: " + (perf.CaptureUsesAllocationReduction ? "ON" : "OFF"));
             ImGui.TextColored(Plugin.Config.BeaconAccent, "Average draw: " + Ms(perf.TotalMs / n));
             ImGui.TextUnformatted($"Managed allocations: {perf.AllocatedBytes / n / 1024d:F2} KiB/draw");
             ImGui.TextUnformatted($"Managed allocations during capture: {perf.AllocatedBytes / 1048576d:F2} MiB");

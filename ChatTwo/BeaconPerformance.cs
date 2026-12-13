@@ -23,13 +23,7 @@ internal sealed class BeaconPerformance
     // Session-only, default-off experiment. Never changes row layout.
     internal bool CullBubblePaint { get; private set; }
     internal bool CaptureUsesCulling { get; private set; }
-    internal bool ReduceBubbleAllocations { get; private set; }
-    internal bool CaptureUsesAllocationReduction { get; private set; }
     internal long AllocatedBytes { get; private set; }
-    internal void SetAllocationReduction(bool enabled)
-    {
-        if (!Running) ReduceBubbleAllocations = enabled;
-    }
     internal long SkippedBubblePaints { get; private set; }
     internal bool VirtualizePrivateRows { get; private set; }
     internal bool CaptureUsesPrivateVirtualization { get; private set; }
@@ -73,7 +67,6 @@ internal sealed class BeaconPerformance
         Samples = Over16Ms = Over100Ms = SkippedBubblePaints = SkippedPrivateRows = 0;
         Array.Clear(drawHistogram);
         CaptureUsesCulling = CullBubblePaint;
-        CaptureUsesAllocationReduction = ReduceBubbleAllocations;
         AllocatedBytes = 0;
         CaptureUsesPrivateVirtualization = VirtualizePrivateRows;
         TotalMs = PeakMs = FontMs = PreparationMs = WindowMs = 0;
