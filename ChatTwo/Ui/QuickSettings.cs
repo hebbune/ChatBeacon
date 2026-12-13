@@ -26,7 +26,6 @@ internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
     private static readonly Option[] Options =
     [
         Field(1, nameof(Configuration.SidebarTabView), "Sidebar tabs", "left navigation horizontal tabs"),
-        Field(1, nameof(Configuration.BeaconChatSidebarWidth), "Main chat sidebar width", "resize scale divider channels conversations navigation", 80f, 600f),
         Layout(),
         Field(1, nameof(Configuration.BeaconCompactMessenger), "Compact Messenger", "density roomy space"),
         Field(1, nameof(Configuration.BeaconShowMessageLength), "Message length bar", "draft limit bytes"),
@@ -77,6 +76,8 @@ internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
         Field(13, nameof(Configuration.ShowEmotes), "Show emotes", "emoji gif images"),
         Field(13, nameof(Configuration.BeaconLegacyBareEmotes), "Recognize bare emote names", "emoji shortcode compatibility"),
         Field(13, nameof(Configuration.BeaconSearchUnknownEmotes), "Search unknown emotes online", "bttv remote shortcode"),
+        Field(15, nameof(Configuration.BeaconSeparateSidebarFontSize), "Separate main chat sidebar font", "sidebar channel conversation names text size scale"),
+        Field(15, nameof(Configuration.BeaconSidebarFontSize), "Main chat sidebar font size", "sidebar channel conversation names text size scale", 9f, 28f),
         Field(15, nameof(Configuration.BeaconInterfaceFontSize), "Interface font size", "text scale tabs buttons", 9f, 22f),
         Field(15, nameof(Configuration.BeaconSeparatePmFontSize), "Separate PM font size", "text scale whisper"),
         Field(15, nameof(Configuration.BeaconPmFontSize), "PM font size", "text scale whisper", 9f, 28f),
@@ -360,11 +361,11 @@ internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
 
         Heading("Popular settings");
         using (ImRaii.PushId("popular"))
-            foreach (var key in new[] { "ChatStyle", nameof(Configuration.SidebarTabView), nameof(Configuration.BeaconChatSidebarWidth),
+            foreach (var key in new[] { "ChatStyle", nameof(Configuration.SidebarTabView),
                 nameof(Configuration.BeaconAutoTellPopouts), nameof(Configuration.BeaconConversationList),
                 nameof(Configuration.BeaconUnreadTabGlow), nameof(Configuration.BeaconUnreadTabPulse),
                 nameof(Configuration.BeaconTellSound), nameof(Configuration.BeaconMentions),
-                nameof(Configuration.BeaconFriends), nameof(Configuration.ShowEmotes), nameof(Configuration.BeaconSettingsAnimations) })
+                nameof(Configuration.BeaconFriends), nameof(Configuration.ShowEmotes), nameof(Configuration.BeaconSettingsAnimations), nameof(Configuration.BeaconSeparateSidebarFontSize), nameof(Configuration.BeaconSidebarFontSize) })
                 if (!config.BeaconFavoriteSettings.Contains(key)) DrawOption(ByKey[key]);
         if (ImGui.Button("Themes & colors")) openPage(5);
         ImGui.SameLine();
