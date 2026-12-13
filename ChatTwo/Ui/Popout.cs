@@ -410,6 +410,9 @@ public class Popout : Window, IChatWindow
             draw.AddRectFilled(top, end, ColourUtil.Vector4ToAbgr(color), float.IsFinite(Plugin.Config.BeaconBubbleRounding) ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f);
         }
         finally { draw.ChannelsMerge(); }
+        if (ImGui.IsMouseClicked(ImGuiMouseButton.Right) && ImGui.IsWindowHovered() &&
+            ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
+            InputHandler.PayloadHandler.OpenMessageContext(message);
         if (allowTimestampTooltip && Tab.DisplayTimestamp && ImGui.IsWindowHovered() &&
             ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)) &&
             message.Content.All(c => c.Link == null))
