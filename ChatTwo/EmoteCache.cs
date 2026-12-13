@@ -53,6 +53,7 @@ public static class EmoteCache
     public static volatile LoadingState State = LoadingState.Unloaded;
 
     private static readonly Dictionary<string, Emote> Cache = new();
+    private static readonly Dictionary<string, Emote?> CaseInsensitiveCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, EmoteBase> EmoteImages = new();
 
     public static string[] SortedCodeArray = [];
@@ -99,6 +100,17 @@ public static class EmoteCache
                 if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
                     Cache.TryAdd(emote.Code, emote);
 
+            // Common shared emote missing from our bundled snapshot. Use the
+            // existing CDN image path, without depending on the search API.
+            Cache.TryAdd("PepeLaugh", new Emote
+            {
+                Code = "PepeLaugh", Id = "5c548025009a2e73916b3a37", ImageType = "png"
+            });
+            foreach (var emote in Cache.Values)
+            {
+                if (!CaseInsensitiveCache.TryAdd(emote.Code, emote))
+                    CaseInsensitiveCache[emote.Code] = null; // ambiguous spelling
+            }
             SortedCodeArray = Cache.Keys.Order().ToArray();
             Plugin.Log.Debug($"Loaded {SortedCodeArray.Length} BetterTTV emote codes.");
             State = LoadingState.Done;
@@ -121,6 +133,19 @@ public static class EmoteCache
         return State is LoadingState.Done && Cache.ContainsKey(code);
     }
 
+    internal static bool TryGetKnown(string code, out Emote emote)
+    {
+        emote = default;
+        if (State != LoadingState.Done) return false;
+        if (Cache.TryGetValue(code, out emote)) return true;
+        if (CaseInsensitiveCache.TryGetValue(code, out var candidate) && candidate is { } match)
+        {
+            emote = match;
+            return true;
+        }
+        return false;
+    }
+
     public static bool IsAnimated(string code) =>
         State == LoadingState.Done && Cache.TryGetValue(code, out var emote) && emote.ImageType == "gif";
 
@@ -131,8 +156,10 @@ public static class EmoteCache
             emoteDetail = new Emote { Code = code, Id = "twemoji-" + regular, ImageType = "png" };
         else if (code.StartsWith(BeaconEmoji.LookupPrefix, StringComparison.Ordinal))
         {
-            if (!Plugin.Config.BeaconSearchUnknownEmotes ||
-                !RemoteEmoteLookup.TryGetResolved(code[BeaconEmoji.LookupPrefix.Length..], out emoteDetail))
+            var requested = code[BeaconEmoji.LookupPrefix.Length..];
+            if (!TryGetKnown(requested, out emoteDetail) &&
+                (!Plugin.Config.BeaconSearchUnknownEmotes ||
+                 !RemoteEmoteLookup.TryGetResolved(requested, out emoteDetail)))
                 return null;
         }
         else if (State is not LoadingState.Done || !Cache.TryGetValue(code, out emoteDetail))

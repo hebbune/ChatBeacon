@@ -1,6 +1,7 @@
 # ChatBeacon changelog
 
 ## 0.2.32 — Cross-plugin emote compatibility (development candidate)
+- Add a local catalogue fallback for the popular PepeLaugh ID 5c548025009a2e73916b3a37 (static display); recognize unambiguous casing variants via an indexed lookup. Existing unresolved payloads can resolve against the local catalogue. Expose remote status in Emotes settings without revealing message text; stop further remote search requests for the session after authorization/rate-limit errors. Clarify Save requirement. Search access may be restricted upstream; exact XIV Messenger variant and live CDN availability remain unverified.
 - Add default-off remote BetterTTV search for explicit unknown :shortcode: tokens. Persist the original text with an internal lookup payload; do not rewrite old plain-text history or change outgoing chat. Only names are sent, with a session cap of 64 unique names, serial requests, one-second pacing, bounded responses, cancellation and session positive/negative cache. Resolve exact spelling first, otherwise the first case-insensitive exact-name hit; never substitute partial matches. Reuse existing image/GIF loader and disk image cache. Unknown, blocked, disabled or unavailable names fall back to text. Existing picker catalogue and web emote endpoint unchanged; dynamic emotes appear as text in web chat. No renderer geometry/cache experiments reintroduced. Pending compilation, actual XIV Messenger compatibility and scrolling tests.
 
 ## 0.2.31 — Performance diagnostics (isolated development candidate)

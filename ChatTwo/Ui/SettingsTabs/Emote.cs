@@ -45,6 +45,12 @@ public sealed class Emote : ISettingsTab
         ImGuiUtil.HelpText("Off by default: type :hello: to use an emote; typing hello stays text. Legacy mode also recognizes bare BetterTTV names for Chat 2 compatibility.");
         ImGui.Checkbox("Search for missing BetterTTV emotes (XIV Messenger compatibility)", ref Mutable.BeaconSearchUnknownEmotes);
         ImGuiUtil.HelpText("Opt-in: send only explicit unknown :emote: names to BetterTTV, not the full message or sender. Search in the background, at most 64 distinct names per plugin session. Unknown or unavailable emotes stay text. Newly received messages are recognized; previously stored plain text is unchanged.");
+        if (Mutable.BeaconSearchUnknownEmotes)
+        {
+            ImGui.TextDisabled(Mutable.BeaconSearchUnknownEmotes != Plugin.Config.BeaconSearchUnknownEmotes
+                ? "Save settings to activate remote lookup."
+                : "Remote lookup: " + RemoteEmoteLookup.Status);
+        }
         ImGui.TextWrapped(BeaconEmoji.Attribution);
         ImGui.TextWrapped("https://github.com/twitter/twemoji | https://creativecommons.org/licenses/by/4.0/");
         ImGui.Spacing();

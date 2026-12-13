@@ -44,15 +44,7 @@ internal static class BeaconEmoji
     {
         if (Regular.ContainsKey(shortcode)) return Prefix + shortcode;
         if (shortcode.StartsWith("bttv_", StringComparison.OrdinalIgnoreCase)) shortcode = shortcode[5..];
-        if (EmoteCache.Exists(shortcode)) return shortcode;
-        // Exact spelling wins; otherwise accept an unambiguous case-insensitive match.
-        // BetterTTV has codes such as Hello as well as lowercase words.
-        if (EmoteCache.State == EmoteCache.LoadingState.Done)
-        {
-            var matches = EmoteCache.SortedCodeArray.Where(k => string.Equals(k, shortcode, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-            if (matches.Length == 1) return matches[0];
-            if (matches.Length > 1) return null;
-        }
+        if (EmoteCache.TryGetKnown(shortcode, out var known)) return known.Code;
         // Store an unresolved explicit shortcode as an ordinary emote payload.
         // Its original text is retained for copy/history and failed lookups.
         return Plugin.Config.BeaconSearchUnknownEmotes && RemoteEmoteLookup.IsValidCode(shortcode)
@@ -65,16 +57,17 @@ internal static class BeaconEmoji
         var value = text.Content;
         if (code.StartsWith(LookupPrefix, StringComparison.Ordinal))
         {
-            if (!Plugin.Config.BeaconSearchUnknownEmotes || value.Length < 3 ||
-                value[0] != ':' || value[^1] != ':') return false;
+            if (value.Length < 3 || value[0] != ':' || value[^1] != ':') return false;
             var requested = code[LookupPrefix.Length..];
             var raw = value[1..^1];
             if (!string.Equals(raw, requested, StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(raw, "bttv_" + requested, StringComparison.OrdinalIgnoreCase)) return false;
             if (Plugin.Config.BlockedEmotes.Any(x => string.Equals(x, requested, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(x, raw, StringComparison.OrdinalIgnoreCase))) return false;
-            return RemoteEmoteLookup.TryResolve(requested, out var found) &&
-                !Plugin.Config.BlockedEmotes.Any(x => string.Equals(x, found.Code, StringComparison.OrdinalIgnoreCase));
+            if (!EmoteCache.TryGetKnown(requested, out var found) &&
+                (!Plugin.Config.BeaconSearchUnknownEmotes || !RemoteEmoteLookup.TryResolve(requested, out found)))
+                return false;
+            return !Plugin.Config.BlockedEmotes.Any(x => string.Equals(x, found.Code, StringComparison.OrdinalIgnoreCase));
         }
         if (value.Length >= 3 && value[0] == ':' && value[^1] == ':')
         {

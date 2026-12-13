@@ -10,6 +10,7 @@ changelog: |-
   - Add optional BetterTTV lookup for unfamiliar explicit emote shortcodes, including XIV Instant Messenger emotes.
   - Search exact names case-insensitively on a bounded background worker; cache successes and failures for the session.
   - Keep unknown or unavailable emotes as readable text. Existing emotes, emoji picker and smooth-scrolling renderer are retained.
+  - Add a local PepeLaugh fallback and remote lookup status; pause searches after access-denied or rate-limit responses.
 accepts_feedback: false
 tags:
   - Social

@@ -15,6 +15,9 @@ internal static class RemoteEmoteLookup
     private static readonly SemaphoreSlim Serial = new(1, 1);
     private static readonly CancellationTokenSource Lifetime = new();
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static volatile bool AccessDenied;
+    private static volatile string LastStatus = "No requests yet";
+    internal static string Status => LastStatus;
 
     private sealed record Result(EmoteCache.Emote Emote);
     private sealed class Entry
@@ -40,15 +43,16 @@ internal static class RemoteEmoteLookup
     internal static bool TryResolve(string code, out EmoteCache.Emote emote)
     {
         if (TryGetResolved(code, out emote)) return true;
-        if (Entries.ContainsKey(code) || Entries.Count >= MaxNames || Lifetime.IsCancellationRequested ||
+        if (Entries.ContainsKey(code) || Entries.Count >= MaxNames || Lifetime.IsCancellationRequested || AccessDenied ||
             !IsValidCode(code)) return false;
         // Only first encounters take this lock; the worker never holds it.
         lock (Admission)
         {
-            if (Entries.Count >= MaxNames || Entries.ContainsKey(code) || Lifetime.IsCancellationRequested)
+            if (Entries.Count >= MaxNames || Entries.ContainsKey(code) || Lifetime.IsCancellationRequested || AccessDenied)
                 return false;
             var entry = new Entry();
             Entries[code] = entry;
+            LastStatus = "Lookup queued";
             _ = Task.Run(() => Search(code, entry));
         }
         return false;
@@ -62,22 +66,37 @@ internal static class RemoteEmoteLookup
             await Serial.WaitAsync(token).ConfigureAwait(false);
             try
             {
-                if (!Plugin.Config.BeaconSearchUnknownEmotes || !Plugin.Config.ShowEmotes) return;
+                if (!Plugin.Config.BeaconSearchUnknownEmotes || !Plugin.Config.ShowEmotes || AccessDenied) return;
+                LastStatus = "Contacting BetterTTV";
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(12));
                 var ct = timeout.Token;
                 using var response = await Client.GetAsync(
                     "https://api.betterttv.net/3/emotes/shared/search?query=" + Uri.EscapeDataString(code) + "&limit=100",
                     HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                if (response.Content.Headers.ContentLength > MaxResponseBytes) return;
+                if (!response.IsSuccessStatusCode)
+                {
+                    int status = (int)response.StatusCode;
+                    if (status is 401 or 403 or 429) AccessDenied = true;
+                    LastStatus = $"BetterTTV HTTP {status}" + (AccessDenied ? " — searches paused until reload" : "");
+                    return;
+                }
+                if (response.Content.Headers.ContentLength > MaxResponseBytes)
+                {
+                    LastStatus = "Response exceeded size limit";
+                    return;
+                }
                 await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 using var output = new MemoryStream();
                 var buffer = new byte[8192];
                 int read;
                 while ((read = await input.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) != 0)
                 {
-                    if (output.Length + read > MaxResponseBytes) return;
+                    if (output.Length + read > MaxResponseBytes)
+                    {
+                        LastStatus = "Response exceeded size limit";
+                        return;
+                    }
                     output.Write(buffer, 0, read);
                 }
                 var matches = JsonSerializer.Deserialize<EmoteCache.Emote[]>(output.ToArray()) ?? [];
@@ -87,7 +106,11 @@ internal static class RemoteEmoteLookup
                     string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase));
                 var match = valid.OrderByDescending(x => string.Equals(x.Code, code, StringComparison.Ordinal)).FirstOrDefault();
                 if (!string.IsNullOrEmpty(match.Id) && !token.IsCancellationRequested)
+                {
                     entry.Found = new Result(match);
+                    LastStatus = "Exact emote found";
+                }
+                else LastStatus = "No exact emote found";
             }
             finally
             {
@@ -96,11 +119,14 @@ internal static class RemoteEmoteLookup
                 finally { Serial.Release(); }
             }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
-            // A failed lookup remains negative-cached for this plugin session.
-            // Do not log private shortcode text or retry every rendered frame.
+            if (!token.IsCancellationRequested) LastStatus = "Lookup timed out";
+        }
+        catch (Exception ex)
+        {
+            // No private shortcode text or URL in diagnostics.
+            LastStatus = "Lookup failed (" + ex.GetType().Name + ")";
         }
     }
 
