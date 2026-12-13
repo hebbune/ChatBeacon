@@ -508,6 +508,7 @@ public class MessageManager : IAsyncDisposable
 
             conversation.LastActivity = Environment.TickCount64;
             conversation.SupportsInput = true;
+            conversation.BeaconKeepConversationDocked = false;
             if (!conversation.PopOut)
             {
                 // Explicit opens do not consume the automatic-open preference.
@@ -595,7 +596,7 @@ public class MessageManager : IAsyncDisposable
                     Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created: true);
                     changed = true;
                 }
-                else if (!conversation.PopOut && room && (outgoing || Plugin.Config.BeaconReopenTellPopouts))
+                else if (!conversation.PopOut && !conversation.BeaconKeepConversationDocked && room && (outgoing || Plugin.Config.BeaconReopenTellPopouts))
                 {
                     // Leave at least one ordinary tab in the main chat window.
                     int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, conversation));
