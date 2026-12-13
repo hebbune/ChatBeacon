@@ -19,6 +19,33 @@ public sealed class SettingsWindow : Window
     private int CurrentTab;
     private string SectionSearch = "";
     private float? SplitMouseX;
+    private readonly QuickSettings Quick;
+    private readonly HashSet<string> ExpandedGroups = new(StringComparer.Ordinal) { "Appearance" };
+
+    private static readonly (string Name, int[] Pages)[] Groups =
+    [
+        ("Appearance", [1, 2, 4, 5, 15, 16]),
+        ("Private messages", [7]),
+        ("Notifications & sounds", [8, 9, 10]),
+        ("Social features", [6]),
+        ("Emotes", [13]),
+        ("History & privacy", [18, 11]),
+        ("Advanced", [3, 12, 14, 17, 19, 20, 21]),
+        ("About", [22, 23, 24])
+    ];
+
+    internal static string PageLabel(int page) => page switch
+    {
+        0 => "Quick Setup", 1 => "Chat layout", 2 => "Sender names & worlds",
+        3 => "Channel layouts", 4 => "Message bubbles", 5 => "Themes & colors",
+        6 => "Friend & sync tags", 7 => "Private messages", 8 => "Alerts & unread highlights",
+        9 => "Channel sounds", 10 => "Personal sounds", 11 => "Visibility & privacy",
+        12 => "Chat log", 13 => "Emotes", 14 => "Input preview", 15 => "Fonts & sizes",
+        16 => "Chat colors", 17 => "Tabs & filters", 18 => "Message storage",
+        19 => "Web interface", 20 => "Miscellaneous & keybinds", 21 => "Performance diagnostics",
+        22 => "What's new", 23 => "About ChatBeacon", 24 => "Credits & links",
+        _ => "Settings"
+    };
 
     public SettingsWindow(Plugin plugin) : base($"{Language.Settings_Title.Format(Plugin.PluginName)}###chatbeacon-settings")
     {
@@ -34,6 +61,7 @@ public sealed class SettingsWindow : Window
         Size = new Vector2(900, 670);
         Plugin = plugin;
         Mutable = new Configuration();
+        Quick = new QuickSettings(Mutable);
 
         Tabs =
         [
@@ -60,7 +88,8 @@ public sealed class SettingsWindow : Window
             new Miscellaneous(Mutable),
             new PerformancePage(Plugin),
             new Changelog(Mutable),
-            new About()
+            new About(),
+            new BeaconPage(Mutable, Plugin, 0)
         ];
 
         RespectCloseHotkey = false;
@@ -119,6 +148,9 @@ public sealed class SettingsWindow : Window
         {
             SplitMouseX = null;
             Initialise();
+            Quick.Begin();
+            CurrentTab = 0;
+            SectionSearch = "";
         }
 
         ImGui.TextColored(Mutable.BeaconAccent, $"CHATBEACON   /   {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "unknown"}");
@@ -140,35 +172,54 @@ public sealed class SettingsWindow : Window
             if (nav.Success)
             {
                 ImGui.SetNextItemWidth(-1);
-                ImGui.InputTextWithHint("##page-search", "Find a section...", ref SectionSearch, 80);
+                if (ImGui.InputTextWithHint("##page-search", "Find a setting...", ref SectionSearch, 120))
+                    changed = true;
                 ImGui.Separator();
-                string? lastGroup = null;
                 var search = SectionSearch.Trim();
-                for (var i = 0; i < Tabs.Count; i++)
+                void DrawPage(int i)
                 {
-                    var name = Tabs[i].Name.Split("###")[0];
-                    if (search.Length > 0 && !name.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-                        !(Tabs[i] is BeaconPage beacon && beacon.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase)) &&
-                        !(Tabs[i] is PerformancePage && PerformancePage.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase))) continue;
-                    string group = i switch
+                    var name = PageLabel(i);
+                    var fits = ImGui.CalcTextSize(name).X <= ImGui.GetContentRegionAvail().X;
+                    if (ImGui.Selectable($"{name}###beacon-page-{i}", CurrentTab == i && search.Length == 0))
                     {
-                        0 => "BEACON",
-                        <= 6 => "APPEARANCE",
-                        <= 10 => "MESSAGING & ALERTS",
-                        <= 17 => "ADVANCED CHAT",
-                        <= 21 => "STORAGE & TOOLS",
-                        _ => "ABOUT"
-                    };
-                    if (group != lastGroup)
+                        CurrentTab = i;
+                        SectionSearch = "";
+                        changed = true;
+                    }
+                    if (!fits && ImGui.IsItemHovered()) ImGuiUtil.Tooltip(name);
+                }
+                DrawPage(0);
+                if (search.Length > 0)
+                {
+                    ImGui.TextDisabled("Full sections");
+                    for (int i = 1; i < Tabs.Count; i++)
+                    {
+                        var keywords = PageLabel(i) + " " + Tabs[i].Name.Split("###")[0];
+                        if (Tabs[i] is BeaconPage beacon) keywords += " " + beacon.SearchKeywords;
+                        if (Tabs[i] is PerformancePage) keywords += " " + PerformancePage.SearchKeywords + " lag fps stutter";
+                        if (i == 7) keywords += " whisper dm popout";
+                        if (i == 15) keywords += " font size text";
+                        if (search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => keywords.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                            DrawPage(i);
+                    }
+                }
+                else
+                {
+                    foreach (var group in Groups)
                     {
                         ImGui.Spacing();
-                        ImGui.TextDisabled(group);
-                        lastGroup = group;
+                        bool expanded = ExpandedGroups.Contains(group.Name);
+                        if (ImGui.Selectable((expanded ? "v  " : ">  ") + group.Name + "###group-" + group.Name, false))
+                        {
+                            if (expanded) ExpandedGroups.Remove(group.Name);
+                            else ExpandedGroups.Add(group.Name);
+                            expanded = !expanded;
+                        }
+                        if (!expanded) continue;
+                        ImGui.Indent(12f * scale);
+                        foreach (int i in group.Pages) DrawPage(i);
+                        ImGui.Unindent(12f * scale);
                     }
-                    var fits = ImGui.CalcTextSize(name).X <= ImGui.GetContentRegionAvail().X;
-                    if (ImGui.Selectable($"{name}###beacon-page-{i}", CurrentTab == i))
-                    { CurrentTab = i; changed = true; }
-                    if (!fits && ImGui.IsItemHovered()) ImGuiUtil.Tooltip(name);
                 }
             }
         }
@@ -203,10 +254,27 @@ public sealed class SettingsWindow : Window
             if (child.Success)
             {
                 if (changed) ImGui.SetScrollY(0f);
-                ImGui.TextColored(Mutable.BeaconAccent, Tabs[CurrentTab].Name.Split("###")[0]);
+                Quick.Capture();
+                void OpenPage(int i)
+                {
+                    CurrentTab = i;
+                    SectionSearch = "";
+                    foreach (var group in Groups)
+                        if (group.Pages.Contains(i)) ExpandedGroups.Add(group.Name);
+                    ImGui.SetScrollY(0f);
+                }
+                var search = SectionSearch.Trim();
+                ImGui.TextColored(Mutable.BeaconAccent, search.Length > 0 ? "Search results" : PageLabel(CurrentTab));
                 ImGui.Separator();
                 ImGui.Spacing();
-                Tabs[CurrentTab].Draw(changed);
+                if (search.Length > 0) Quick.DrawSearch(search, OpenPage);
+                else if (CurrentTab == 0) Quick.DrawHome(OpenPage);
+                else
+                {
+                    Quick.DrawPageTools(CurrentTab);
+                    Tabs[CurrentTab].Draw(changed);
+                }
+                Quick.Capture();
             }
         }
 
@@ -268,5 +336,6 @@ public sealed class SettingsWindow : Window
             Task.Run(EmoteCache.LoadData);
 
         Initialise();
+        Quick.Rebase();
     }
 }
