@@ -1,4 +1,5 @@
 # Maintainer-only. Run PUBLISH.cmd, no elevation required.
+param([switch]$AllowUntestedBeta)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $repo = 'hebbune/ChatBeacon'
@@ -66,13 +67,18 @@ if ($tagExists.Count -gt 0) { throw "Tag $tag already exists. Never overwrite a 
 Write-Host "ChatBeacon $tag - preparing a public beta" -ForegroundColor Cyan
 Write-Host "Source: $base"
 Write-Host 'Back up history and settings. Never enable two copies at once.'
-if ((Read-Host 'Have you smoke-tested this source in game? Type YES to build') -cne 'YES') { exit 0 }
+if ($AllowUntestedBeta) {
+    Write-Warning 'In-game testing skipped by explicit request. This beta will be marked untested.'
+} else {
+    if ((Read-Host 'Have you smoke-tested this source in game? Type YES to build') -cne 'YES') { exit 0 }
+}
 if (Test-Path -LiteralPath 'release-out') {
     $archive = 'release-out-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     Rename-Item -LiteralPath 'release-out' -NewName $archive
     Write-Host "Previous package retained in $archive"
 }
-Run-Checked powershell.exe @('-NoProfile','-ExecutionPolicy','RemoteSigned','-File',(Join-Path $PSScriptRoot 'PACKAGE-RELEASE.ps1'),'-Repository',$repo,'-TestedInGame') | Out-Host
+$testingFlag = if ($AllowUntestedBeta) { '-AllowUntestedBeta' } else { '-TestedInGame' }
+Run-Checked powershell.exe @('-NoProfile','-ExecutionPolicy','RemoteSigned','-File',(Join-Path $PSScriptRoot 'PACKAGE-RELEASE.ps1'),'-Repository',$repo,$testingFlag) | Out-Host
 
 $generated = @(Get-Content -LiteralPath 'release-out/pluginmaster.json' -Raw | ConvertFrom-Json)
 if ($generated.Count -ne 1) { throw 'Expected one generated manifest entry.' }
@@ -103,11 +109,18 @@ try {
 } finally { $archiveCheck.Dispose() }
 
 Write-Host "Package SHA-256: $hash" -ForegroundColor Cyan
-Write-Host 'Smoke-test the exact packaged DLL at:'
-Write-Host (Join-Path $PSScriptRoot 'release-out/build/ChatBeacon.dll')
-Write-Host 'Disable other copies first. Verify history, fonts, PMs, sounds, emotes and reload.'
+if ($AllowUntestedBeta) {
+    if ($m.Changelog -notlike '*Untested in game:*') { throw 'Untested beta notice missing from release manifest.' }
+    Write-Warning 'No in-game smoke test was performed. This release will update the public installation feed.'
+    $confirmation = "PUBLISH $tag UNTESTED"
+} else {
+    Write-Host 'Smoke-test the exact packaged DLL at:'
+    Write-Host (Join-Path $PSScriptRoot 'release-out/build/ChatBeacon.dll')
+    Write-Host 'Disable other copies first. Verify history, fonts, PMs, sounds, emotes and reload.'
+    $confirmation = "PUBLISH $tag"
+}
 Write-Host 'Confirm redistribution rights, required third-party notices and no private data.'
-if ((Read-Host "After testing, type PUBLISH $tag to upload publicly") -cne "PUBLISH $tag") {
+if ((Read-Host "Type $confirmation to upload publicly") -cne $confirmation) {
     Write-Host 'Cancelled. Package kept locally; no release or feed changes.'
     exit 0
 }
@@ -126,7 +139,8 @@ Run-Checked git @('tag',$tag,$source) | Out-Host
 Run-Checked git @('push','origin',"refs/tags/$tag") | Out-Host
 $notes = Join-Path $PSScriptRoot 'release-out/release-notes.txt'
 [IO.File]::WriteAllText($notes, ($m.Changelog + [Environment]::NewLine + [Environment]::NewLine + "SHA-256: $hash"), [Text.UTF8Encoding]::new($false))
-Run-Checked gh @('release','create',$tag,$zip,'--repo',$repo,'--verify-tag','--title',"ChatBeacon $version - Public Beta",'--notes-file',$notes,'--prerelease') | Out-Host
+$releaseTitle = if ($AllowUntestedBeta) { "ChatBeacon $version - Untested Public Beta" } else { "ChatBeacon $version - Public Beta" }
+Run-Checked gh @('release','create',$tag,$zip,'--repo',$repo,'--verify-tag','--title',$releaseTitle,'--notes-file',$notes,'--prerelease') | Out-Host
 
 $verify = Join-Path $PSScriptRoot 'release-out/verified-download.zip'
 $verifyIcon = Join-Path $PSScriptRoot 'release-out/verified-icon.png'
