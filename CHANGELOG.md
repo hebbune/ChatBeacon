@@ -1,6 +1,7 @@
 # ChatBeacon changelog
 
 ## 0.2.31 — Performance diagnostics (isolated development candidate)
+- Add an optional session-only plain-text width cache with weak chunk keys, bounded entries, content reference and font identity/revision/size/scale checks. Linked, italic, emote, screenshot and oversized text measurements stay uncached. Messenger/Hybrid use an equivalent indexed accumulation in experimental mode; PMs avoid redundant string concatenation for single plain chunks. Keep original measurement path available, label captures with the selected mode, and theme the progress bar. No row clipping, layout height caching, history or focus changes. Pending build and A/B testing.
 - Add an opt-in 30-second capture using existing UI draw timestamps, with average/peak and phase timings, slow frame counts and no per-sample allocation. Capture continues while Settings is closed and expires automatically; hidden/skipped draws are excluded. Add an on-demand resource snapshot with nonblocking tab message counts, open PM counts, emote entries and encoded byte totals. Encoded bytes are not GPU memory or total plugin RAM. No cache eviction, animation, history, focus or database behavior changes. Based on the unreleased 0.2.30 banner; public feed and main remain untouched. Pending compilation and in-game comparison.
 
 ## 0.2.30 — Screenshot mode indicator (development candidate)

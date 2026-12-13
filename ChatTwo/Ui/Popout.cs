@@ -358,11 +358,23 @@ public class Popout : Window, IChatWindow
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
         float padX = MathF.Min(9f, avail * .12f), padY = 5f;
-        var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
-        if (string.IsNullOrWhiteSpace(plain)) plain = " ";
+        float bodyWidth;
+        if (Plugin.Performance.MeasurementCacheEnabled && message.Content.Count == 1 &&
+            message.Content[0] is TextChunk text && text.Link == null &&
+            !string.IsNullOrWhiteSpace(text.Content))
+        {
+            // The original concatenation is identical for a single plain chunk.
+            bodyWidth = Plugin.Performance.MeasurePlain(text, Plugin.FontManager.FontRevision);
+        }
+        else
+        {
+            var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
+            if (string.IsNullOrWhiteSpace(plain)) plain = " ";
+            bodyWidth = ImGui.CalcTextSize(plain).X;
+        }
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .82f));
         float minWidth = MathF.Min(maxWidth, 48f);
-        float width = Math.Clamp(ImGui.CalcTextSize(plain).X + padX * 2 + 6f, minWidth, maxWidth);
+        float width = Math.Clamp(bodyWidth + padX * 2 + 6f, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
         var row = ImGui.GetCursorScreenPos();
         var top = row + new Vector2(offset, 0);

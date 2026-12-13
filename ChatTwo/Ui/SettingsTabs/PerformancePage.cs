@@ -1,6 +1,7 @@
 using System.Globalization;
 using ChatTwo.Util;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace ChatTwo.Ui.SettingsTabs;
 
@@ -44,6 +45,13 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         var perf = plugin.Performance;
         ImGui.TextColored(Plugin.Config.BeaconAccent, "UI draw diagnostics");
         ImGui.TextWrapped("Measure ChatBeacon's existing UI draw callback for 30 seconds. Start a capture, close Settings and use chat normally, then return to see the results. Measurements stay local and reset on plugin reload.");
+        bool cache = perf.MeasurementCacheEnabled;
+        using (ImRaii.Disabled(perf.Running))
+        {
+            if (ImGui.Checkbox("Experimental text measurement cache", ref cache))
+                perf.SetMeasurementCache(cache);
+        }
+        ImGuiUtil.HelpText("Session only; off by default. Enable to benchmark repeated plain-text width measurements in Messenger, Hybrid and PM bubbles. No scroll, wrapping, link or emote rendering changes. Disable to return to the original measurement path.");
         if (perf.Running)
         {
             if (ImGui.Button("Stop capture")) perf.Stop();
@@ -52,6 +60,8 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
 
         if (perf.Running || perf.ElapsedSeconds > 0)
         {
+            var accent = Plugin.Config.BeaconAccent with { W = 1f };
+            using var progressColor = ImRaii.PushColor(ImGuiCol.PlotHistogram, accent);
             ImGui.ProgressBar((float)Math.Clamp(perf.ElapsedSeconds / BeaconPerformance.CaptureSeconds, 0, 1),
                 new System.Numerics.Vector2(-1, 0),
                 perf.Running ? $"Recording {perf.ElapsedSeconds:F1}s / 30s" : $"Capture complete ({perf.ElapsedSeconds:F1}s)");
@@ -60,6 +70,7 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         if (perf.Samples > 0)
         {
             double n = perf.Samples;
+            ImGui.TextDisabled("Capture mode: " + (perf.CaptureUsesMeasurementCache ? "Experimental cache ON" : "Original measurements"));
             ImGui.TextColored(Plugin.Config.BeaconAccent, "Average draw: " + Ms(perf.TotalMs / n));
             ImGui.TextUnformatted("Peak draw: " + Ms(perf.PeakMs));
             ImGui.TextUnformatted($"Samples: {perf.Samples:N0}");
@@ -93,6 +104,6 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         else ImGui.TextDisabled("Refresh to inspect current resources.");
 
         ImGuiUtil.HelpText("Messages can appear in multiple tabs, so this is an entry count, not unique messages. Encoded emote bytes exclude decoded textures, object overhead and GPU memory. Open PM flags include temporarily hidden windows. Snapshot values are not continuously refreshed.");
-        ImGui.TextDisabled("Read-only diagnostics. No cache clearing or configuration changes.");
+        ImGui.TextDisabled("Resource diagnostics are read-only. The experimental width cache is session-only.");
     }
 }

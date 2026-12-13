@@ -411,14 +411,34 @@ internal sealed class BeaconMessenger
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
         float padX = MathF.Min(compact ? 7f : 10f, avail * .12f), padY = compact ? 2f : 5f;
-        float Measure(IEnumerable<Chunk> parts) => parts.Sum(part =>
-            part is IconChunk icon ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
-                ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f) :
-            part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
-                ? ImGui.CalcTextSize("W").X * 1.5f
-                : ImGui.CalcTextSize(part.StringValue()).X);
+        float Measure(IReadOnlyList<Chunk> parts)
+        {
+            if (!plugin.Performance.MeasurementCacheEnabled)
+                return parts.Sum(part =>
+                    part is IconChunk icon ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
+                        ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f) :
+                    part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
+                        ? ImGui.CalcTextSize("W").X * 1.5f
+                        : ImGui.CalcTextSize(part.StringValue()).X);
+            // Preserve the original accumulation order and measurement rules.
+            double total = 0;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                float width = part is IconChunk icon
+                    ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
+                        ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f)
+                    : part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
+                        ? ImGui.CalcTextSize("W").X * 1.5f
+                        : part is TextChunk text && text.Link == null
+                            ? plugin.Performance.MeasurePlain(text, plugin.FontManager.FontRevision)
+                            : ImGui.CalcTextSize(part.StringValue()).X;
+                total += width;
+            }
+            return (float)total;
+        }
         float bodyWidth = Measure(message.Content);
-        var label = message.Code.Type.Name();
+        var label = showChannel || !plugin.Performance.MeasurementCacheEnabled ? message.Code.Type.Name() : "";
         var sender = showSender ? DisplaySender(plugin, message, outgoing) : Array.Empty<Chunk>();
         var itemSpacing = ImGui.GetStyle().ItemSpacing;
         float MeasureHeader()
