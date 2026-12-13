@@ -195,7 +195,13 @@ public class InputHandler
             // Process keybinds that have modifiers while the chat is focused.
             if (inputActive)
             {
-                Plugin.Functions.KeybindManager.HandleKeybinds(KeyboardSource.ImGui, true, true);
+                // Native ImGui owns standard text editing shortcuts.
+                var io = ImGui.GetIO();
+                if (!(io.KeyCtrl && !io.KeyAlt &&
+                    (ImGui.IsKeyDown(ImGuiKey.A) || ImGui.IsKeyDown(ImGuiKey.C) ||
+                     ImGui.IsKeyDown(ImGuiKey.V) || ImGui.IsKeyDown(ImGuiKey.X) ||
+                     ImGui.IsKeyDown(ImGuiKey.Z) || ImGui.IsKeyDown(ImGuiKey.Y))))
+                    Plugin.Functions.KeybindManager.HandleKeybinds(KeyboardSource.ImGui, true, true);
                 LastActivityTime = FrameTime;
             }
 
@@ -222,6 +228,40 @@ public class InputHandler
                 if (context)
                 {
                     using var pushedColor = ImRaii.PushColor(ImGuiCol.Text, normalColor);
+                    using (ImRaii.Disabled(ChatInput.Length == 0))
+                    {
+                        if (ImGui.Selectable("Copy draft")) ImGui.SetClipboardText(ChatInput);
+                    }
+                    using (ImRaii.Disabled(!isChatEnabled))
+                    {
+                        if (ImGui.Selectable("Paste into draft"))
+                        {
+                            // Explicit fallback: append without replacing or sending
+                            // the existing draft. Native Ctrl+V still inserts at selection.
+                            var clipboard = ImGui.GetClipboardText() ?? "";
+                            var builder = new StringBuilder(ChatInput);
+                            int remaining = DraftBufferSize - 1 - Encoding.UTF8.GetByteCount(ChatInput);
+                            foreach (var rune in clipboard.EnumerateRunes())
+                            {
+                                if (rune.Value is 10 or 13 or 9)
+                                {
+                                    if (remaining <= 0) break;
+                                    builder.Append(' ');
+                                    remaining--;
+                                    continue;
+                                }
+                                if (Rune.IsControl(rune) || !rune.IsBmp ||
+                                    !Plugin.Functions.Chat.IsCharValid((char)rune.Value)) continue;
+                                if (rune.Utf8SequenceLength > remaining) break;
+                                builder.Append(rune.ToString());
+                                remaining -= rune.Utf8SequenceLength;
+                            }
+                            ChatInput = builder.ToString();
+                            ActivatePos = Encoding.UTF8.GetByteCount(ChatInput);
+                            Activate = true;
+                        }
+                    }
+                    ImGui.Separator();
                     if (ImGui.Selectable(Language.ChatLog_HideChat))
                         MainWindow.CurrentHideState = HideState.User;
                 }
@@ -292,6 +332,11 @@ public class InputHandler
 
     private unsafe int Callback(scoped ref ImGuiInputTextCallbackData data)
     {
+        // Character-filter callbacks do not expose the editable buffer.
+        // Return immediately for accepted AND rejected characters, including paste.
+        if (data.EventFlag == ImGuiInputTextFlags.CallbackCharFilter)
+            return Plugin.Functions.Chat.IsCharValid((char)data.EventChar) ? 0 : 1;
+
         // We play the opening sound here only if closing sound has been played before
         if (Plugin.Config.PlaySounds && PlayedClosingSound)
         {
@@ -333,14 +378,11 @@ public class InputHandler
             return 0;
         }
 
-        if (data.EventFlag == ImGuiInputTextFlags.CallbackCharFilter)
-            if (!Plugin.Functions.Chat.IsCharValid((char) data.EventChar))
-                return 1;
 
         if (Activate)
         {
             Activate = false;
-            data.CursorPos = ActivatePos > -1 ? ActivatePos : ChatInput.Length;
+            data.CursorPos = ActivatePos > -1 ? Math.Clamp(ActivatePos, 0, data.BufTextLen) : data.BufTextLen;
             data.SelectionStart = data.SelectionEnd = data.CursorPos;
             ActivatePos = -1;
         }
