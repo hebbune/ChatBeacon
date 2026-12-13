@@ -588,6 +588,9 @@ internal sealed class BeaconMessenger
                 ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
         }
         finally { draw.ChannelsMerge(); }
+        if (ImGui.IsMouseClicked(ImGuiMouseButton.Right) && ImGui.IsWindowHovered() &&
+            ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
+            handler.OpenMessageContext(message);
         // While the wheel moves messages under the cursor, avoid repeatedly
         // creating timestamp tooltips. Keep link interactions and layout intact.
         if (allowTimestampTooltip && tab.DisplayTimestamp && ImGui.IsWindowHovered() &&
