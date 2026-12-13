@@ -96,7 +96,8 @@ public class ChunkHandler
                     ImGui.Dummy(emoteSize);
 
                 if (ImGui.IsItemHovered())
-                    ImGuiUtil.Tooltip(emotePayload.Code);
+                    ImGuiUtil.Tooltip(emotePayload.Code.StartsWith(BeaconEmoji.LookupPrefix, StringComparison.Ordinal)
+                        ? emotePayload.Code[BeaconEmoji.LookupPrefix.Length..] : emotePayload.Code);
 
                 return;
             }
