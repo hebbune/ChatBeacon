@@ -1,6 +1,7 @@
 # ChatBeacon changelog
 
 ## 0.2.33 — Manual tell window fix (testing)
+- Add explicit Tell tab window-mode actions. Apply window changes before drawing, remember manually docked private conversations across reloads, and respect this preference during automatic Tell handling. Right-click the private window header to dock it as well. Pending in-game verification.
 - Queue explicit player-context-menu tell requests until the next UI frame. Open or reveal the dedicated conversation independently of automatic pop-out settings, reuse existing tabs case-insensitively, preserve one main tab, and restore saved history lazily. Pending in-game verification.
 
 ## 0.2.32 — Cross-plugin emote compatibility (development candidate)
