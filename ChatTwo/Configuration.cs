@@ -69,7 +69,6 @@ public class Configuration : IPluginConfiguration
     public bool HideSameTimestamps;
     public bool ShowNoviceNetwork;
     public bool SidebarTabView = true;
-    public float BeaconChatSidebarWidth = 160f;
     // Width in logical UI pixels; the settings splitter saves independently of form edits.
     public float BeaconSettingsSidebarWidth = 225f;
     public HashSet<string> BeaconFavoriteSettings = new(StringComparer.Ordinal);
@@ -203,6 +202,8 @@ public class Configuration : IPluginConfiguration
     public ExtraGlyphRanges ExtraGlyphRanges = 0;
     public float FontSizeV2 = 12.75f;
     public float BeaconInterfaceFontSize = 12.75f;
+    public bool BeaconSeparateSidebarFontSize;
+    public float BeaconSidebarFontSize = 12.75f;
     public bool BeaconSeparatePmFontSize;
     public float BeaconPmFontSize = 12.75f;
     public float SymbolsFontSizeV2 = 12.75f;
@@ -353,7 +354,6 @@ public class Configuration : IPluginConfiguration
         HideSameTimestamps = other.HideSameTimestamps;
         ShowNoviceNetwork = other.ShowNoviceNetwork;
         SidebarTabView = other.SidebarTabView;
-        BeaconChatSidebarWidth = float.IsFinite(other.BeaconChatSidebarWidth) ? Math.Clamp(other.BeaconChatSidebarWidth, 80f, 600f) : 160f;
         PrintChangelog = other.PrintChangelog;
         OnlyPreviewIf = other.OnlyPreviewIf;
         PreviewMinimum = other.PreviewMinimum;
@@ -387,6 +387,8 @@ public class Configuration : IPluginConfiguration
         ExtraGlyphRanges = other.ExtraGlyphRanges;
         FontSizeV2 = other.FontSizeV2;
         BeaconInterfaceFontSize = other.BeaconInterfaceFontSize;
+        BeaconSeparateSidebarFontSize = other.BeaconSeparateSidebarFontSize;
+        BeaconSidebarFontSize = float.IsFinite(other.BeaconSidebarFontSize) ? Math.Clamp(other.BeaconSidebarFontSize, 9f, 28f) : 12.75f;
         BeaconSeparatePmFontSize = other.BeaconSeparatePmFontSize;
         BeaconPmFontSize = other.BeaconPmFontSize;
         GlobalFontV2 = other.GlobalFontV2;
