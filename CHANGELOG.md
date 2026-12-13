@@ -1,5 +1,10 @@
 # ChatBeacon changelog
 
+## 0.3.0 — The Lazy Update (development candidate)
+- Reorganize all existing settings pages into collapsible groups and add Quick Setup, five previewable presets, four quick palettes, What's new and searchable direct controls for 64 whitelisted options. Preserve original full pages including credits, diagnostics and advanced controls.
+- Save favorite setting keys alongside the existing configuration. Track up to 40 coalesced changes to supported settings during the current open settings session; undo stages the original value, even after a Save while the window stays open. Section reset affects only explicitly listed controls and requires confirmation. No history, credentials, custom sound files, font objects, tabs or collection resets.
+- Apply recommended layout and notification choices only when no saved configuration exists. Existing installs retain their configuration. Uses the existing Save/Discard pipeline, no chat renderer changes or new dependencies. Pending compilation and in-game testing.
+
 ## 0.2.35 — Unread tab highlights (development candidate)
 - Highlight unread channels and private conversations in horizontal and sidebar layouts with the existing accent color. Optional slow pulse for four seconds after the most recent unread message, followed by a steady indicator until read. Respects existing unread modes and focused conversation behavior. No changes to chat rendering, history or scroll geometry. Both highlight and pulse are configurable. Pending compilation and runtime testing.
 
