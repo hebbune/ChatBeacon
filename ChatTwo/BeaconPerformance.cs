@@ -24,6 +24,31 @@ internal sealed class BeaconPerformance
     internal bool CullBubblePaint { get; private set; }
     internal bool CaptureUsesCulling { get; private set; }
     internal long SkippedBubblePaints { get; private set; }
+    internal bool VirtualizePrivateRows { get; private set; }
+    internal bool CaptureUsesPrivateVirtualization { get; private set; }
+    internal long SkippedPrivateRows { get; private set; }
+    // 0.05 ms buckets through 100 ms, plus a single overflow bucket.
+    private readonly int[] drawHistogram = new int[2001];
+    internal void SetPrivateVirtualization(bool enabled)
+    {
+        if (!Running) VirtualizePrivateRows = enabled;
+    }
+    internal void NoteSkippedPrivateRow()
+    {
+        if (capturing) SkippedPrivateRows++;
+    }
+    internal double PercentileUpperBound(double fraction)
+    {
+        if (Samples == 0) return 0;
+        long target = (long)Math.Ceiling(Samples * fraction), seen = 0;
+        for (int i = 0; i < drawHistogram.Length; i++)
+        {
+            seen += drawHistogram[i];
+            if (seen >= target)
+                return i == drawHistogram.Length - 1 ? PeakMs : Math.Min(PeakMs, (i + 1) * 0.05);
+        }
+        return PeakMs;
+    }
     internal void SetBubbleCulling(bool enabled)
     {
         if (!Running) CullBubblePaint = enabled;
@@ -38,8 +63,10 @@ internal sealed class BeaconPerformance
         started = Stopwatch.GetTimestamp();
         deadline = started + (long)(CaptureSeconds * Stopwatch.Frequency);
         stopped = 0;
-        Samples = Over16Ms = Over100Ms = SkippedBubblePaints = 0;
+        Samples = Over16Ms = Over100Ms = SkippedBubblePaints = SkippedPrivateRows = 0;
+        Array.Clear(drawHistogram);
         CaptureUsesCulling = CullBubblePaint;
+        CaptureUsesPrivateVirtualization = VirtualizePrivateRows;
         TotalMs = PeakMs = FontMs = PreparationMs = WindowMs = 0;
         capturing = true;
     }
@@ -62,6 +89,7 @@ internal sealed class BeaconPerformance
         if (!capturing || start < started) return;
         if (start >= deadline) { Stop(); return; }
         Samples++;
+        drawHistogram[(int)Math.Clamp(totalMs * 20, 0, drawHistogram.Length - 1)]++;
         TotalMs += totalMs;
         PeakMs = Math.Max(PeakMs, totalMs);
         FontMs += Stopwatch.GetElapsedTime(start, fonts).TotalMilliseconds;

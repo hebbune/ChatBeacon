@@ -52,6 +52,13 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
                 perf.SetBubbleCulling(cull);
         }
         ImGuiUtil.HelpText("Session only; off by default. Skip painting fully off-screen bubble backgrounds; all rows still use their normal layout and rich text renderer. Disable for the original path.");
+        bool privateRows = perf.VirtualizePrivateRows;
+        using (ImRaii.Disabled(perf.Running))
+        {
+            if (ImGui.Checkbox("Experimental plain PM row clipping", ref privateRows))
+                perf.SetPrivateVirtualization(privateRows);
+        }
+        ImGuiUtil.HelpText("Session only; off by default. Dedicated Messenger PM windows only: reuse measured heights for fully off-screen plain-text bubbles. Rich messages and timestamp dividers remain fully rendered. Resizing or changing fonts rebuilds measurements. Turn off immediately if scrolling behaves unexpectedly.");
         if (perf.Running)
         {
             if (ImGui.Button("Stop capture")) perf.Stop();
@@ -73,8 +80,13 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
             ImGui.TextDisabled("Capture mode: " + (perf.CaptureUsesCulling ? "Off-screen bubble paint culling ON" : "Original renderer"));
             if (perf.CaptureUsesCulling)
                 ImGui.TextUnformatted($"Skipped background paints (approx.): {perf.SkippedBubblePaints / n:F1} per draw");
+            ImGui.TextDisabled("Plain PM row clipping: " + (perf.CaptureUsesPrivateVirtualization ? "ON" : "OFF"));
+            if (perf.CaptureUsesPrivateVirtualization)
+                ImGui.TextUnformatted($"Skipped plain PM rows (approx.): {perf.SkippedPrivateRows / n:F1} per draw");
             ImGui.TextColored(Plugin.Config.BeaconAccent, "Average draw: " + Ms(perf.TotalMs / n));
             ImGui.TextUnformatted("Peak draw: " + Ms(perf.PeakMs));
+            if (!perf.Running)
+                ImGui.TextUnformatted("P95 / P99 upper estimates: " + Ms(perf.PercentileUpperBound(.95)) + " / " + Ms(perf.PercentileUpperBound(.99)));
             ImGui.TextUnformatted($"Samples: {perf.Samples:N0}");
             ImGui.Separator();
             ImGui.TextUnformatted("Average fonts / setup: " + Ms(perf.FontMs / n));
@@ -106,6 +118,6 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         else ImGui.TextDisabled("Refresh to inspect current resources.");
 
         ImGuiUtil.HelpText("Messages can appear in multiple tabs, so this is an entry count, not unique messages. Encoded emote bytes exclude decoded textures, object overhead and GPU memory. Open PM flags include temporarily hidden windows. Snapshot values are not continuously refreshed.");
-        ImGui.TextDisabled("Resource diagnostics are read-only. Experimental paint culling is session-only.");
+        ImGui.TextDisabled("Resource diagnostics are read-only. Experimental render options are session-only.");
     }
 }

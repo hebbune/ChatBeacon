@@ -37,6 +37,15 @@ public static class ImGuiUtil
     private static Payload? LastLink;
     private static readonly List<(Vector2, Vector2)> PayloadBounds = [];
 
+    // Same link-state boundary as rendering a nonempty unlinked text chunk.
+    // Used only for fully clipped plain PM rows; no payload callbacks or hit tests.
+    internal static void SkipUnlinkedText()
+    {
+        Hovered = null;
+        LastLink = null;
+        PayloadBounds.Clear();
+    }
+
     public static void PostPayload(Chunk chunk, PayloadHandler? handler)
     {
         var payload = chunk.Link;

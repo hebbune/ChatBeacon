@@ -21,6 +21,7 @@ public class Popout : Window, IChatWindow
     internal bool IsFor(Tab tab) => ReferenceEquals(Tab, tab);
     private bool privateColorPushed;
     private long lastInputFrame = -2;
+    private readonly BeaconPrivateRowCache privateRows = new();
 
     internal bool DrewInputInFrame(long frame) => lastInputFrame == frame;
     internal bool CanResumeInput(long frame) =>
@@ -299,6 +300,8 @@ public class Popout : Window, IChatWindow
             var startLine = messages.Count > maxLines ? messages.Count - maxLines : 0;
             DateTimeOffset? lastTimestampShown = null;
             var rowStartX = ImGui.GetCursorPosX();
+            bool virtualize = Plugin.Performance.VirtualizePrivateRows && !PlayerUtil.ScreenshotMode;
+            privateRows.Begin(virtualize, Plugin.FontManager.FontRevision);
 
             for (var i = startLine; i < messages.Count; i++)
             {
@@ -315,7 +318,18 @@ public class Popout : Window, IChatWindow
                 }
 
                 ImGui.SetCursorPosX(rowStartX);
-                DrawBubbleMessage(message, outgoing);
+                // Keep the first/last row real for child extents and follow-to-bottom.
+                // Timestamp dividers are always submitted, even for skipped rows.
+                if (virtualize && i > startLine && i < messages.Count - 1 &&
+                    privateRows.TrySkip(message))
+                {
+                    Plugin.Performance.NoteSkippedPrivateRow();
+                    continue;
+                }
+                float rowY = ImGui.GetCursorPosY();
+                float dummyOffset = DrawBubbleMessage(message, outgoing);
+                if (virtualize)
+                    privateRows.Remember(message, dummyOffset, ImGui.GetCursorPosY() - rowY);
             }
         }
         catch (ApplicationException)
@@ -353,10 +367,11 @@ public class Popout : Window, IChatWindow
         BeaconMessenger.DrawTimeDivider(localTime, includeDate, true, false);
     }
 
-    private void DrawBubbleMessage(Message message, bool outgoing)
+    private float DrawBubbleMessage(Message message, bool outgoing)
     {
         float avail = ImGui.GetContentRegionAvail().X;
-        if (avail < 12f) return;
+        if (avail < 12f) return float.NaN;
+        float startY = ImGui.GetCursorPosY();
         float padX = MathF.Min(9f, avail * .12f), padY = 5f;
         var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
         if (string.IsNullOrWhiteSpace(plain)) plain = " ";
@@ -409,7 +424,9 @@ public class Popout : Window, IChatWindow
             ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
             ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));
         ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + 2f));
+        float dummyOffset = ImGui.GetCursorPosY() - startY;
         ImGui.Dummy(new Vector2(1f, 1f));
+        return dummyOffset;
     }
 
     public override void PostDraw()
