@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.32.0",
+        "AssemblyVersion":  "0.2.33.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Add optional BetterTTV lookup for unfamiliar explicit emote shortcodes, including XIV Instant Messenger emotes.\n- Search exact names case-insensitively on a bounded background worker; cache successes and failures for the session.\n- Keep unknown or unavailable emotes as readable text. Existing emotes, emoji picker and smooth-scrolling renderer are retained.\n- Add a local PepeLaugh fallback and remote lookup status; pause searches after access-denied or rate-limit responses.\n- Queue automatic Tell pop-outs independently of ordinary tab delivery and reveal existing private windows on incoming tells without taking keyboard focus.\n- Expand standard emoji compatibility (1565 matched Messenger names) and add 37 common BetterTTV static fallbacks including GIGACHAD. Optional local import of Messenger\u0027s cached emote IDs.\n- Add 202 further BetterTTV fallback mappings and load the current top-100 catalogue. Include a static 7TV SNIFFA fallback.\n- Decode WebP emotes off the rendering thread with SkiaSharp, displaying their first frame. In-game tests confirmed PepeLaugh, pepeJAMJAM, SNIFFA and confusedCat render and chat scrolling remains smooth.",
+        "Changelog":  "- Fix Open tell conversation in the player context menu: open or reveal the dedicated PM window, including when automatic pop-outs are disabled.\n- Reuse saved conversation history without refreshing all chat tabs.\n- Add explicit pop-out and dock actions to Tell conversation context menus. Manually docked conversations remain in main chat until explicitly reopened.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.32.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.32.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.32.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.32.0/ChatBeacon.zip",
-        "LastUpdate":  "1797176078"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.33.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
+        "LastUpdate":  "1797177439"
     }
 ]
