@@ -10,6 +10,8 @@ changelog: |-
   - Show a compact theme-matching Screenshot mode indicator above chat whenever anonymization is active.
   - Click the indicator to exit Screenshot mode immediately. Supports sidebar and classic tab layouts, with shorter labels for narrow windows.
   - The indicator disappears when disabled; the original context-menu toggle remains available.
+  - Add a read-only Performance settings page with opt-in 30-second draw timing captures and on-demand cache counts.
+  - No changes to history limits, emote loading, texture lifetimes, or message routing.
 accepts_feedback: false
 tags:
   - Social

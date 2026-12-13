@@ -57,6 +57,26 @@ public static class EmoteCache
 
     public static string[] SortedCodeArray = [];
 
+    internal readonly record struct DiagnosticSnapshot(int Entries, int Loaded, int Animated,
+        int Failed, long EncodedBytes);
+
+    // Called only from the settings UI on explicit refresh. Image entries are
+    // created on the rendering thread; workers publish flags and byte arrays.
+    // No texture calls, downloads, evictions, decoding or disk access.
+    internal static DiagnosticSnapshot GetDiagnosticSnapshot()
+    {
+        int loaded = 0, animated = 0, failed = 0;
+        long bytes = 0;
+        foreach (var image in EmoteImages.Values)
+        {
+            if (image.IsLoaded) loaded++;
+            if (image is ImGuiGif) animated++;
+            if (image.Failed) failed++;
+            bytes += image.RawData.LongLength;
+        }
+        return new DiagnosticSnapshot(EmoteImages.Count, loaded, animated, failed, bytes);
+    }
+
     public static async Task LoadData()
     {
         if (State is not LoadingState.Unloaded)

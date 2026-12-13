@@ -24,6 +24,7 @@ public sealed class Plugin : IDalamudPlugin
 {
     public const string PluginName = "ChatBeacon";
     internal readonly BeaconSocial Social = new();
+    internal readonly BeaconPerformance Performance = new();
 
     [PluginService] public static IPluginLog Log { get; private set; } = null!;
     [PluginService] public static IDalamudPluginInterface Interface { get; private set; } = null!;
@@ -286,6 +287,8 @@ public sealed class Plugin : IDalamudPlugin
 
         FileDialogManager.Draw();
         double totalMs = Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
+        if (Performance.IsCapturing)
+            Performance.Record(drawStart, fontEnd, prepEnd, windowEnd, totalMs);
         long now = Environment.TickCount64;
         if (totalMs >= 100 && (lastSlowDrawReport == 0 || now - lastSlowDrawReport >= 10000))
         {

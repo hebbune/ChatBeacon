@@ -590,6 +590,15 @@ public class Tab
             TrackedMessageIds = new HashSet<Guid>(initialCapacity);
         }
 
+        // Diagnostics only: never wait for a busy history writer or copy messages.
+        internal bool TryGetDiagnosticCount(out int count)
+        {
+            count = 0;
+            if (!LockSlim.Wait(0)) return false;
+            try { count = Messages.Count; return true; }
+            finally { LockSlim.Release(); }
+        }
+
         public void AddPrune(Message message, int max) => TryAddPrune(message, max);
 
         public bool TryAddPrune(Message message, int max)

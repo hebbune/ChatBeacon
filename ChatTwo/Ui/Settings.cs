@@ -58,6 +58,7 @@ public sealed class SettingsWindow : Window
             new Database(Plugin, Mutable),
             new Webinterface(Plugin, Mutable),
             new Miscellaneous(Mutable),
+            new PerformancePage(Plugin),
             new Changelog(Mutable),
             new About()
         ];
@@ -146,14 +147,15 @@ public sealed class SettingsWindow : Window
                 {
                     var name = Tabs[i].Name.Split("###")[0];
                     if (search.Length > 0 && !name.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-                        !(Tabs[i] is BeaconPage beacon && beacon.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase))) continue;
+                        !(Tabs[i] is BeaconPage beacon && beacon.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase)) &&
+                        !(Tabs[i] is PerformancePage && PerformancePage.SearchKeywords.Contains(search, StringComparison.OrdinalIgnoreCase))) continue;
                     string group = i switch
                     {
                         0 => "BEACON",
                         <= 6 => "APPEARANCE",
                         <= 10 => "MESSAGING & ALERTS",
                         <= 17 => "ADVANCED CHAT",
-                        <= 20 => "STORAGE & TOOLS",
+                        <= 21 => "STORAGE & TOOLS",
                         _ => "ABOUT"
                     };
                     if (group != lastGroup)

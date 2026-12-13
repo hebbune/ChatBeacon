@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.31 — Performance diagnostics (isolated development candidate)
+- Add an opt-in 30-second capture using existing UI draw timestamps, with average/peak and phase timings, slow frame counts and no per-sample allocation. Capture continues while Settings is closed and expires automatically; hidden/skipped draws are excluded. Add an on-demand resource snapshot with nonblocking tab message counts, open PM counts, emote entries and encoded byte totals. Encoded bytes are not GPU memory or total plugin RAM. No cache eviction, animation, history, focus or database behavior changes. Based on the unreleased 0.2.30 banner; public feed and main remain untouched. Pending compilation and in-game comparison.
+
 ## 0.2.30 — Screenshot mode indicator (development candidate)
 - Add a single-line, theme-aware Screenshot mode exit banner above the main chat. Draw before sizing either tab layout, adapt the label to narrow widths, and use the same webinterface refresh as the existing context-menu toggle. No UI space or text measurement when screenshot mode is off. Pending compilation and in-game layout testing. Public feed remains on 0.2.29.
 
