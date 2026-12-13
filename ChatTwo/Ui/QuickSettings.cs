@@ -95,6 +95,7 @@ internal sealed class QuickSettings(Configuration config)
     private readonly List<Change> recent = [];
     private int presetIndex = -1;
     private int resetPage = -1;
+    private readonly HashSet<int> expandedTools = new();
     private static readonly string[] LayoutNames = ["Classic", "Stacked", "Messenger"];
     private static readonly string[] PresetNames = ["Recommended", "Social Butterfly", "Raider", "Minimalist", "Discord Enjoyer"];
     private static readonly string[] PresetDescriptions =
@@ -166,12 +167,35 @@ internal sealed class QuickSettings(Configuration config)
         if (option.Key == "ChatStyle")
         {
             int mode = (int)value;
-            ImGui.SetNextItemWidth(Math.Min(190f, ImGui.GetContentRegionAvail().X * .5f));
-            if (ImGui.BeginCombo(option.Label, LayoutNames[Math.Clamp(mode, 0, 2)]))
+            float width = Math.Max(1f, Math.Min(220f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale,
+                ImGui.GetContentRegionAvail().X * .5f));
+            var start = ImGui.GetCursorScreenPos();
+            float height = ImGui.GetFrameHeight();
+            var draw = ImGui.GetWindowDrawList();
+            ImGui.SetNextItemWidth(width);
+            bool open = ImGui.BeginCombo(option.Label, LayoutNames[Math.Clamp(mode, 0, 2)], ImGuiComboFlags.NoArrowButton);
+            if (open)
             {
-                for (int i = 0; i < LayoutNames.Length; i++)
-                    if (ImGui.Selectable(LayoutNames[i], mode == i)) option.Write(config, i);
-                ImGui.EndCombo();
+                try
+                {
+                    for (int i = 0; i < LayoutNames.Length; i++)
+                    {
+                        if (ImGui.Selectable(LayoutNames[i], mode == i)) option.Write(config, i);
+                        if (mode == i) ImGui.SetItemDefaultFocus();
+                    }
+                }
+                finally { ImGui.EndCombo(); }
+            }
+            if (width >= height * 2f)
+            {
+                float d = height * .14f;
+                var center = start + new Vector2(width - height * .5f, height * .5f);
+                var color = ImGui.ColorConvertFloat4ToU32(config.BeaconAccent with { W = .9f });
+                float direction = open ? -1f : 1f;
+                draw.AddLine(center + new Vector2(-d, -d * .5f * direction),
+                    center + new Vector2(0f, d * .5f * direction), color, 1.6f);
+                draw.AddLine(center + new Vector2(0f, d * .5f * direction),
+                    center + new Vector2(d, -d * .5f * direction), color, 1.6f);
             }
         }
         else if (value is bool b)
@@ -218,7 +242,14 @@ internal sealed class QuickSettings(Configuration config)
     {
         var options = Options.Where(o => o.Page == page).ToArray();
         if (options.Length == 0) return;
-        if (!ImGui.CollapsingHeader("Favorites & reset options###quick-tools-" + page)) return;
+        bool expanded = expandedTools.Contains(page);
+        if (SettingsWindow.DrawSettingsRow(config, "quick-tools-" + page, "Favorites & reset options", expanded: expanded))
+        {
+            if (expanded) expandedTools.Remove(page);
+            else expandedTools.Add(page);
+            expanded = !expanded;
+        }
+        if (!expanded) return;
         ImGui.TextWrapped("Star settings to keep them on Quick Setup. Reset affects only the listed options.");
         foreach (var option in options) DrawOption(option);
         if (resetPage != page)
