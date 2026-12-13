@@ -22,6 +22,8 @@ public class Popout : Window, IChatWindow
     private bool privateColorPushed;
     private long lastInputFrame = -2;
     private readonly BeaconPrivateRowCache privateRows = new();
+    private float lastPrivateContentEnd = float.NaN;
+    private float lastPrivateViewportHeight = float.NaN;
 
     internal bool DrewInputInFrame(long frame) => lastInputFrame == frame;
     internal bool CanResumeInput(long frame) =>
@@ -308,7 +310,12 @@ public class Popout : Window, IChatWindow
         ImGui.Spacing();
 
         using var messageFont = Plugin.FontManager.PushMessageFont(true);
-        var follow = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 6f;
+        float scroll = ImGui.GetScrollY();
+        float scrollMax = ImGui.GetScrollMaxY();
+        bool scrollingUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows) &&
+            ImGui.GetIO().MouseWheel > 0f;
+        bool follow = !scrollingUp && scroll >= scrollMax - 6f;
+        bool layoutComplete = false;
         try
         {
             using var messages = Tab.Messages.GetReadOnly(3);
@@ -347,6 +354,7 @@ public class Popout : Window, IChatWindow
                 if (virtualize)
                     privateRows.Remember(message, dummyOffset, ImGui.GetCursorPosY() - rowY);
             }
+            layoutComplete = true;
         }
         catch (ApplicationException)
         {
@@ -356,8 +364,28 @@ public class Popout : Window, IChatWindow
             Plugin.Log.Warning(ex, "Error drawing messenger conversation popout");
         }
 
-        if (follow)
-            ImGui.SetScrollHereY(1f);
+        if (layoutComplete)
+        {
+            // SetScrollHereY targets the last item's rectangle and can oscillate
+            // by a pixel as a narrow child rounds its content and scroll bounds.
+            // Only request a new bottom target when content/viewport geometry
+            // changes or the user is near but not quite at the bottom.
+            float contentEnd = ImGui.GetCursorPosY();
+            float viewportHeight = ImGui.GetWindowHeight();
+            bool changed = !float.IsFinite(lastPrivateContentEnd) ||
+                !float.IsFinite(lastPrivateViewportHeight) ||
+                MathF.Abs(contentEnd - lastPrivateContentEnd) > 1f ||
+                MathF.Abs(viewportHeight - lastPrivateViewportHeight) > 1f;
+            if (follow && (changed || scrollMax - scroll > 1f))
+            {
+                // A finite target past the content end is clamped to the actual
+                // scroll maximum by ImGui on the next frame. Avoid FLT_MAX
+                // (ImGui's unset-target sentinel) and last-item rounding.
+                ImGui.SetScrollY(MathF.Max(scrollMax, contentEnd) + viewportHeight);
+            }
+            lastPrivateContentEnd = contentEnd;
+            lastPrivateViewportHeight = viewportHeight;
+        }
 
         InputHandler.PayloadHandler.Draw();
     }
