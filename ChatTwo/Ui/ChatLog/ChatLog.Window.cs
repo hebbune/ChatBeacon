@@ -48,6 +48,7 @@ public partial class ChatLog : Window, IChatWindow
     public readonly HashSet<Guid> PopOutWindows = [];
     private readonly Dictionary<Guid, Popout> activePopouts = new();
     private Popout? preferredPrivateInput;
+    private (Tab Tab, bool PopOut)? pendingTabWindowChoice;
     internal long InputFocusFrame { get; private set; }
 
     internal void RememberPrivateInput(Popout window)
@@ -1054,7 +1055,7 @@ public partial class ChatLog : Window, IChatWindow
 
             var displayName = PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet() ? "Private tell" : tab.Name;
             using var tabItem = ImRaii.TabItem($"{displayName}{unread}###log-tab-{tabI}", flags);
-            DrawTabContextMenu(tab, tabI);
+            if (!(PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) DrawTabContextMenu(tab, tabI);
 
             if (!tabItem.Success)
                 continue;
@@ -1100,7 +1101,7 @@ public partial class ChatLog : Window, IChatWindow
                 var tabs = Plugin.Config.Tabs;
                 // Snapshot indices, but stop drawing after a context-menu edit changes the list.
                 var entries = tabs.Select((tab, index) => (tab, index)).ToArray();
-                var ordinary = entries.Where(e => !e.tab.PopOut && (!separate || !e.tab.BeaconConversation));
+                var ordinary = entries.Where(e => (!e.tab.PopOut || (!separate && e.tab.BeaconConversation)) && (!separate || !e.tab.BeaconConversation));
                 var conversations = entries.Where(e => separate && e.tab.BeaconConversation).OrderByDescending(e => e.tab.LastActivity).ToArray();
                 bool DrawRow(Tab tab, int tabI, bool conversation)
                 {
@@ -1117,7 +1118,7 @@ public partial class ChatLog : Window, IChatWindow
                     var openMark = conversation && tab.PopOut ? " *" : "";
                     var clicked = ImGui.Selectable($"{displayName}{openMark}{unread}###log-tab-{tabI}", selected);
                     if (selected) BeaconTheme.DrawGlow(Plugin.Config, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-                    if (conversation && !privateMode && ImGui.IsItemHovered()) ImGui.SetTooltip(tab.TellTarget.ToTargetString() + (tab.PopOut ? " | Click to bring window forward" : " | Click to read; right-click to pop out"));
+                    if (conversation && !privateMode && ImGui.IsItemHovered()) ImGui.SetTooltip(tab.TellTarget.ToTargetString() + (tab.PopOut ? " | Click to bring window forward; right-click to dock" : " | Click to read; right-click to pop out"));
                     // Handle explicit clicks before the context menu can change tab indices.
                     if (tab.PopOut)
                     {
@@ -1177,6 +1178,20 @@ public partial class ChatLog : Window, IChatWindow
         var anyChanged = false;
         var tabs = Plugin.Config.Tabs;
 
+        if (tab.BeaconConversation || tab.Channel == InputChannel.Tell)
+        {
+            using (ImRaii.Disabled(!tab.PopOut && !tabs.Any(t => !t.PopOut && !ReferenceEquals(t, tab))))
+            {
+                if (ImGui.Selectable(tab.PopOut ? "Dock in main chat" : "Open as separate PM window"))
+                {
+                    QueueTabWindowChoice(tab, !tab.PopOut);
+                    ImGui.CloseCurrentPopup();
+                    return;
+                }
+            }
+            ImGui.Separator();
+        }
+
         ImGui.SetNextItemWidth(250f * ImGuiHelpers.GlobalScale);
         if (ImGui.InputText("##tab-name", ref tab.Name, 128))
             anyChanged = true;
@@ -1213,19 +1228,66 @@ public partial class ChatLog : Window, IChatWindow
             anyChanged = true;
         }
 
-        ImGui.SameLine();
-        if (ImGuiUtil.IconButton(FontAwesomeIcon.WindowRestore, tooltip: Language.ChatLog_Tabs_PopOut))
+        if (!tab.BeaconConversation && tab.Channel != InputChannel.Tell)
         {
-            tab.PopOut = true;
-            anyChanged = true;
+            ImGui.SameLine();
+            if (ImGuiUtil.IconButton(FontAwesomeIcon.WindowRestore, tooltip: Language.ChatLog_Tabs_PopOut))
+            {
+                QueueTabWindowChoice(tab, true);
+                ImGui.CloseCurrentPopup();
+            }
         }
 
         if (anyChanged)
             Plugin.SaveConfig();
     }
 
+    internal void QueueTabWindowChoice(Tab tab, bool popOut)
+    {
+        pendingTabWindowChoice = (tab, popOut);
+    }
+
+    private void ApplyTabWindowChoice()
+    {
+        if (pendingTabWindowChoice is not { } choice) return;
+        pendingTabWindowChoice = null;
+        var tabs = Plugin.Config.Tabs;
+        var tab = choice.Tab;
+        int index = tabs.IndexOf(tab);
+        if (index < 0 || Plugin.SettingsWindow.IsOpen ||
+            (PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) return;
+        if (choice.PopOut)
+        {
+            int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, tab));
+            if (fallback < 0) return;
+            if (Plugin.LastTab == index) { Plugin.LastTab = fallback; Plugin.WantedTab = fallback; }
+            else if (Plugin.WantedTab == index) Plugin.WantedTab = fallback;
+            tab.PopOut = true;
+            if (tab.BeaconConversation)
+            {
+                tab.BeaconKeepConversationDocked = false;
+                tab.BeaconAutoRevealPending = true;
+                tab.LastActivity = Environment.TickCount64;
+                RevealArchivedPopout(tab.Identifier);
+            }
+        }
+        else
+        {
+            tab.PopOut = false;
+            if (tab.BeaconConversation)
+            {
+                tab.BeaconKeepConversationDocked = true;
+                tab.BeaconAutoRevealPending = false;
+            }
+            ChangeTab(index);
+        }
+        Plugin.SettingsWindow.SyncAutomaticConversation(tab, created: false);
+        Plugin.SaveConfig();
+    }
+
     internal void AddPopOutsToDraw()
     {
+        ApplyTabWindowChoice();
         foreach (var entry in activePopouts.ToArray())
         {
             if (Plugin.Config.Tabs.Any(t => t.PopOut && entry.Value.IsFor(t))) continue;
