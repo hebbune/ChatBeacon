@@ -9,6 +9,7 @@ repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
   - Fix Open tell conversation in the player context menu: open or reveal the dedicated PM window, including when automatic pop-outs are disabled.
   - Reuse saved conversation history without refreshing all chat tabs.
+  - Add explicit pop-out and dock actions to Tell conversation context menus. Manually docked conversations remain in main chat until explicitly reopened.
 accepts_feedback: false
 tags:
   - Social
