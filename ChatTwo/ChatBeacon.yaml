@@ -7,6 +7,7 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
+  - Untested in game: public beta for early feedback. Back up settings and history before updating.
   - Restore message copying from the entire Messenger bubble, including emote images, in main and private chat.
   - Add a read-only text selection menu and draft copy/paste actions.
   - Preserve standard clipboard shortcuts in focused chat inputs and return safely from character filter callbacks.
