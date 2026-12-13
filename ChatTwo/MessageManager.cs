@@ -622,7 +622,7 @@ public class MessageManager : IAsyncDisposable
 
                 // MessageList deduplicates by message ID whether tab distribution
                 // or the live event reaches the conversation first.
-                if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit) && !outgoing) conversation.Unread += 1;
+                if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit) && !outgoing) conversation.NoteUnread();
                 conversation.LastActivity = Environment.TickCount64;
             }
         }
