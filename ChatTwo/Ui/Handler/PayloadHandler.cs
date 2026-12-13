@@ -36,6 +36,7 @@ public sealed class PayloadHandler
     public uint LastHoverCounter;
 
     private const uint PopupSfx = 1;
+    private ulong lastContextClickFrame = ulong.MaxValue;
 
     public PayloadHandler(InputHandler inputHandler)
     {
@@ -171,6 +172,21 @@ public sealed class PayloadHandler
                 WrapperUtil.AddNotification(Language.Context_CopyContentSuccess, NotificationType.Info);
             }
 
+            // Select any substring using native text editing shortcuts, without
+            // introducing selectable widgets into every message row.
+            using (var select = ImRaii.Menu("Select message text"))
+            {
+                if (select.Success)
+                {
+                    string body = StringifyMessage(message);
+                    int bytes = System.Text.Encoding.UTF8.GetByteCount(body) + 1;
+                    ImGui.InputTextMultiline("##select-message", ref body, Math.Max(1, bytes),
+                        new Vector2(340f * ImGuiHelpers.GlobalScale, 100f * ImGuiHelpers.GlobalScale),
+                        ImGuiInputTextFlags.ReadOnly);
+                    ImGui.TextDisabled("Select text, then press Ctrl+C.");
+                }
+            }
+
             using var pushedColor = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int) ImGuiCol.TextDisabled]);
             ImGui.TextUnformatted(message.Code.Type.Name());
         }
@@ -184,10 +200,16 @@ public sealed class PayloadHandler
             return string.Empty;
 
         var chunks = withSender ? message.Sender.Concat(message.Content) : message.Content;
-        return chunks.Where(chunk => chunk is TextChunk)
-            .Cast<TextChunk>()
-            .Select(text => text.Content)
-            .Aggregate(string.Concat);
+        return string.Concat(chunks.OfType<TextChunk>().Select(text =>
+        {
+            var content = text.Content ?? "";
+            if (!PlayerUtil.ScreenshotMode) return content;
+            if (text.Link is PlayerPayload player)
+                return PlayerUtil.HidePlayerInString(content, player.PlayerName, player.World.RowId);
+            return Plugin.PlayerState.IsLoaded
+                ? PlayerUtil.HidePlayerInString(content, Plugin.PlayerState.CharacterName, Plugin.PlayerState.HomeWorld.RowId)
+                : content;
+        }));
     }
 
     public unsafe void Click(Chunk chunk, Payload? payload, ImGuiMouseButton button)
@@ -409,8 +431,18 @@ public sealed class PayloadHandler
 
     private void RightClickPayload(Chunk chunk, Payload? payload)
     {
+        lastContextClickFrame = Plugin.Interface.UiBuilder.FrameCount;
         Popup = (chunk, payload);
         ImGui.OpenPopup(PopupId);
+    }
+
+    // Called only after a right click inside a bubble. A rich chunk which
+    // already handled the click keeps its original item/player/link menu.
+    internal void OpenMessageContext(Message message)
+    {
+        if (lastContextClickFrame == Plugin.Interface.UiBuilder.FrameCount) return;
+        var chunk = new TextChunk(ChunkSource.Content, null, "") { Message = message };
+        RightClickPayload(chunk, null);
     }
 
     private void DrawItemPopup(ItemPayload payload)
