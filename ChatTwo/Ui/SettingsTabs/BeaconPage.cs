@@ -161,7 +161,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
 
     internal string SearchKeywords => page switch
     {
-        1 => "messenger classic stacked density compact roomy sidebar width resize divider scale timestamps labels input length unread tab pulse glow notification highlight",
+        1 => "messenger classic stacked density compact roomy sidebar font size text scaling timestamps labels input length unread tab pulse glow notification highlight",
         2 => "quiet mute ding alert nickname keyword notification friend party tell audio chime",
         3 => "group remember repeat header size font own name world server visibility",
         4 => "hybrid party alliance shout yell say fc linkshell override inline hide own name",
@@ -197,14 +197,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         {
             ImGui.TextDisabled("Choose how chat is arranged and displayed.");
             ImGui.Checkbox("Sidebar tabs", ref c.SidebarTabView);
-            ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize the main chat sidebar directly.");
-            if (c.SidebarTabView)
-            {
-                ImGui.SliderFloat("Main chat sidebar width", ref c.BeaconChatSidebarWidth, 80f, 600f, "%.0f px");
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Reset##chat-sidebar-width")) c.BeaconChatSidebarWidth = 160f;
-                ImGuiUtil.HelpText("Saved logical width. Automatically limited in narrow chat windows so messages remain readable. Save to apply slider changes.");
-            }
+            ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
             ImGui.Checkbox("Highlight unread tabs", ref c.BeaconUnreadTabGlow);
             if (c.BeaconUnreadTabGlow)
             {
