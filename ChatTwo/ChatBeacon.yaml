@@ -7,14 +7,8 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Add optional BetterTTV lookup for unfamiliar explicit emote shortcodes, including XIV Instant Messenger emotes.
-  - Search exact names case-insensitively on a bounded background worker; cache successes and failures for the session.
-  - Keep unknown or unavailable emotes as readable text. Existing emotes, emoji picker and smooth-scrolling renderer are retained.
-  - Add a local PepeLaugh fallback and remote lookup status; pause searches after access-denied or rate-limit responses.
-  - Queue automatic Tell pop-outs independently of ordinary tab delivery and reveal existing private windows on incoming tells without taking keyboard focus.
-  - Expand standard emoji compatibility (1565 matched Messenger names) and add 37 common BetterTTV static fallbacks including GIGACHAD. Optional local import of Messenger's cached emote IDs.
-  - Add 202 further BetterTTV fallback mappings and load the current top-100 catalogue. Include a static 7TV SNIFFA fallback.
-  - Decode WebP emotes off the rendering thread with SkiaSharp, displaying their first frame. In-game tests confirmed PepeLaugh, pepeJAMJAM, SNIFFA and confusedCat render and chat scrolling remains smooth.
+  - Fix Open tell conversation in the player context menu: open or reveal the dedicated PM window, including when automatic pop-outs are disabled.
+  - Reuse saved conversation history without refreshing all chat tabs.
 accepts_feedback: false
 tags:
   - Social
