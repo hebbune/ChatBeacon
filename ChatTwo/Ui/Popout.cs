@@ -350,6 +350,14 @@ public class Popout : Window, IChatWindow
         if (Plugin.Config.BeaconConversationWorlds && !string.IsNullOrWhiteSpace(worldName))
             ImGui.TextDisabled(worldName);
         ImGui.EndGroup();
+        using (var menu = ImRaii.ContextPopupItem("##private-window-mode"))
+        {
+            if (menu.Success && ImGui.Selectable("Dock in main chat"))
+            {
+                Plugin.ChatLog.QueueTabWindowChoice(Tab, false);
+                ImGui.CloseCurrentPopup();
+            }
+        }
         ImGui.SetCursorPosX(0f);
     }
 
