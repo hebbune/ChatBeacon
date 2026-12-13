@@ -467,9 +467,8 @@ public class MessageManager : IAsyncDisposable
             while (LiveTellPopouts.TryDequeue(out _)) { }
             return;
         }
-        // The settings editor owns a cloned tab list. Do not mutate the live list
-        // until the editor closes, or its Save action could discard a new tab.
-        if (Plugin.SettingsWindow.IsOpen) return;
+        // Synchronize automatic conversation changes into the open settings
+        // editor instead of delaying live tells until the editor closes.
         if (Plugin.ObjectTable.LocalPlayer is not { } self) return;
         var receiver = Plugin.PlayerState.ContentId;
         if (receiver == 0) return;
@@ -514,6 +513,7 @@ public class MessageManager : IAsyncDisposable
                     conversation.BeaconAutoRevealPending = room;
                     Plugin.Log.Debug("ChatBeacon: New live tell conversation created; outgoing: {Outgoing}; automatic window requested: {Room}", outgoing, room);
                     tabs.Add(conversation);
+                    Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created: true);
                     changed = true;
                 }
                 else if (!conversation.PopOut && room && (outgoing || Plugin.Config.BeaconReopenTellPopouts))
@@ -529,6 +529,7 @@ public class MessageManager : IAsyncDisposable
                         conversation.PopOut = true;
                         conversation.BeaconAutoRevealPending = true;
                         Plugin.Log.Debug("ChatBeacon: Live tell requested reopening a private window; outgoing: {Outgoing}", outgoing);
+                        Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created: false);
                         changed = true;
                     }
                 }

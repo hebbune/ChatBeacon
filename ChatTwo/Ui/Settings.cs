@@ -95,6 +95,22 @@ public sealed class SettingsWindow : Window
         if (IsOpen) Mutable.CanMove = canMove;
     }
 
+    // Invoked on the UI thread before drawing windows. Preserve unrelated
+    // unsaved settings, including tab edits and ordering.
+    internal void SyncAutomaticConversation(Tab live, bool created)
+    {
+        if (!IsOpen || !live.BeaconConversation || !Plugin.Config.Tabs.Contains(live)) return;
+        var editable = Mutable.Tabs.FirstOrDefault(t => t.Identifier == live.Identifier);
+        if (editable == null)
+        {
+            // Existing tabs removed explicitly in the editor stay removed.
+            if (created) Mutable.Tabs.Add(live.Clone());
+            return;
+        }
+        editable.PopOut = live.PopOut;
+        if (live.PopOut) editable.SupportsInput = live.SupportsInput;
+    }
+
     public override void Draw()
     {
         if (ImGui.IsWindowAppearing())

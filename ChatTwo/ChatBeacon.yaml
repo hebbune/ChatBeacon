@@ -12,6 +12,7 @@ changelog: |-
   - Optional automatic opening and reopening of PM windows when sending a Tell, independent of incoming Tell settings.
   - Find conversations can explicitly include other local characters' saved Tell history in separate read-only threads; live replies remain character-specific.
   - Automatically show a wrapped, bounded draft preview for long PMs, with an optional setting and a full-draft hover tooltip. Keep the existing composer and send behavior.
+  - Incoming and outgoing automatic Tell windows no longer wait for Settings to close. Keep new and reopened conversations synchronized with the settings editor.
 accepts_feedback: false
 tags:
   - Social
