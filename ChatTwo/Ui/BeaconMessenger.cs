@@ -107,7 +107,7 @@ internal sealed class BeaconMessenger
         bool movedToTop = page.LastScroll > EdgeTolerance && atTop;
         bool movedToBottom = page.LastScroll < page.LastMax - EdgeTolerance && atBottom;
         bool restoring = page.AnchorId.HasValue;
-        bool follow = !page.Initialized || switchedTab || (atBottom && wheel >= 0f);
+        bool follow = !page.Initialized || switchedTab || (atBottom && wheel <= 0f);
         try
         {
             using var messages = tab.Messages.GetReadOnly(3);
