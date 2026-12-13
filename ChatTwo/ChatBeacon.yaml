@@ -12,6 +12,7 @@ changelog: |-
   - The indicator disappears when disabled; the original context-menu toggle remains available.
   - Add a read-only Performance settings page with opt-in 30-second draw timing captures and on-demand cache counts.
   - No changes to history limits, emote loading, texture lifetimes, or message routing.
+  - Test a 200 ms quiet period for message timestamp tooltips after mouse-wheel input in Messenger and dedicated PM windows. Preserve original scrolling, wrapping, links and message layout.
 accepts_feedback: false
 tags:
   - Social

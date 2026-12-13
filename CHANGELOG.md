@@ -1,6 +1,7 @@
 # ChatBeacon changelog
 
 ## 0.2.31 — Performance diagnostics (isolated development candidate)
+- Scroll-stability branch starts from diagnostics-only commit 59d286c, which the user confirmed has a smooth All tab and minor pre-existing Tell/PM wheel stutter. Suppress bubble timestamp tooltips in the scrolled pane until 200 ms after the last wheel input; perform link eligibility scans only when the pointer is over a candidate bubble. No experimental culling, allocation changes, cached heights or scroll-target changes. Link and emote tooltips remain unchanged. Hypothesis only; pending compilation and same-condition scrolling verification.
 - Add an opt-in 30-second capture using existing UI draw timestamps, with average/peak and phase timings, slow frame counts and no per-sample allocation. Capture continues while Settings is closed and expires automatically; hidden/skipped draws are excluded. Add an on-demand resource snapshot with nonblocking tab message counts, open PM counts, emote entries and encoded byte totals. Encoded bytes are not GPU memory or total plugin RAM. No cache eviction, animation, history, focus or database behavior changes. Based on the unreleased 0.2.30 banner; public feed and main remain untouched. Pending compilation and in-game comparison.
 
 ## 0.2.30 — Screenshot mode indicator (development candidate)

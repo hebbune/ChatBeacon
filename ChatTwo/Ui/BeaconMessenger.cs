@@ -28,6 +28,7 @@ internal sealed class BeaconMessenger
         public float LastScroll;
         public float LastMax;
         public bool Settling;
+        public long TimestampTooltipResumeAt;
     }
     private readonly Dictionary<Guid, HistoryPage> historyPages = new();
 
@@ -104,6 +105,9 @@ internal sealed class BeaconMessenger
         bool atBottom = scroll >= maxScroll - EdgeTolerance;
         bool hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows);
         float wheel = hovered ? ImGui.GetIO().MouseWheel : 0f;
+        long now = Environment.TickCount64;
+        if (wheel != 0f) page.TimestampTooltipResumeAt = now + 200;
+        bool allowTimestampTooltip = now >= page.TimestampTooltipResumeAt;
         bool movedToTop = page.LastScroll > EdgeTolerance && atTop;
         bool movedToBottom = page.LastScroll < page.LastMax - EdgeTolerance && atBottom;
         bool restoring = page.AnchorId.HasValue;
@@ -232,7 +236,7 @@ internal sealed class BeaconMessenger
                     bool hideOwn = hybrid && c.BeaconHybridHideOwnName && outgoing &&
                         message.Code.Type is not (ChatType.TellOutgoing or ChatType.TellIncoming);
                     DrawBubble(plugin, tab, message, chunks, handler, outgoing, rowCompact, showChannel, inlineTime,
-                        !grouped && !hideOwn, namesAbove, hybrid);
+                        !grouped && !hideOwn, namesAbove, hybrid, allowTimestampTooltip);
                     var nextRun = new SenderRun(identity, channelKey, message.Date, grouped ? run.HeaderAt : message.Date);
                     if (outgoing) outgoingRun = nextRun;
                     else incomingRun = nextRun;
@@ -406,7 +410,7 @@ internal sealed class BeaconMessenger
 
     private static void DrawBubble(Plugin plugin, Tab tab, Message message, ChunkHandler chunks,
         PayloadHandler handler, bool outgoing, bool compact, bool showChannel, string? inlineTime, bool showSender,
-        bool namesAbove, bool hybrid)
+        bool namesAbove, bool hybrid, bool allowTimestampTooltip)
     {
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
@@ -584,9 +588,12 @@ internal sealed class BeaconMessenger
                 ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
         }
         finally { draw.ChannelsMerge(); }
-        if (tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
-            (sender.Count == 0 || sender.All(c => c.Link == null)) && ImGui.IsWindowHovered() &&
-            ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
+        // While the wheel moves messages under the cursor, avoid repeatedly
+        // creating timestamp tooltips. Keep link interactions and layout intact.
+        if (allowTimestampTooltip && tab.DisplayTimestamp && ImGui.IsWindowHovered() &&
+            ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)) &&
+            message.Content.All(c => c.Link == null) &&
+            (sender.Count == 0 || sender.All(c => c.Link == null)))
             ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));
         ImGui.SetCursorScreenPos(new Vector2(row.X, bottom + (compact ? 2f : 4f)));
         // Register the row's end without adding another normal item-spacing gap.
