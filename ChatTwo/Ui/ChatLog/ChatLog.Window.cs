@@ -1228,12 +1228,15 @@ public partial class ChatLog : Window, IChatWindow
             anyChanged = true;
         }
 
-        if (!tab.BeaconConversation && tab.Channel != InputChannel.Tell)
+        // Keep the original fourth icon for every tab, including Tell tabs.
+        // Both this shortcut and the text action use the same deferred switch.
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!tab.PopOut && !tabs.Any(t => !t.PopOut && !ReferenceEquals(t, tab))))
         {
-            ImGui.SameLine();
-            if (ImGuiUtil.IconButton(FontAwesomeIcon.WindowRestore, tooltip: Language.ChatLog_Tabs_PopOut))
+            if (ImGuiUtil.IconButton(FontAwesomeIcon.WindowRestore,
+                    tooltip: tab.PopOut ? "Dock in main chat" : Language.ChatLog_Tabs_PopOut))
             {
-                QueueTabWindowChoice(tab, true);
+                QueueTabWindowChoice(tab, !tab.PopOut);
                 ImGui.CloseCurrentPopup();
             }
         }
