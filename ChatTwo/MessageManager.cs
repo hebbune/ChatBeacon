@@ -420,7 +420,6 @@ public class MessageManager : IAsyncDisposable
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
             Sheets.IsInForay() || receiver == 0 || Plugin.PlayerState.ContentId != receiver)
             return "The current character or game state changed. Reopen the archive.";
-        if (Plugin.SettingsWindow.IsOpen) return "Close settings before opening a conversation.";
         if (string.IsNullOrWhiteSpace(name) || !Sheets.WorldSheet.TryGetRow(worldId, out var world) || !world.IsPublic)
             return "This saved character's world is no longer available for replies.";
 
@@ -429,6 +428,7 @@ public class MessageManager : IAsyncDisposable
             var tabs = Plugin.Config.Tabs;
             var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
                 t.TellTarget.World == worldId && string.Equals(t.TellTarget.Name, name, StringComparison.OrdinalIgnoreCase));
+            bool created = conversation == null;
             if (conversation == null)
             {
                 if (tabs.Count(t => t.BeaconConversation) >= 200)
@@ -449,6 +449,7 @@ public class MessageManager : IAsyncDisposable
             conversation.Messages.AddSortPrune(history.Where(m => m.Receiver == receiver && conversation.Matches(m)), MessageDisplayLimit);
             conversation.LastActivity = Environment.TickCount64;
             conversation.Unread = 0;
+            Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created);
             if (conversation.PopOut)
                 Plugin.ChatLog.RevealArchivedPopout(conversation.Identifier);
             else
