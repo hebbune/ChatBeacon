@@ -77,6 +77,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconInlineLayoutMigrated;
     public bool BeaconAutoTellPopouts = true;
     public bool BeaconAutoOutgoingTellPopouts = false;
+    public bool BeaconLongPrivateDraftPreview = true;
     public bool BeaconReopenTellPopouts = true;
     public int BeaconMaxTellPopouts = 12;
     public bool BeaconFriends = true;
@@ -250,6 +251,7 @@ public class Configuration : IPluginConfiguration
         BeaconInlineLayoutMigrated = other.BeaconInlineLayoutMigrated;
         BeaconAutoTellPopouts = other.BeaconAutoTellPopouts;
         BeaconAutoOutgoingTellPopouts = other.BeaconAutoOutgoingTellPopouts;
+        BeaconLongPrivateDraftPreview = other.BeaconLongPrivateDraftPreview;
         BeaconReopenTellPopouts = other.BeaconReopenTellPopouts;
         BeaconMaxTellPopouts = Math.Clamp(other.BeaconMaxTellPopouts, 1, 20);
         BeaconFriends = other.BeaconFriends;

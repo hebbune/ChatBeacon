@@ -185,6 +185,38 @@ public class Popout : Window, IChatWindow
             ? Plugin.ChatLog.GetRemainingHeightForMessageLog(false)
             : ImGui.GetContentRegionAvail().Y;
 
+        // Measure only this window's own nonempty draft, before laying out
+        // history. The preview is read-only and never changes input focus.
+        float draftPreviewHeight = 0f;
+        bool fullDraftTooltip = false;
+        string draftPreview = InputHandler.ChatInput;
+        if (Tab.BeaconConversation && Tab.SupportsInput && !Tab.InputDisabled &&
+            Plugin.Config.BeaconLongPrivateDraftPreview && draftPreview.Length > 0)
+        {
+            var style = ImGui.GetStyle();
+            float width = ImGui.GetContentRegionAvail().X;
+            float buttonSpace = ImGuiUtil.CalcIconButtonSize().X + style.ItemSpacing.X;
+            float availableInput = width - buttonSpace;
+            if (availableInput > buttonSpace + 32f) availableInput -= buttonSpace;
+            availableInput = MathF.Max(1f, availableInput - 2f * style.FramePadding.X);
+            if (ImGui.CalcTextSize(draftPreview).X > availableInput)
+            {
+                fullDraftTooltip = true;
+                // Leave at least two history rows. Very small windows use the
+                // full-draft hover tooltip instead of squeezing out history.
+                float wrapWidth = MathF.Max(1f, width - 2f * style.WindowPadding.X - style.ScrollbarSize - 4f);
+                float wanted = ImGui.CalcTextSize(draftPreview, false, wrapWidth).Y +
+                    ImGui.GetTextLineHeightWithSpacing() + 2f * style.WindowPadding.Y + 2f * style.ItemSpacing.Y;
+                float cap = MathF.Min(remainingHeight * .45f,
+                    remainingHeight - 2f * ImGui.GetTextLineHeightWithSpacing() - style.ItemSpacing.Y);
+                if (cap >= ImGui.GetTextLineHeightWithSpacing() * 2f)
+                {
+                    draftPreviewHeight = MathF.Min(wanted, cap);
+                    remainingHeight -= draftPreviewHeight + style.ItemSpacing.Y;
+                }
+            }
+        }
+
         if (Tab.BeaconConversation && Plugin.Config.BeaconMessengerPrivateLayout)
             DrawMessengerConversationLog(remainingHeight);
         else
@@ -192,6 +224,20 @@ public class Popout : Window, IChatWindow
 
         if (!Tab.SupportsInput)
             return;
+
+        if (draftPreviewHeight > 0f)
+        {
+            // A bounded scrollable region above the composer; the original
+            // single-line input remains the only editable/sendable field.
+            using var previewBg = ImRaii.PushColor(ImGuiCol.ChildBg, Plugin.Config.BeaconControlColor with { W = .65f }, Plugin.Config.BeaconThemeEnabled);
+            using var preview = ImRaii.Child("##cb-long-private-draft", new Vector2(-1, draftPreviewHeight));
+            if (preview.Success)
+            {
+                ImGui.TextDisabled("Draft preview");
+                using var wrap = ImRaii.TextWrapPos(0f);
+                ImGui.TextUnformatted(draftPreview);
+            }
+        }
 
         // This tab has a fixed channel, so we force this channel to be always set as current
         if (Tab.Channel is not null)
@@ -222,7 +268,7 @@ public class Popout : Window, IChatWindow
         var available = ImGui.GetContentRegionAvail().X;
         var pickerWidth = ImGuiUtil.CalcIconButtonSize().X + ImGui.GetStyle().ItemSpacing.X;
         bool showEmoji = !Tab.InputDisabled && available > pickerWidth + 32f;
-        InputHandler.DrawInputArea(Tab, available - (showEmoji ? pickerWidth : 0f), ref tellSpecial);
+        InputHandler.DrawInputArea(Tab, available - (showEmoji ? pickerWidth : 0f), ref tellSpecial, fullDraftTooltip);
         if (showEmoji)
         {
             ImGui.SameLine();

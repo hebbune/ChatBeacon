@@ -61,7 +61,7 @@ public class InputHandler
         AutoCompleteHandler = new AutoCompleteHandler(this);
     }
 
-    public void DrawInputArea(Tab activeTab, float inputWidth, ref bool tellSpecial)
+    public void DrawInputArea(Tab activeTab, float inputWidth, ref bool tellSpecial, bool fullDraftTooltip = false)
     {
         var inputType = activeTab.CurrentChannel.UseTempChannel
             ? activeTab.CurrentChannel.TempChannel.ToChatType()
@@ -114,8 +114,18 @@ public class InputHandler
                     Plugin.ChatLog.PreferMainInput();
             }
 
-            var tooltipDraw = Plugin.Config.PreviewPosition is PreviewPosition.Tooltip && Plugin.InputPreview.IsDrawable;
-            if (tooltipDraw && ImGui.IsItemHovered())
+            // The inherited rich preview belongs to the main input handler,
+            // so never show its text when hovering a different PM's input.
+            var tooltipDraw = MainWindow is not Popout &&
+                Plugin.Config.PreviewPosition is PreviewPosition.Tooltip && Plugin.InputPreview.IsDrawable;
+            if (fullDraftTooltip && ChatInput.Length > 0 && ImGui.IsItemHovered())
+            {
+                using var tooltip = ImRaii.Tooltip();
+                ImGui.TextDisabled("Full draft (not sent)");
+                using var wrap = ImRaii.TextWrapPos(ImGui.GetCursorPosX() + 420f * ImGuiHelpers.GlobalScale);
+                ImGui.TextUnformatted(ChatInput);
+            }
+            else if (tooltipDraw && ImGui.IsItemHovered())
             {
                 ImGui.SetNextWindowSize(new Vector2(500 * ImGuiHelpers.GlobalScale, -1));
                 using var tooltip = ImRaii.Tooltip();

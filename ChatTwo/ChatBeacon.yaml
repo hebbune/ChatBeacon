@@ -11,6 +11,7 @@ changelog: |-
   - Users can opt in under Friend & sync tags. Existing saved preferences and native friend hearts remain unchanged.
   - Optional automatic opening and reopening of PM windows when sending a Tell, independent of incoming Tell settings.
   - Find conversations can explicitly include other local characters' saved Tell history in separate read-only threads; live replies remain character-specific.
+  - Automatically show a wrapped, bounded draft preview for long PMs, with an optional setting and a full-draft hover tooltip. Keep the existing composer and send behavior.
 accepts_feedback: false
 tags:
   - Social
