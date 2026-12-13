@@ -95,6 +95,8 @@ public class ChunkHandler
                 else
                     ImGui.Dummy(emoteSize);
 
+                if (handler != null && ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                    handler.Click(chunk, null, ImGuiMouseButton.Right);
                 if (ImGui.IsItemHovered())
                     ImGuiUtil.Tooltip(emotePayload.Code.StartsWith(BeaconEmoji.LookupPrefix, StringComparison.Ordinal)
                         ? emotePayload.Code[BeaconEmoji.LookupPrefix.Length..] : emotePayload.Code);
