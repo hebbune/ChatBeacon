@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.33.0",
+        "AssemblyVersion":  "0.2.34.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Fix Open tell conversation in the player context menu: open or reveal the dedicated PM window, including when automatic pop-outs are disabled.\n- Reuse saved conversation history without refreshing all chat tabs.\n- Add explicit pop-out and dock actions to Tell conversation context menus. Manually docked conversations remain in main chat until explicitly reopened.",
+        "Changelog":  "- Untested in game: public beta for early feedback. Back up settings and history before updating.\n- Restore message copying from the entire Messenger bubble, including emote images, in main and private chat.\n- Add a read-only text selection menu and draft copy/paste actions.\n- Preserve standard clipboard shortcuts in focused chat inputs and return safely from character filter callbacks.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.33.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.33.0/ChatBeacon.zip",
-        "LastUpdate":  "1797177439"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.34.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.34.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.34.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.34.0/ChatBeacon.zip",
+        "LastUpdate":  "1797179336"
     }
 ]
