@@ -7,9 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Replace Messenger history navigation buttons with automatic scroll-based history paging.
-  - Keep a maximum of 200 rendered messages per page, with overlapping pages and message-based scroll restoration.
-  - Existing history limits, private PM layout and saved chat data are unchanged.
+  - Add a quick lock/unlock icon beside the main chat settings button.
+  - Reuse the existing Allow moving chat preference, save changes immediately and keep the settings editor synchronized.
+  - Resizing, message input and individual pop-out movement settings remain independent.
 accepts_feedback: false
 tags:
   - Social

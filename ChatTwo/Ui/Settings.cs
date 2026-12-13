@@ -88,6 +88,13 @@ public sealed class SettingsWindow : Window
         Mutable.UpdateFrom(Plugin.Config, false);
     }
 
+    // A quick toggle can be used while the settings editor is open.
+    // Update only this field so saving cannot undo it or discard other edits.
+    internal void SyncChatMovement(bool canMove)
+    {
+        if (IsOpen) Mutable.CanMove = canMove;
+    }
+
     public override void Draw()
     {
         if (ImGui.IsWindowAppearing())

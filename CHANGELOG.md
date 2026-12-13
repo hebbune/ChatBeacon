@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.26 — Quick position lock (development candidate)
+- Add a lock/unlock button beside the main chat settings button, using the existing movement setting and saving only on clicks. Reserve space in the input toolbar and synchronize the open settings editor. Resizing and individual pop-out movement remain independent. Pending compilation and in-game testing. Public feed remains on 0.2.25.
+
 ## 0.2.25 — Scrollable Messenger history (development candidate)
 - Replace Older messages, Newer and Latest controls with scroll-triggered paging in ordinary Messenger and Hybrid tabs/pop-outs. Use overlapping 200-message pages with a 100-message step, pinned message IDs for older pages, and restore the boundary row's viewport offset after rendering. Existing history limits and the dedicated PM renderer are unchanged. Pending compilation and in-game scroll, live-message and FPS testing. Public feed stays on 0.2.24 until separately packaged and published.
 

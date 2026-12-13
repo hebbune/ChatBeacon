@@ -511,7 +511,7 @@ public partial class ChatLog : Window, IChatWindow
 
         var buttonWidth = ImGuiUtil.CalcIconButtonSize().X;
         var showNovice = Plugin.Config.ShowNoviceNetwork && GameFunctions.GameFunctions.IsMentor();
-        var buttonsRight = 1 + (showNovice ? 1 : 0) + (Plugin.Config.ShowHideButton ? 1 : 0);
+        var buttonsRight = 2 + (showNovice ? 1 : 0) + (Plugin.Config.ShowHideButton ? 1 : 0);
         var showEmoji = !activeTab.InputDisabled &&
             ImGui.GetContentRegionAvail().X > (buttonWidth + ImGui.GetStyle().ItemSpacing.X) * (buttonsRight + 1) + 32f;
         if (showEmoji) buttonsRight++;
@@ -525,6 +525,18 @@ public partial class ChatLog : Window, IChatWindow
             InputHandler.EmojiPicker.DrawButton(InputHandler, activeTab);
             ImGui.SameLine();
         }
+        // Reuse the existing movement setting so the quick control and
+        // settings page cannot disagree. Resizing remains independent.
+        bool canMove = Plugin.Config.CanMove;
+        if (ImGuiUtil.IconButton(canMove ? FontAwesomeIcon.Unlock : FontAwesomeIcon.Lock,
+            id: "main-chat-position-lock",
+            tooltip: canMove ? "Lock chat position" : "Unlock chat position"))
+        {
+            Plugin.Config.CanMove = !canMove;
+            Plugin.SettingsWindow.SyncChatMovement(!canMove);
+            Plugin.SaveConfig();
+        }
+        ImGui.SameLine();
         if (ImGuiUtil.IconButton(FontAwesomeIcon.Cog))
             Plugin.SettingsWindow.Toggle();
 
