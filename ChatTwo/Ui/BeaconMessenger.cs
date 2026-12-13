@@ -52,9 +52,8 @@ internal sealed class BeaconMessenger
         ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, bottom);
 
     // Center within the message pane, not the whole window (which includes the sidebar).
-    internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact)
+    internal static void DrawTimeDivider(DateTimeOffset localTime, bool includeDate, bool includeTime, bool compact, bool reduceAllocations = false)
     {
-        bool reduceAllocations = Plugin.Performance.ReduceBubbleAllocations;
         var day = reduceAllocations && !includeDate ? "" : localTime.Date == DateTime.Today ? "Today" :
             localTime.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : localTime.ToString("d");
         var time = reduceAllocations && includeDate && !includeTime ? "" :
@@ -196,9 +195,9 @@ internal sealed class BeaconMessenger
                     if (compact && c.BeaconInlineMessengerTimes)
                     {
                         inlineTime = stamp;
-                        if (showDate) DrawTimeDivider(time, true, false, true);
+                        if (showDate) DrawTimeDivider(time, true, false, true, plugin.Performance.ReduceBubbleAllocations);
                     }
-                    else DrawTimeDivider(time, showDate, true, compact);
+                    else DrawTimeDivider(time, showDate, true, compact, plugin.Performance.ReduceBubbleAllocations);
                     lastTime = message.Date;
                 }
 

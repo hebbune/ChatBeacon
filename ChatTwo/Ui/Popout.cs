@@ -413,7 +413,7 @@ public class Popout : Window, IChatWindow
 
     private void DrawCenteredTimestamp(DateTimeOffset localTime, bool includeDate)
     {
-        BeaconMessenger.DrawTimeDivider(localTime, includeDate, true, false);
+        BeaconMessenger.DrawTimeDivider(localTime, includeDate, true, false, Plugin.Performance.ReduceBubbleAllocations);
     }
 
     private float DrawBubbleMessage(Message message, bool outgoing)
