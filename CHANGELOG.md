@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.33 — Manual tell window fix (testing)
+- Queue explicit player-context-menu tell requests until the next UI frame. Open or reveal the dedicated conversation independently of automatic pop-out settings, reuse existing tabs case-insensitively, preserve one main tab, and restore saved history lazily. Pending in-game verification.
+
 ## 0.2.32 — Cross-plugin emote compatibility (development candidate)
 - Expand regular shortcode coverage using 1565 matched XIV Messenger filenames (Unicode metadata from iamcal/emoji-data and github/gemoji; verified against Twemoji v14.0.2 PNG paths). Existing meanings take precedence. Add 37 common static BetterTTV ID fallbacks including GIGACHAD; use documented explicit CDN file extensions. Local catalogue survives failure of the global request. Add explicit asynchronous local Messenger cache import, writing only validated name/ID/type data to MessengerEmoteCatalog.json for next reload. No other plugin required for bundled entries; arbitrary unknown BTTV codes still depend on upstream search or imported mappings. Not full coverage of all 1712 bundled Messenger images or its changing user-specific BTTV library. Runtime testing pending.
 - Address reports of PM windows not appearing until the Tell tab is selected. Publish live Tell events before ordinary tab distribution and web-interface forwarding, after persistence and character checks. Existing open private windows receive a one-shot non-focusing visual reveal on eligible incoming Tells. Retain deduplication, recipient validation, privacy/hide rules, reopen preference and limits. Pending runtime verification; exact cause of the reported symptom is not established.
