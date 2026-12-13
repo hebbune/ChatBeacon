@@ -40,6 +40,8 @@ public class MessageManager : IAsyncDisposable
     private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
     // The worker publishes live tells only; history loading never opens windows.
     private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
+    // Explicit menu actions are consumed before windows draw, even if auto pop-outs are disabled.
+    private (ulong Receiver, string Name, uint World)? manualTellRequest;
     private readonly object AutoTellTabLock = new();
     // UI-thread bookkeeping only; readers have separate, read-only SQLite connections.
     private sealed class ConversationLoad(ulong receiver, string name, uint world)
@@ -143,6 +145,7 @@ public class MessageManager : IAsyncDisposable
         DrainPendingSync();
         LastContentId = 0;
         while (LiveTellPopouts.TryDequeue(out _)) { }
+        manualTellRequest = null;
         conversationLoads.Clear();
     }
 
@@ -460,10 +463,81 @@ public class MessageManager : IAsyncDisposable
         lock (AutoTellTabLock) return Plugin.Config.Tabs.ToArray();
     }
 
+    // Called from the player popup while a chat window is drawing. Do not
+    // modify tabs or switch windows in the middle of that draw.
+    internal void QueueManualTell(string name, uint world)
+    {
+        manualTellRequest = (Plugin.PlayerState.ContentId, name, world);
+    }
+
+    private void DrainManualTell()
+    {
+        if (manualTellRequest is not { } request) return;
+        manualTellRequest = null;
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
+            Sheets.IsInForay() || Plugin.SettingsWindow.IsOpen || request.Receiver == 0 ||
+            Plugin.PlayerState.ContentId != request.Receiver || string.IsNullOrWhiteSpace(request.Name) ||
+            !Sheets.WorldSheet.TryGetRow(request.World, out var world) || !world.IsPublic)
+            return;
+
+        lock (AutoTellTabLock)
+        {
+            var tabs = Plugin.Config.Tabs;
+            var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
+                t.TellTarget.World == request.World &&
+                string.Equals(t.TellTarget.Name, request.Name, StringComparison.OrdinalIgnoreCase));
+            if (conversation == null)
+            {
+                if (tabs.Count(t => t.BeaconConversation) >= 200)
+                {
+                    WrapperUtil.AddNotification("Conversation list is full. Remove an old conversation tab first; saved history is retained.", NotificationType.Error);
+                    return;
+                }
+                conversation = TabsUtil.VanillaTellExclusive;
+                conversation.Name = request.Name + " @ " + world.Name.ExtractText();
+                conversation.BeaconConversation = true;
+                conversation.AllSenderMessages = false;
+                conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(request.Name, request.World, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
+                conversation.SupportsInput = true;
+                conversation.UnhideOnActivity = true;
+                conversation.IndependentHide = true;
+                conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
+                conversation.HideInBattle = Plugin.Config.HideInBattle;
+                tabs.Add(conversation);
+            }
+
+            conversation.LastActivity = Environment.TickCount64;
+            conversation.SupportsInput = true;
+            if (!conversation.PopOut)
+            {
+                // Explicit opens do not consume the automatic-open preference.
+                // Preserve at least one tab in the main chat.
+                int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, conversation));
+                int index = tabs.IndexOf(conversation);
+                if (fallback < 0)
+                {
+                    Plugin.ChatLog.ChangeTab(index);
+                    Plugin.SaveConfig();
+                    return;
+                }
+                if (Plugin.LastTab == index) { Plugin.LastTab = fallback; Plugin.WantedTab = fallback; }
+                else if (Plugin.WantedTab == index) Plugin.WantedTab = fallback;
+                conversation.PopOut = true;
+            }
+            // Existing windows are revealed immediately; newly registered
+            // windows consume the same pending reveal flag on their first draw.
+            conversation.BeaconAutoRevealPending = true;
+            Plugin.ChatLog.RevealArchivedPopout(conversation.Identifier);
+        }
+        // History is restored lazily by EnsureConversationHistory on display.
+        Plugin.SaveConfig();
+    }
+
     // Called from Plugin.Draw before WindowSystem.Draw. All tab/window changes stay
     // on the UI thread, never inside the background message processing loop.
     internal void DrainTellPopouts()
     {
+        DrainManualTell();
         foreach (var tab in conversationLoads.Keys.ToArray())
             if (!Plugin.Config.Tabs.Contains(tab)) conversationLoads.Remove(tab);
         if ((!Plugin.Config.BeaconAutoTellPopouts && !Plugin.Config.BeaconAutoOutgoingTellPopouts && !Plugin.Config.BeaconConversationList) || !Plugin.ClientState.IsLoggedIn ||
