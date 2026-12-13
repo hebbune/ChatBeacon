@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.23.0",
+        "AssemblyVersion":  "0.2.24.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Optional Messenger layout for all chat channels and ordinary pop-outs.\n- Incoming/outgoing bubble colors and adjustable corner roundness.\n- Paged bubble history, compact system messages, centered date/time dividers and adjustable Messenger density.\n- Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.\n- Separate ordinary message text and name colors, with optional individual character colors.\n- Explicit :emote: syntax, regular static emoji, native game symbols and compact searchable smiley picker in chat and PMs.\n- Choose any of the three built-in chimes for every alert or personal tell sound.\n- Message length indicator below chat and PM input, with near-limit warnings.\n- Independent notification sounds for player chat channels, including individual linkshells, alliance, FC and party.\n- Restore saved private conversations on open/reopen independently of the general chat history limit.\n- Sender names above bubbles, consecutive message grouping and refined alignment.\n- Independent own/other world display controls for existing and new messages.\n- Game symbols open first in a width-aligned eight-column emoji picker.\n- Correct outgoing group-chat alignment and hover-only bubble highlights.\n- Named Tell recipients in the main chat input and safer channel selection.\n- Graceful missing-emote fallback and slow UI frame diagnostics.\n- Per-channel Hybrid layout for busy chats, adjustable smaller sender names and independent sender grouping on each side.\n- Optional own-name hiding in Hybrid (off by default), and world display for linked same-world players.\n- More reliable input channel initialization after reload and standalone channel commands.\n- Reorganized settings into focused, keyword-searchable sidebar pages.\n- Optional Enter-key priority for the last explicitly active private-message window; main chat clicks and channel shortcuts restore main-chat input.",
+        "Changelog":  "- Experimental fix for incoming Tell windows that remain behind other windows or retain a collapsed state.\n- Automatically opened and reopened PM windows are raised once without taking keyboard focus.\n- Added debug diagnostics for conversation creation and window display, without logging message contents.\n- The reported intermittent issue has not yet been reproduced; feedback is welcome.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.23.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.23.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.23.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.23.0/ChatBeacon.zip",
-        "LastUpdate":  "1797119884"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.24.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.24.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.24.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.24.0/ChatBeacon.zip",
+        "LastUpdate":  "1797121674"
     }
 ]
