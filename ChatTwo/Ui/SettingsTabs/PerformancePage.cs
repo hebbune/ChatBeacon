@@ -45,13 +45,13 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         var perf = plugin.Performance;
         ImGui.TextColored(Plugin.Config.BeaconAccent, "UI draw diagnostics");
         ImGui.TextWrapped("Measure ChatBeacon's existing UI draw callback for 30 seconds. Start a capture, close Settings and use chat normally, then return to see the results. Measurements stay local and reset on plugin reload.");
-        bool cache = perf.MeasurementCacheEnabled;
+        bool cull = perf.CullBubblePaint;
         using (ImRaii.Disabled(perf.Running))
         {
-            if (ImGui.Checkbox("Experimental text measurement cache", ref cache))
-                perf.SetMeasurementCache(cache);
+            if (ImGui.Checkbox("Experimental off-screen bubble paint culling", ref cull))
+                perf.SetBubbleCulling(cull);
         }
-        ImGuiUtil.HelpText("Session only; off by default. Enable to benchmark repeated plain-text width measurements in Messenger, Hybrid and PM bubbles. No scroll, wrapping, link or emote rendering changes. Disable to return to the original measurement path.");
+        ImGuiUtil.HelpText("Session only; off by default. Skip painting fully off-screen bubble backgrounds; all rows still use their normal layout and rich text renderer. Disable for the original path.");
         if (perf.Running)
         {
             if (ImGui.Button("Stop capture")) perf.Stop();
@@ -70,7 +70,9 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         if (perf.Samples > 0)
         {
             double n = perf.Samples;
-            ImGui.TextDisabled("Capture mode: " + (perf.CaptureUsesMeasurementCache ? "Experimental cache ON" : "Original measurements"));
+            ImGui.TextDisabled("Capture mode: " + (perf.CaptureUsesCulling ? "Off-screen bubble paint culling ON" : "Original renderer"));
+            if (perf.CaptureUsesCulling)
+                ImGui.TextUnformatted($"Skipped background paints (approx.): {perf.SkippedBubblePaints / n:F1} per draw");
             ImGui.TextColored(Plugin.Config.BeaconAccent, "Average draw: " + Ms(perf.TotalMs / n));
             ImGui.TextUnformatted("Peak draw: " + Ms(perf.PeakMs));
             ImGui.TextUnformatted($"Samples: {perf.Samples:N0}");
@@ -104,6 +106,6 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         else ImGui.TextDisabled("Refresh to inspect current resources.");
 
         ImGuiUtil.HelpText("Messages can appear in multiple tabs, so this is an entry count, not unique messages. Encoded emote bytes exclude decoded textures, object overhead and GPU memory. Open PM flags include temporarily hidden windows. Snapshot values are not continuously refreshed.");
-        ImGui.TextDisabled("Resource diagnostics are read-only. The experimental width cache is session-only.");
+        ImGui.TextDisabled("Resource diagnostics are read-only. Experimental paint culling is session-only.");
     }
 }

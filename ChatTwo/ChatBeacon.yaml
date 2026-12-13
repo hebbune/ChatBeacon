@@ -12,7 +12,7 @@ changelog: |-
   - The indicator disappears when disabled; the original context-menu toggle remains available.
   - Add a read-only Performance settings page with opt-in 30-second draw timing captures and on-demand cache counts.
   - No changes to history limits, emote loading, texture lifetimes, or message routing.
-  - Add a session-only, default-off plain-text width cache experiment for Messenger, Hybrid and PMs. Compare original and cached rendering with the Performance capture.
+  - Replace the unsuccessful width-cache experiment with optional off-screen bubble background paint culling. Preserve row layout, rich text, scrolling and paging; compare using Performance captures.
   - Match diagnostic progress color to the theme.
 accepts_feedback: false
 tags:

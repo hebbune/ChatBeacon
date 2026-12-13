@@ -411,34 +411,14 @@ internal sealed class BeaconMessenger
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
         float padX = MathF.Min(compact ? 7f : 10f, avail * .12f), padY = compact ? 2f : 5f;
-        float Measure(IReadOnlyList<Chunk> parts)
-        {
-            if (!plugin.Performance.MeasurementCacheEnabled)
-                return parts.Sum(part =>
-                    part is IconChunk icon ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
-                        ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f) :
-                    part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
-                        ? ImGui.CalcTextSize("W").X * 1.5f
-                        : ImGui.CalcTextSize(part.StringValue()).X);
-            // Preserve the original accumulation order and measurement rules.
-            double total = 0;
-            for (int i = 0; i < parts.Count; i++)
-            {
-                var part = parts[i];
-                float width = part is IconChunk icon
-                    ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
-                        ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f)
-                    : part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
-                        ? ImGui.CalcTextSize("W").X * 1.5f
-                        : part is TextChunk text && text.Link == null
-                            ? plugin.Performance.MeasurePlain(text, plugin.FontManager.FontRevision)
-                            : ImGui.CalcTextSize(part.StringValue()).X;
-                total += width;
-            }
-            return (float)total;
-        }
+        float Measure(IEnumerable<Chunk> parts) => parts.Sum(part =>
+            part is IconChunk icon ? (IconUtil.GfdFileView.TryGetEntry((uint)icon.Icon, out var iconEntry)
+                ? iconEntry.Width * (ImGui.GetFontSize() / iconEntry.Height) : 0f) :
+            part is TextChunk t && t.Link is EmotePayload emote && BeaconEmoji.CanRender(t, emote.Code)
+                ? ImGui.CalcTextSize("W").X * 1.5f
+                : ImGui.CalcTextSize(part.StringValue()).X);
         float bodyWidth = Measure(message.Content);
-        var label = showChannel || !plugin.Performance.MeasurementCacheEnabled ? message.Code.Type.Name() : "";
+        var label = message.Code.Type.Name();
         var sender = showSender ? DisplaySender(plugin, message, outgoing) : Array.Empty<Chunk>();
         var itemSpacing = ImGui.GetStyle().ItemSpacing;
         float MeasureHeader()
@@ -540,11 +520,15 @@ internal sealed class BeaconMessenger
         float inner = MathF.Max(1f, width - padX * 2);
         float right = top.X + width - padX;
         var draw = ImGui.GetWindowDrawList();
-        draw.ChannelsSplit(2);
+        // A bubble starting entirely below the clip rect cannot contribute
+        // visible background pixels. Keep laying out its rich content.
+        bool cull = plugin.Performance.CullBubblePaint;
+        bool split = !cull || top.Y - 4f < draw.GetClipRectMax().Y;
+        if (split) draw.ChannelsSplit(2);
         float bottom = top.Y + padY * 2 + ImGui.GetTextLineHeight();
         try
         {
-            draw.ChannelsSetCurrent(1);
+            if (split) draw.ChannelsSetCurrent(1);
             ImGui.Indent(offset + padX);
             try
             {
@@ -596,14 +580,18 @@ internal sealed class BeaconMessenger
                 bottom = MathF.Max(bottom, ImGui.GetItemRectMax().Y + padY);
             }
             finally { ImGui.Unindent(offset + padX); }
-            draw.ChannelsSetCurrent(0);
+            if (split) draw.ChannelsSetCurrent(0);
             float rounding = float.IsFinite(Plugin.Config.BeaconBubbleRounding)
                 ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f;
             var end = new Vector2(top.X + width, bottom);
-            draw.AddRectFilled(top, end,
-                ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
+            // Use the actual rendered row bounds with a conservative AA margin.
+            // Nothing about cursor positions, wrapping or message grouping changes.
+            if (!cull || (split && ImGui.IsRectVisible(top - new Vector2(4f), end + new Vector2(4f))))
+                draw.AddRectFilled(top, end,
+                    ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
+            else plugin.Performance.NoteSkippedBubble();
         }
-        finally { draw.ChannelsMerge(); }
+        finally { if (split) draw.ChannelsMerge(); }
         if (tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
             (sender.Count == 0 || sender.All(c => c.Link == null)) && ImGui.IsWindowHovered() &&
             ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))

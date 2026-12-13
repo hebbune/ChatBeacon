@@ -358,23 +358,11 @@ public class Popout : Window, IChatWindow
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
         float padX = MathF.Min(9f, avail * .12f), padY = 5f;
-        float bodyWidth;
-        if (Plugin.Performance.MeasurementCacheEnabled && message.Content.Count == 1 &&
-            message.Content[0] is TextChunk text && text.Link == null &&
-            !string.IsNullOrWhiteSpace(text.Content))
-        {
-            // The original concatenation is identical for a single plain chunk.
-            bodyWidth = Plugin.Performance.MeasurePlain(text, Plugin.FontManager.FontRevision);
-        }
-        else
-        {
-            var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
-            if (string.IsNullOrWhiteSpace(plain)) plain = " ";
-            bodyWidth = ImGui.CalcTextSize(plain).X;
-        }
+        var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
+        if (string.IsNullOrWhiteSpace(plain)) plain = " ";
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .82f));
         float minWidth = MathF.Min(maxWidth, 48f);
-        float width = Math.Clamp(bodyWidth + padX * 2 + 6f, minWidth, maxWidth);
+        float width = Math.Clamp(ImGui.CalcTextSize(plain).X + padX * 2 + 6f, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
         var row = ImGui.GetCursorScreenPos();
         var top = row + new Vector2(offset, 0);
@@ -382,11 +370,15 @@ public class Popout : Window, IChatWindow
         var draw = ImGui.GetWindowDrawList();
         // Render rich content in the foreground channel, then paint the measured
         // background behind it. No guessed line count, invisible button or second wrap pass.
-        draw.ChannelsSplit(2);
+        // A bubble starting entirely below the clip rect cannot contribute
+        // visible background pixels. Keep laying out its rich content.
+        bool cull = Plugin.Performance.CullBubblePaint;
+        bool split = !cull || top.Y - 4f < draw.GetClipRectMax().Y;
+        if (split) draw.ChannelsSplit(2);
         float bottom = top.Y + padY * 2 + ImGui.GetTextLineHeight();
         try
         {
-            draw.ChannelsSetCurrent(1);
+            if (split) draw.ChannelsSetCurrent(1);
             ImGui.Indent(offset + padX);
             try
             {
@@ -403,12 +395,16 @@ public class Popout : Window, IChatWindow
                 bottom = MathF.Max(bottom, ImGui.GetItemRectMax().Y + padY);
             }
             finally { ImGui.Unindent(offset + padX); }
-            draw.ChannelsSetCurrent(0);
+            if (split) draw.ChannelsSetCurrent(0);
             var end = new Vector2(top.X + width, bottom);
-            var color = BeaconMessenger.BubbleColor(Plugin.Config, outgoing, BeaconMessenger.BubbleHovered(top, end));
-            draw.AddRectFilled(top, end, ColourUtil.Vector4ToAbgr(color), float.IsFinite(Plugin.Config.BeaconBubbleRounding) ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f);
+            if (!cull || (split && ImGui.IsRectVisible(top - new Vector2(4f), end + new Vector2(4f))))
+            {
+                var color = BeaconMessenger.BubbleColor(Plugin.Config, outgoing, BeaconMessenger.BubbleHovered(top, end));
+                draw.AddRectFilled(top, end, ColourUtil.Vector4ToAbgr(color), float.IsFinite(Plugin.Config.BeaconBubbleRounding) ? Math.Clamp(Plugin.Config.BeaconBubbleRounding, 0f, 18f) : 8f);
+            }
+            else Plugin.Performance.NoteSkippedBubble();
         }
-        finally { draw.ChannelsMerge(); }
+        finally { if (split) draw.ChannelsMerge(); }
         if (Tab.DisplayTimestamp && message.Content.All(c => c.Link == null) &&
             ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, new Vector2(top.X + width, bottom)))
             ImGuiUtil.Tooltip(message.Date.ToLocalTime().ToString("F"));

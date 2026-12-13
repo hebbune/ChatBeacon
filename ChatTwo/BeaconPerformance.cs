@@ -1,8 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using ChatTwo.Util;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 
 namespace ChatTwo;
 
@@ -24,61 +20,17 @@ internal sealed class BeaconPerformance
     internal long Over16Ms { get; private set; }
     internal long Over100Ms { get; private set; }
 
-    // Session-only experiment; the original measurement path is the default.
-    internal bool MeasurementCacheEnabled { get; private set; }
-    internal bool CaptureUsesMeasurementCache { get; private set; }
-    private sealed class WidthEntry
+    // Session-only, default-off experiment. Never changes row layout.
+    internal bool CullBubblePaint { get; private set; }
+    internal bool CaptureUsesCulling { get; private set; }
+    internal long SkippedBubblePaints { get; private set; }
+    internal void SetBubbleCulling(bool enabled)
     {
-        internal string? Text;
-        internal nint Font;
-        internal int Revision;
-        internal float Size, Scale, Width;
+        if (!Running) CullBubblePaint = enabled;
     }
-    private ConditionalWeakTable<TextChunk, WidthEntry> widths = new();
-    private int widthEntries;
-    internal void SetMeasurementCache(bool enabled)
+    internal void NoteSkippedBubble()
     {
-        if (Running || MeasurementCacheEnabled == enabled) return;
-        MeasurementCacheEnabled = enabled;
-        widths = new();
-        widthEntries = 0;
-    }
-
-    // Cache only plain, unlinked text with an exact font/context match.
-    // Weak keys do not keep chat chunks alive; an explicit bound also limits
-    // overhead for very large retained histories. No persistent chat data.
-    internal unsafe float MeasurePlain(TextChunk chunk, int fontRevision)
-    {
-        string value = chunk.Content;
-        if (!MeasurementCacheEnabled || PlayerUtil.ScreenshotMode || chunk.Link != null ||
-            chunk.Italic || string.IsNullOrEmpty(value) || value.Length > 1024)
-            return ImGui.CalcTextSize(value).X;
-
-        nint font = (nint)ImGui.GetFont().Handle;
-        float size = ImGui.GetFontSize(), scale = ImGuiHelpers.GlobalScale;
-        if (!widths.TryGetValue(chunk, out var entry))
-        {
-            if (widthEntries >= 4096)
-            {
-                widths = new();
-                widthEntries = 0;
-            }
-            entry = new WidthEntry();
-            widths.Add(chunk, entry);
-            widthEntries++;
-        }
-        if (ReferenceEquals(entry.Text, value) && entry.Font == font &&
-            entry.Revision == fontRevision && entry.Size == size && entry.Scale == scale)
-            return entry.Width;
-
-        float result = ImGui.CalcTextSize(value).X;
-        entry.Text = value;
-        entry.Font = font;
-        entry.Revision = fontRevision;
-        entry.Size = size;
-        entry.Scale = scale;
-        entry.Width = result;
-        return result;
+        if (capturing) SkippedBubblePaints++;
     }
 
     internal void Start()
@@ -86,9 +38,9 @@ internal sealed class BeaconPerformance
         started = Stopwatch.GetTimestamp();
         deadline = started + (long)(CaptureSeconds * Stopwatch.Frequency);
         stopped = 0;
-        Samples = Over16Ms = Over100Ms = 0;
+        Samples = Over16Ms = Over100Ms = SkippedBubblePaints = 0;
+        CaptureUsesCulling = CullBubblePaint;
         TotalMs = PeakMs = FontMs = PreparationMs = WindowMs = 0;
-        CaptureUsesMeasurementCache = MeasurementCacheEnabled;
         capturing = true;
     }
 
