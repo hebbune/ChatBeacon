@@ -26,6 +26,7 @@ internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
     private static readonly Option[] Options =
     [
         Field(1, nameof(Configuration.SidebarTabView), "Sidebar tabs", "left navigation horizontal tabs"),
+        Field(1, nameof(Configuration.BeaconChatSidebarWidth), "Main chat sidebar width", "resize scale divider channels conversations navigation", 80f, 600f),
         Layout(),
         Field(1, nameof(Configuration.BeaconCompactMessenger), "Compact Messenger", "density roomy space"),
         Field(1, nameof(Configuration.BeaconShowMessageLength), "Message length bar", "draft limit bytes"),
@@ -359,7 +360,7 @@ internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
 
         Heading("Popular settings");
         using (ImRaii.PushId("popular"))
-            foreach (var key in new[] { "ChatStyle", nameof(Configuration.SidebarTabView),
+            foreach (var key in new[] { "ChatStyle", nameof(Configuration.SidebarTabView), nameof(Configuration.BeaconChatSidebarWidth),
                 nameof(Configuration.BeaconAutoTellPopouts), nameof(Configuration.BeaconConversationList),
                 nameof(Configuration.BeaconUnreadTabGlow), nameof(Configuration.BeaconUnreadTabPulse),
                 nameof(Configuration.BeaconTellSound), nameof(Configuration.BeaconMentions),
