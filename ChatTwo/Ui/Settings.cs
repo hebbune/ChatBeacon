@@ -21,6 +21,7 @@ public sealed class SettingsWindow : Window
     private string SectionSearch = "";
     private float? SplitMouseX;
     private readonly QuickSettings Quick;
+    private readonly SettingsMotion Motion = new();
     private readonly HashSet<string> ExpandedGroups = new(StringComparer.Ordinal) { "Appearance" };
 
     private static readonly (string Name, int[] Pages)[] Groups =
@@ -62,7 +63,7 @@ public sealed class SettingsWindow : Window
         Size = new Vector2(900, 670);
         Plugin = plugin;
         Mutable = new Configuration();
-        Quick = new QuickSettings(Mutable);
+        Quick = new QuickSettings(Mutable, Motion);
 
         Tabs =
         [
@@ -145,7 +146,7 @@ public sealed class SettingsWindow : Window
 
     // Native Selectable owns mouse/keyboard interaction. Only the paint is custom,
     // and only while the settings window is open.
-    internal static bool DrawSettingsRow(Configuration config, string id, string label,
+    internal static bool DrawSettingsRow(Configuration config, SettingsMotion motion, string id, string label,
         bool selected = false, bool? expanded = null)
     {
         float scale = Math.Max(.5f, ImGuiHelpers.GlobalScale);
@@ -163,23 +164,27 @@ public sealed class SettingsWindow : Window
         if (!ImGui.IsItemVisible()) return clicked;
 
         bool hovered = ImGui.IsItemHovered();
+        float hover = motion.To(id, SettingsMotion.Track.Hover, hovered ? 1f : 0f, config.BeaconSettingsAnimations, 120, 0f);
+        float selection = motion.To(id, SettingsMotion.Track.Selected, selected ? 1f : 0f, config.BeaconSettingsAnimations, 160, 0f);
+        float alpha = ImGui.GetStyle().Alpha;
+        uint Paint(Vector4 color) => ImGui.ColorConvertFloat4ToU32(color with { W = color.W * alpha });
         var min = ImGui.GetItemRectMin() + new Vector2(1f * scale);
         var max = ImGui.GetItemRectMax() - new Vector2(1f * scale);
         if (max.X <= min.X || max.Y <= min.Y) return clicked;
         var draw = ImGui.GetWindowDrawList();
         float radius = 5f * scale;
-        if (selected || hovered)
+        if (selection > 0f || hover > 0f)
         {
-            var bg = selected ? Vector4.Lerp(config.BeaconTabColor, accent, .12f) with { W = .72f }
-                : accent with { W = .10f };
-            draw.AddRectFilled(min, max, ImGui.ColorConvertFloat4ToU32(bg), radius);
+            var bg = Vector4.Lerp(accent, Vector4.Lerp(config.BeaconTabColor, accent, .12f), selection)
+                with { W = .10f * hover * (1f - selection) + .72f * selection };
+            draw.AddRectFilled(min, max, Paint(bg), radius);
         }
-        if (selected)
+        if (selection > 0f)
             draw.AddRectFilled(min + new Vector2(1f, 4f * scale),
                 new Vector2(Math.Min(min.X + 3f * scale, max.X), max.Y - 4f * scale),
-                ImGui.ColorConvertFloat4ToU32(accent with { W = .95f }), 2f * scale);
+                Paint(accent with { W = .95f * selection }), 2f * scale);
         if (ImGui.IsItemFocused())
-            draw.AddRect(min, max, ImGui.ColorConvertFloat4ToU32(accent with { W = .55f }), radius);
+            draw.AddRect(min, max, Paint(accent with { W = .55f }), radius);
 
         float reserve = expanded.HasValue ? 25f * scale : 8f * scale;
         float textRight = max.X - reserve;
@@ -190,7 +195,7 @@ public sealed class SettingsWindow : Window
             try
             {
                 draw.AddText(ImGui.GetFont(), ImGui.GetFontSize(), textPos,
-                    ImGui.ColorConvertFloat4ToU32(selected ? accent : textColor), label);
+                    Paint(Vector4.Lerp(textColor, accent, selection)), label);
             }
             finally { draw.PopClipRect(); }
         }
@@ -198,10 +203,14 @@ public sealed class SettingsWindow : Window
         {
             var center = new Vector2(max.X - 12f * scale, (min.Y + max.Y) * .5f);
             float d = 3.5f * scale;
-            uint color = ImGui.ColorConvertFloat4ToU32(accent with { W = hovered || open ? 1f : .65f });
-            Vector2 p1 = center + (open ? new Vector2(-d, -d * .5f) : new Vector2(-d * .5f, -d));
-            Vector2 p2 = center + (open ? new Vector2(0f, d * .5f) : new Vector2(d * .5f, 0f));
-            Vector2 p3 = center + (open ? new Vector2(d, -d * .5f) : new Vector2(-d * .5f, d));
+            float turn = motion.To(id, SettingsMotion.Track.Chevron, open ? 1f : 0f, config.BeaconSettingsAnimations, 180);
+            float angle = turn * MathF.PI * .5f;
+            float cos = MathF.Cos(angle), sin = MathF.Sin(angle);
+            Vector2 Rotate(float x, float y) => center + new Vector2(x * cos - y * sin, x * sin + y * cos);
+            uint color = Paint(accent with { W = .65f + .35f * Math.Max(turn, hover) });
+            Vector2 p1 = Rotate(-d * .5f, -d);
+            Vector2 p2 = Rotate(d * .5f, 0f);
+            Vector2 p3 = Rotate(-d * .5f, d);
             draw.AddLine(p1, p2, color, 1.6f * scale);
             draw.AddLine(p2, p3, color, 1.6f * scale);
         }
@@ -217,6 +226,7 @@ public sealed class SettingsWindow : Window
             SplitMouseX = null;
             Initialise();
             Quick.Begin();
+            Motion.Clear();
             LastDrawnPage = -1;
             CurrentTab = 0;
             SectionSearch = "";
@@ -262,7 +272,7 @@ public sealed class SettingsWindow : Window
                 void DrawPage(int i)
                 {
                     var name = PageLabel(i);
-                    if (DrawSettingsRow(Mutable, "beacon-page-" + i, name, CurrentTab == i && search.Length == 0))
+                    if (DrawSettingsRow(Mutable, Motion, "beacon-page-" + i, name, CurrentTab == i && search.Length == 0))
                     {
                         CurrentTab = i;
                         SectionSearch = "";
@@ -290,16 +300,20 @@ public sealed class SettingsWindow : Window
                     {
                         ImGui.Spacing();
                         bool expanded = ExpandedGroups.Contains(group.Name);
-                        if (DrawSettingsRow(Mutable, "group-" + group.Name, group.Name, expanded: expanded))
+                        if (DrawSettingsRow(Mutable, Motion, "group-" + group.Name, group.Name, expanded: expanded))
                         {
                             if (expanded) ExpandedGroups.Remove(group.Name);
                             else ExpandedGroups.Add(group.Name);
                             expanded = !expanded;
                         }
+                        float reveal = Motion.To(group.Name, SettingsMotion.Track.Reveal, expanded ? 1f : 0f,
+                            Mutable.BeaconSettingsAnimations, 190);
                         if (!expanded) continue;
-                        ImGui.Indent(12f * scale);
-                        foreach (int i in group.Pages) DrawPage(i);
-                        ImGui.Unindent(12f * scale);
+                        float indent = (12f - 5f * (1f - reveal)) * scale;
+                        ImGui.Indent(indent);
+                        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * (.45f + .55f * reveal)))
+                            foreach (int i in group.Pages) DrawPage(i);
+                        ImGui.Unindent(indent);
                     }
                 }
             }
@@ -346,9 +360,15 @@ public sealed class SettingsWindow : Window
                 }
                 var search = SectionSearch.Trim();
                 int drawnPage = search.Length > 0 ? -1 : CurrentTab;
-                changed |= LastDrawnPage != drawnPage;
+                if (LastDrawnPage != drawnPage)
+                {
+                    changed = true;
+                    Motion.Restart("content", SettingsMotion.Track.Page);
+                }
                 LastDrawnPage = drawnPage;
                 if (changed) ImGui.SetScrollY(0f);
+                float fade = Motion.To("content", SettingsMotion.Track.Page, 1f, Mutable.BeaconSettingsAnimations, 170);
+                using var pageAlpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * (.58f + .42f * fade));
                 ImGui.TextColored(Mutable.BeaconAccent, search.Length > 0 ? "Search results" : PageLabel(CurrentTab));
                 ImGui.Separator();
                 ImGui.Spacing();
