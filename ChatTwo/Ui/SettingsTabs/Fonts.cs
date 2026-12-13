@@ -24,8 +24,17 @@ public class Fonts : ISettingsTab
 
         ImGui.TextColored(Mutable.BeaconAccent, "Interface");
         ImGui.SliderFloat("Interface font size", ref Mutable.BeaconInterfaceFontSize, 9f, 22f, "%.1f pt");
-        ImGuiUtil.HelpText("Tabs, buttons, settings and the message input. Changing the chat font no longer changes these.");
+        ImGuiUtil.HelpText("Tabs, buttons, settings and the message input. The main chat sidebar can have its own size below.");
         if (ImGui.Button("Reset##interface")) Mutable.BeaconInterfaceFontSize = 12.75f;
+        ImGui.Spacing();
+        ImGui.TextColored(Mutable.BeaconAccent, "Main chat sidebar");
+        ImGui.Checkbox("Use separate main chat sidebar font", ref Mutable.BeaconSeparateSidebarFontSize);
+        using (ImRaii.Disabled(!Mutable.BeaconSeparateSidebarFontSize))
+        {
+            ImGui.SliderFloat("Main chat sidebar font size", ref Mutable.BeaconSidebarFontSize, 9f, 28f, "%.1f pt");
+            if (ImGui.Button("Reset##sidebar-font")) Mutable.BeaconSidebarFontSize = 12.75f;
+        }
+        ImGuiUtil.HelpText("Changes the text size of channels, conversation names, headings and sidebar buttons, not the width or chat message font. Save to apply.");
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextColored(Mutable.BeaconAccent, "Message text");
