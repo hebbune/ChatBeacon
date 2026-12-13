@@ -7,10 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Experimental fix for incoming Tell windows that remain behind other windows or retain a collapsed state.
-  - Automatically opened and reopened PM windows are raised once without taking keyboard focus.
-  - Added debug diagnostics for conversation creation and window display, without logging message contents.
-  - The reported intermittent issue has not yet been reproduced; feedback is welcome.
+  - Replace Messenger history navigation buttons with automatic scroll-based history paging.
+  - Keep a maximum of 200 rendered messages per page, with overlapping pages and message-based scroll restoration.
+  - Existing history limits, private PM layout and saved chat data are unchanged.
 accepts_feedback: false
 tags:
   - Social

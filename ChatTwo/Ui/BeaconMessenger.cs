@@ -14,7 +14,22 @@ namespace ChatTwo.Ui;
 internal sealed class BeaconMessenger
 {
     private const int PageSize = 200;
-    private readonly Dictionary<Guid, int> pageEnds = new();
+    private const int PageStep = 100;
+    private const float EdgeTolerance = 6f;
+    private sealed class HistoryPage
+    {
+        // Null means live/latest. Pin older pages to a message ID, not a
+        // moving index, so appending or pruning live messages cannot shift them.
+        public Guid? EndId;
+        public int EndHint;
+        public Guid? AnchorId;
+        public float AnchorOffset;
+        public bool Initialized;
+        public float LastScroll;
+        public float LastMax;
+        public bool Settling;
+    }
+    private readonly Dictionary<Guid, HistoryPage> historyPages = new();
 
     // Actual ImGui group widths can differ from the sum of rich chunk estimates.
     // Keep only a bounded set of recent sender measurements, not chat history.
@@ -76,52 +91,64 @@ internal sealed class BeaconMessenger
     {
         var c = Plugin.Config;
         using var id = ImRaii.PushId("messenger-" + tab.Identifier);
-        var follow = switchedTab || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 6f;
-        if (switchedTab) pageEnds.Remove(tab.Identifier);
-        bool pageChanged = false;
+        if (switchedTab) historyPages.Remove(tab.Identifier);
+        if (!historyPages.TryGetValue(tab.Identifier, out var page))
+        {
+            // Bound state for removed tabs; never retain message objects.
+            if (historyPages.Count >= 512) historyPages.Clear();
+            historyPages[tab.Identifier] = page = new HistoryPage();
+        }
+        float scroll = ImGui.GetScrollY();
+        float maxScroll = ImGui.GetScrollMaxY();
+        bool atTop = scroll <= EdgeTolerance;
+        bool atBottom = scroll >= maxScroll - EdgeTolerance;
+        bool hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows);
+        float wheel = hovered ? ImGui.GetIO().MouseWheel : 0f;
+        bool movedToTop = page.LastScroll > EdgeTolerance && atTop;
+        bool movedToBottom = page.LastScroll < page.LastMax - EdgeTolerance && atBottom;
+        bool restoring = page.AnchorId.HasValue;
+        bool follow = !page.Initialized || switchedTab || (atBottom && wheel >= 0f);
         try
         {
             using var messages = tab.Messages.GetReadOnly(3);
             int count = messages.Count;
             int first = Math.Max(0, count - Math.Clamp(c.MaxLinesToRender, 1, 10000));
-            int end = pageEnds.TryGetValue(tab.Identifier, out int saved)
-                ? Math.Clamp(saved, first, count)
-                : count;
-            if (end <= first || end >= count)
+            int end = count;
+            if (page.EndId is Guid pinned)
             {
-                end = count;
-                pageEnds.Remove(tab.Identifier);
+                int found = -1;
+                // Usually unchanged, or shifted by one when the oldest row is
+                // pruned. Only search the retained range when the hint is stale.
+                int hint = Math.Clamp(page.EndHint, first, count);
+                for (int delta = 0; delta <= 8 && found < 0; delta++)
+                {
+                    int left = hint - delta, right = hint + delta;
+                    if (left >= first && left < count && messages[left].Id == pinned) found = left;
+                    else if (right >= first && right < count && messages[right].Id == pinned) found = right;
+                }
+                if (found < 0)
+                    for (int i = first; i < count; i++)
+                        if (messages[i].Id == pinned) { found = i; break; }
+                end = found >= 0 ? found + 1 : Math.Min(count, first + PageSize);
+                if (end >= count) page.EndId = null;
+                else
+                {
+                    page.EndHint = end - 1;
+                    page.EndId = messages[end - 1].Id;
+                }
             }
             int start = Math.Max(first, end - PageSize);
-            if (start > first || end < count)
-            {
-                if (start > first && ImGui.Button("Older messages"))
-                {
-                    end = start;
-                    pageEnds[tab.Identifier] = end;
-                    pageChanged = true;
-                }
-                if (end < count)
-                {
-                    if (start > first) ImGui.SameLine();
-                    if (ImGui.Button("Newer"))
-                    {
-                        end = Math.Min(count, end + PageSize);
-                        pageEnds[tab.Identifier] = end;
-                        pageChanged = true;
-                    }
-                    ImGui.SameLine();
-                    if (ImGui.Button("Latest"))
-                    {
-                        end = count;
-                        pageChanged = true;
-                    }
-                }
-                if (end == count) pageEnds.Remove(tab.Identifier);
-                start = Math.Max(first, end - PageSize);
-                ImGui.TextDisabled($"{start - first + 1}-{end - first} of {count - first} messages");
-                ImGui.Separator();
-            }
+            bool canOlder = start > first;
+            bool canNewer = end < count;
+            // Edge transitions require user scroll intent, never merely a
+            // newly opened or resized pane having a zero scroll range.
+            bool changeOlder = page.Initialized && !restoring && !page.Settling && canOlder && atTop &&
+                (wheel > 0f || (hovered && movedToTop && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            bool changeNewer = !changeOlder && page.Initialized && !restoring && !page.Settling && canNewer && atBottom &&
+                (wheel < 0f || (hovered && movedToBottom && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            bool anchorFound = false;
+            float anchorScroll = 0f;
+            float firstRowY = ImGui.GetCursorPosY(), lastRowY = firstRowY;
             bool compact = c.BeaconCompactMessenger;
             // A dedicated Party/FC/etc. tab already tells the user which channel it is.
             static ChatType ChannelFamily(ChatType t) => t switch
@@ -144,6 +171,14 @@ internal sealed class BeaconMessenger
             for (int i = start; i < end; i++)
             {
                 var message = messages[i];
+                float rowY = ImGui.GetCursorPosY();
+                if (i == start) firstRowY = rowY;
+                if (i == end - 1) lastRowY = rowY;
+                if (restoring && page.AnchorId == message.Id)
+                {
+                    anchorFound = true;
+                    anchorScroll = rowY - page.AnchorOffset;
+                }
                 var time = message.Date.ToLocalTime();
                 bool newDay = lastTime.HasValue && time.Date != lastTime.Value.ToLocalTime().Date;
                 string? inlineTime = null;
@@ -228,32 +263,37 @@ internal sealed class BeaconMessenger
                 }
                 ImGui.SetCursorPosX(rowStart);
             }
-            if (start > first || end < count)
+            if (restoring)
             {
-                using var bottomId = ImRaii.PushId("bottom-history-controls");
-                ImGui.Separator();
-                if (start > first && ImGui.Button("Older messages"))
-                {
-                    pageEnds[tab.Identifier] = start;
-                    pageChanged = true;
-                }
-                if (end < count)
-                {
-                    if (start > first) ImGui.SameLine();
-                    if (ImGui.Button("Newer"))
-                    {
-                        pageEnds[tab.Identifier] = Math.Min(count, end + PageSize);
-                        pageChanged = true;
-                    }
-                    ImGui.SameLine();
-                    if (ImGui.Button("Latest"))
-                    {
-                        pageEnds.Remove(tab.Identifier);
-                        pageChanged = true;
-                    }
-                }
+                // ImGui applies the scroll target on the next child frame.
+                // Anchor by actual rendered row coordinates (variable heights).
+                if (anchorFound) ImGui.SetScrollY(MathF.Max(0f, anchorScroll));
+                else if (page.EndId == null) ImGui.SetScrollHereY(1f);
+                else ImGui.SetScrollY(0f);
+                page.AnchorId = null;
+                page.Settling = true;
             }
-            if (pageChanged || (follow && end == count)) ImGui.SetScrollHereY(1f);
+            else if (changeOlder || changeNewer)
+            {
+                // Half-page overlap keeps the boundary row inside both pages.
+                // Move only after drawing the old page and record its offset.
+                int nextEnd = changeOlder
+                    ? Math.Max(first + PageSize, end - PageStep)
+                    : Math.Min(count, end + PageStep);
+                int anchorIndex = changeOlder ? start : end - 1;
+                page.AnchorId = messages[anchorIndex].Id;
+                page.AnchorOffset = (changeOlder ? firstRowY : lastRowY) - scroll;
+                page.EndId = nextEnd < count ? messages[nextEnd - 1].Id : null;
+                page.EndHint = nextEnd - 1;
+            }
+            else
+            {
+                if (follow && page.EndId == null && !page.Settling) ImGui.SetScrollHereY(1f);
+                page.Settling = false;
+            }
+            page.Initialized = true;
+            page.LastScroll = scroll;
+            page.LastMax = maxScroll;
         }
         catch (ApplicationException) { /* Timed-out message read lock. */ }
         catch (Exception ex) { Plugin.Log.Warning(ex, "Error drawing main Messenger layout"); }

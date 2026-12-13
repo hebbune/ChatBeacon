@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.25 — Scrollable Messenger history (development candidate)
+- Replace Older messages, Newer and Latest controls with scroll-triggered paging in ordinary Messenger and Hybrid tabs/pop-outs. Use overlapping 200-message pages with a 100-message step, pinned message IDs for older pages, and restore the boundary row's viewport offset after rendering. Existing history limits and the dedicated PM renderer are unchanged. Pending compilation and in-game scroll, live-message and FPS testing. Public feed stays on 0.2.24 until separately packaged and published.
+
 ## 0.2.24 — Tell window visibility (experimental beta)
 - Newly created and automatically reopened private windows request a one-time visual raise and expansion, without changing keyboard focus. Adds privacy-safe debug messages to distinguish conversation creation from window drawing. Candidate fix for delayed visibility; the reported intermittent issue has not yet been reproduced.
 

@@ -210,7 +210,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.SameLine();
             if (ImGui.RadioButton("Messenger", c.BeaconMessengerAllChats))
                 c.BeaconMessengerAllChats = true;
-            ImGuiUtil.HelpText("Messenger turns player messages in every channel into bubbles: your messages on the right, everyone else's on the left. System and battle messages stay compact. Browse older messages using the history page controls. Classic timestamp and duplicate-collapse settings apply to the classic layouts.");
+            ImGuiUtil.HelpText("Messenger turns player messages in every channel into bubbles: your messages on the right, everyone else's on the left. System and battle messages stay compact. Scroll up at the top to browse older messages and down at the bottom to return to recent chat. Messenger renders at most 200 messages at once, within your chat history display limit. Classic timestamp and duplicate-collapse settings apply to the classic layouts.");
             if (c.BeaconMessengerAllChats)
             {
                 ImGui.TextColored(c.BeaconAccent, "Messenger density");
