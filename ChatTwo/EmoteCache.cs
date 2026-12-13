@@ -86,13 +86,19 @@ public static class EmoteCache
         State = LoadingState.Loading;
         try
         {
-            using var global = await ServerCore.HttpClient.GetAsync(GlobalEmotes);
-            global.EnsureSuccessStatusCode();
-            var globalList = await global.Content.ReadAsStringAsync();
-
-            foreach (var emote in JsonSerializer.Deserialize<Emote[]>(globalList)!)
-                if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
-                    Cache.TryAdd(emote.Code, emote);
+            // The bundled/local catalogue must remain available when the
+            // optional global network request fails.
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var global = await ServerCore.HttpClient.GetAsync(GlobalEmotes, timeout.Token);
+                global.EnsureSuccessStatusCode();
+                var globalList = await global.Content.ReadAsStringAsync(timeout.Token);
+                foreach (var emote in JsonSerializer.Deserialize<Emote[]>(globalList) ?? [])
+                    if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
+                        Cache.TryAdd(emote.Code, emote);
+            }
+            catch (Exception ex) { Plugin.Log.Debug("BetterTTV global catalogue unavailable: " + ex.GetType().Name); }
 
             var jsonString = await File.ReadAllTextAsync(Path.Combine(Plugin.Interface.AssemblyLocation.Directory!.FullName, "SharedEmoteList.json"));
 
@@ -100,12 +106,51 @@ public static class EmoteCache
                 if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
                     Cache.TryAdd(emote.Code, emote);
 
-            // Common shared emote missing from our bundled snapshot. Use the
-            // existing CDN image path, without depending on the search API.
-            Cache.TryAdd("PepeLaugh", new Emote
-            {
-                Code = "PepeLaugh", Id = "5c548025009a2e73916b3a37", ImageType = "png"
-            });
+            // Imported mappings are explicitly chosen by the user. Prefer
+            // their exact variant to the generic fallback; preserve safe IDs.
+            foreach (var emote in MessengerEmoteImport.LoadSaved(Plugin.Interface.ConfigDirectory.FullName))
+                if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
+                    Cache[emote.Code] = emote;
+            // A static PNG is available for both static and animated BTTV
+            // assets. No search API is needed for these known identifiers.
+            var existing = new HashSet<string>(Cache.Keys, StringComparer.OrdinalIgnoreCase);
+            if (existing.Add("GIGACHAD")) Cache.TryAdd("GIGACHAD", new Emote { Code = "GIGACHAD", Id = "60a3f13c67644f1d67e888b0", ImageType = "png" });
+            if (existing.Add("PepeLaugh")) Cache.TryAdd("PepeLaugh", new Emote { Code = "PepeLaugh", Id = "5c548025009a2e73916b3a37", ImageType = "png" });
+            if (existing.Add("OMEGALUL")) Cache.TryAdd("OMEGALUL", new Emote { Code = "OMEGALUL", Id = "583089f4737a8e61abb0186b", ImageType = "png" });
+            if (existing.Add("EZ")) Cache.TryAdd("EZ", new Emote { Code = "EZ", Id = "5590b223b344e2c42a9e28e3", ImageType = "png" });
+            if (existing.Add("POGGERS")) Cache.TryAdd("POGGERS", new Emote { Code = "POGGERS", Id = "58ae8407ff7b7276f8e594f2", ImageType = "png" });
+            if (existing.Add("PepeHands")) Cache.TryAdd("PepeHands", new Emote { Code = "PepeHands", Id = "59f27b3f4ebd8047f54dee29", ImageType = "png" });
+            if (existing.Add("catKISS")) Cache.TryAdd("catKISS", new Emote { Code = "catKISS", Id = "5f455410b2efd65d77e8cb14", ImageType = "png" });
+            if (existing.Add("Clap")) Cache.TryAdd("Clap", new Emote { Code = "Clap", Id = "55b6f480e66682f576dd94f5", ImageType = "png" });
+            if (existing.Add("ratJAM")) Cache.TryAdd("ratJAM", new Emote { Code = "ratJAM", Id = "5f43037db2efd65d77e8a88f", ImageType = "png" });
+            if (existing.Add("monkaW")) Cache.TryAdd("monkaW", new Emote { Code = "monkaW", Id = "59ca6551b27c823d5b1fd872", ImageType = "png" });
+            if (existing.Add("Pog")) Cache.TryAdd("Pog", new Emote { Code = "Pog", Id = "5ff827395ef7d10c7912c106", ImageType = "png" });
+            if (existing.Add("pepeD")) Cache.TryAdd("pepeD", new Emote { Code = "pepeD", Id = "5b1740221c5a6065a7bad4b5", ImageType = "png" });
+            if (existing.Add("gachiHYPER")) Cache.TryAdd("gachiHYPER", new Emote { Code = "gachiHYPER", Id = "59143b496996b360ff9b807c", ImageType = "png" });
+            if (existing.Add("5Head")) Cache.TryAdd("5Head", new Emote { Code = "5Head", Id = "5d6096974932b21d9c332904", ImageType = "png" });
+            if (existing.Add("PepePls")) Cache.TryAdd("PepePls", new Emote { Code = "PepePls", Id = "55898e122612142e6aaa935b", ImageType = "png" });
+            if (existing.Add("peepoClap")) Cache.TryAdd("peepoClap", new Emote { Code = "peepoClap", Id = "5d38aaa592fc550c2d5996b8", ImageType = "png" });
+            if (existing.Add("peepoLeave")) Cache.TryAdd("peepoLeave", new Emote { Code = "peepoLeave", Id = "5d324913ff6ed36801311fd2", ImageType = "png" });
+            if (existing.Add("gachiBASS")) Cache.TryAdd("gachiBASS", new Emote { Code = "gachiBASS", Id = "57719a9a6bdecd592c3ad59b", ImageType = "png" });
+            if (existing.Add("peepoHey")) Cache.TryAdd("peepoHey", new Emote { Code = "peepoHey", Id = "5c0e1a3c6c146e7be4ff5c0c", ImageType = "png" });
+            if (existing.Add("pikaOMG")) Cache.TryAdd("pikaOMG", new Emote { Code = "pikaOMG", Id = "5bec16e1c3cac7088d09bdd7", ImageType = "png" });
+            if (existing.Add("pepeJAM")) Cache.TryAdd("pepeJAM", new Emote { Code = "pepeJAM", Id = "5b77ac3af7bddc567b1d5fb2", ImageType = "png" });
+            if (existing.Add("monkaTOS")) Cache.TryAdd("monkaTOS", new Emote { Code = "monkaTOS", Id = "5a7fd054b694db72eac253f4", ImageType = "png" });
+            if (existing.Add("pugPls")) Cache.TryAdd("pugPls", new Emote { Code = "pugPls", Id = "5de88ccef6e95977b50e6eb1", ImageType = "png" });
+            if (existing.Add("vibePls")) Cache.TryAdd("vibePls", new Emote { Code = "vibePls", Id = "5e8507e08b4f04096c5a7b18", ImageType = "png" });
+            if (existing.Add("catDance")) Cache.TryAdd("catDance", new Emote { Code = "catDance", Id = "5bc116eddd373363d2c76479", ImageType = "png" });
+            if (existing.Add("DisGonBGud")) Cache.TryAdd("DisGonBGud", new Emote { Code = "DisGonBGud", Id = "55af136fa7f4576c661c53e9", ImageType = "png" });
+            if (existing.Add("gachiW")) Cache.TryAdd("gachiW", new Emote { Code = "gachiW", Id = "5ce66e8c1281d44f03de8051", ImageType = "png" });
+            if (existing.Add("Sigma")) Cache.TryAdd("Sigma", new Emote { Code = "Sigma", Id = "63c1a66b7762f1854567b383", ImageType = "png" });
+            if (existing.Add("POLICE")) Cache.TryAdd("POLICE", new Emote { Code = "POLICE", Id = "606c8ab7fba15a03df2c94e6", ImageType = "png" });
+            if (existing.Add("PepeWhy")) Cache.TryAdd("PepeWhy", new Emote { Code = "PepeWhy", Id = "5a9def77b7319a74f5bbdeda", ImageType = "png" });
+            if (existing.Add("modCheck")) Cache.TryAdd("modCheck", new Emote { Code = "modCheck", Id = "5d7eefb7c0652668c9e4d394", ImageType = "png" });
+            if (existing.Add("peepoArrive")) Cache.TryAdd("peepoArrive", new Emote { Code = "peepoArrive", Id = "5d922afbc0652668c9e52ead", ImageType = "png" });
+            if (existing.Add("HUHH")) Cache.TryAdd("HUHH", new Emote { Code = "HUHH", Id = "6220c51b06fd6a9f5be613b4", ImageType = "png" });
+            if (existing.Add("NODDERS")) Cache.TryAdd("NODDERS", new Emote { Code = "NODDERS", Id = "5eadf40074046462f7687d0f", ImageType = "png" });
+            if (existing.Add("NOPERS")) Cache.TryAdd("NOPERS", new Emote { Code = "NOPERS", Id = "5ec39a9db289582eef76f733", ImageType = "png" });
+            if (existing.Add("LETSGOOO")) Cache.TryAdd("LETSGOOO", new Emote { Code = "LETSGOOO", Id = "5f7cd139ce8bc74a94247828", ImageType = "png" });
+            if (existing.Add("HYPERS")) Cache.TryAdd("HYPERS", new Emote { Code = "HYPERS", Id = "5c443919f13c030e98f74d13", ImageType = "png" });
             foreach (var emote in Cache.Values)
             {
                 if (!CaseInsensitiveCache.TryAdd(emote.Code, emote))
@@ -226,7 +271,7 @@ public static class EmoteCache
             else
             {
                 var regular = BeaconEmoji.TryRegular(emote.Code, out var file);
-                var url = regular ? BeaconEmoji.ArtUrl + file + ".png" : EmotePath.Format(emote.Id);
+                var url = regular ? BeaconEmoji.ArtUrl + file + ".png" : EmotePath.Format(emote.Id) + "." + emote.ImageType;
                 using var content = await ServerCore.HttpClient.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
                 content.EnsureSuccessStatusCode();
                 int limit = regular ? 128 * 1024 : 8 * 1024 * 1024;

@@ -12,6 +12,7 @@ changelog: |-
   - Keep unknown or unavailable emotes as readable text. Existing emotes, emoji picker and smooth-scrolling renderer are retained.
   - Add a local PepeLaugh fallback and remote lookup status; pause searches after access-denied or rate-limit responses.
   - Queue automatic Tell pop-outs independently of ordinary tab delivery and reveal existing private windows on incoming tells without taking keyboard focus.
+  - Expand standard emoji compatibility (1565 matched Messenger names) and add 37 common BetterTTV static fallbacks including GIGACHAD. Optional local import of Messenger's cached emote IDs.
 accepts_feedback: false
 tags:
   - Social

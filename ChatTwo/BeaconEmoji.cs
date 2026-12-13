@@ -7,7 +7,7 @@ internal static class BeaconEmoji
     internal const string LookupPrefix = "cblookup:";
     internal const string ArtUrl = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/";
     internal const string Attribution = "Twemoji graphics © Twitter, Inc. and contributors — CC BY 4.0. Unmodified PNGs.";
-    internal static readonly Dictionary<string, string> Regular = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string> Regular = new(StringComparer.OrdinalIgnoreCase)
     {
         ["grin"] = "1f600", ["smile"] = "1f604", ["laugh"] = "1f606", ["joy"] = "1f602",
         ["rofl"] = "1f923", ["wink"] = "1f609", ["blush"] = "1f60a", ["innocent"] = "1f607",
@@ -26,6 +26,13 @@ internal static class BeaconEmoji
         ["pray"] = "1f64f", ["peace"] = "270c", ["eyes"] = "1f440", ["party"] = "1f389",
         ["rose"] = "1f339", ["coffee"] = "2615", ["cookie"] = "1f36a", ["music"] = "1f3b5"
     };
+
+    static BeaconEmoji()
+    {
+        // Existing ChatBeacon shortcode meanings win. Add compatible standard
+        // Unicode names only; no images are loaded until actually displayed.
+        MessengerEmojiNames.AddTo(Regular);
+    }
 
     internal static bool TryRegular(string code, out string file)
     {
@@ -73,7 +80,7 @@ internal static class BeaconEmoji
         {
             var shortcode = value[1..^1];
             if (Plugin.Config.BlockedEmotes.Contains(shortcode)) return false;
-            return TryRegular(code, out _) ? code == Prefix + shortcode :
+            return TryRegular(code, out _) ? string.Equals(code, Prefix + shortcode, StringComparison.OrdinalIgnoreCase) :
                 string.Equals(shortcode, code, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(shortcode, "bttv_" + code, StringComparison.OrdinalIgnoreCase);
         }

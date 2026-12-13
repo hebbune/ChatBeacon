@@ -51,6 +51,10 @@ public sealed class Emote : ISettingsTab
                 ? "Save settings to activate remote lookup."
                 : "Remote lookup: " + RemoteEmoteLookup.Status);
         }
+        if (ImGui.Button("Import local XIV Messenger emote catalogue"))
+            MessengerEmoteImport.Begin(Plugin.Interface.ConfigDirectory.FullName);
+        ImGuiUtil.HelpText("Optional: read only the two BetterTTV name-to-file maps from a local Messenger configuration; save a separate sanitized catalogue. Reload ChatBeacon to apply. No chats, settings or images are copied. The saved MessengerEmoteCatalog.json contains only emote codes, IDs and types.");
+        ImGui.TextDisabled(MessengerEmoteImport.Status);
         ImGui.TextWrapped(BeaconEmoji.Attribution);
         ImGui.TextWrapped("https://github.com/twitter/twemoji | https://creativecommons.org/licenses/by/4.0/");
         ImGui.Spacing();
