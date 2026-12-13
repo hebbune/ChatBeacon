@@ -111,6 +111,7 @@ public static class EmoteCache
 
     public static void Dispose()
     {
+        RemoteEmoteLookup.Stop();
         foreach (var emote in EmoteImages.Values)
             emote.InnerDispose();
     }
@@ -128,6 +129,12 @@ public static class EmoteCache
         Emote emoteDetail;
         if (BeaconEmoji.TryRegular(code, out var regular))
             emoteDetail = new Emote { Code = code, Id = "twemoji-" + regular, ImageType = "png" };
+        else if (code.StartsWith(BeaconEmoji.LookupPrefix, StringComparison.Ordinal))
+        {
+            if (!Plugin.Config.BeaconSearchUnknownEmotes ||
+                !RemoteEmoteLookup.TryGetResolved(code[BeaconEmoji.LookupPrefix.Length..], out emoteDetail))
+                return null;
+        }
         else if (State is not LoadingState.Done || !Cache.TryGetValue(code, out emoteDetail))
             return null;
 

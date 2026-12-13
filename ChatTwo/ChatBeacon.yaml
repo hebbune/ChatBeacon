@@ -7,12 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Show a compact theme-matching Screenshot mode indicator above chat whenever anonymization is active.
-  - Click the indicator to exit Screenshot mode immediately. Supports sidebar and classic tab layouts, with shorter labels for narrow windows.
-  - The indicator disappears when disabled; the original context-menu toggle remains available.
-  - Add a read-only Performance settings page with opt-in 30-second draw timing captures and on-demand cache counts.
-  - No changes to history limits, emote loading, texture lifetimes, or message routing.
-  - Test a 200 ms quiet period for message timestamp tooltips after mouse-wheel input in Messenger and dedicated PM windows. Preserve original scrolling, wrapping, links and message layout.
+  - Add optional BetterTTV lookup for unfamiliar explicit emote shortcodes, including XIV Instant Messenger emotes.
+  - Search exact names case-insensitively on a bounded background worker; cache successes and failures for the session.
+  - Keep unknown or unavailable emotes as readable text. Existing emotes, emoji picker and smooth-scrolling renderer are retained.
 accepts_feedback: false
 tags:
   - Social

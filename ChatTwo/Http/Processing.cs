@@ -52,7 +52,10 @@ public class Processing
 
         if (chunk is TextChunk { } text)
         {
-            if (chunk.Link is EmotePayload emotePayload && Plugin.Config.ShowEmotes)
+            // Remote-only shortcodes remain text in the web interface; its
+            // existing endpoint serves catalogue codes, not lookup markers.
+            if (chunk.Link is EmotePayload emotePayload && Plugin.Config.ShowEmotes &&
+                !emotePayload.Code.StartsWith(BeaconEmoji.LookupPrefix, StringComparison.Ordinal))
             {
                 var image = EmoteCache.GetEmote(emotePayload.Code);
 
