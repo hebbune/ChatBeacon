@@ -19,6 +19,9 @@ public class FontManager
 
     public IFontHandle FontAwesome = null!;
     public IFontHandle InterfaceFont = null!;
+    private IFontHandle? SidebarFont;
+
+    internal IDisposable PushSidebarFont() => (SidebarFont ?? InterfaceFont).Push();
     private IFontHandle? PrivateFont;
     private IFontHandle? PrivateItalicFont;
     private IFontHandle? PrivateAxis;
@@ -190,6 +193,8 @@ public class FontManager
         ItalicFont?.Dispose();
         FontAwesome?.Dispose();
         InterfaceFont?.Dispose();
+        SidebarFont?.Dispose();
+        SidebarFont = null;
         PrivateFont?.Dispose();
         PrivateItalicFont?.Dispose();
         PrivateAxis?.Dispose();
@@ -205,6 +210,14 @@ public class FontManager
         InterfaceFont = BuildMergedFont(
             new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkRegular), uiSize,
             new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium), uiSize, uiSize);
+        if (Plugin.Config.BeaconSeparateSidebarFontSize)
+        {
+            float sidebarSize = SafeSize(Plugin.Config.BeaconSidebarFontSize);
+            if (Math.Abs(sidebarSize - uiSize) > .001f)
+                SidebarFont = BuildMergedFont(
+                    new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkRegular), sidebarSize,
+                    new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium), sidebarSize, sidebarSize);
+        }
 
         Axis = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(Plugin.Config.FontSizeV2)));
         AxisItalic = Plugin.Interface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, SizeInPx(Plugin.Config.FontSizeV2))
