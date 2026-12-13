@@ -161,7 +161,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
 
     internal string SearchKeywords => page switch
     {
-        1 => "messenger classic stacked density compact roomy sidebar timestamps labels input length",
+        1 => "messenger classic stacked density compact roomy sidebar timestamps labels input length unread tab pulse glow notification highlight",
         2 => "quiet mute ding alert nickname keyword notification friend party tell audio chime",
         3 => "group remember repeat header size font own name world server visibility",
         4 => "hybrid party alliance shout yell say fc linkshell override inline hide own name",
@@ -198,6 +198,12 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.TextDisabled("Choose how chat is arranged and displayed.");
             ImGui.Checkbox("Sidebar tabs", ref c.SidebarTabView);
             ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
+            ImGui.Checkbox("Highlight unread tabs", ref c.BeaconUnreadTabGlow);
+            if (c.BeaconUnreadTabGlow)
+            {
+                ImGui.Checkbox("Gently pulse on new messages", ref c.BeaconUnreadTabPulse);
+                ImGuiUtil.HelpText("Unread channels and conversations use your accent color. A slow pulse lasts four seconds after the latest unread message, then stays steady until read. Respects each tab's unread mode. Disable the pulse for a static indicator.");
+            }
             ImGui.Separator();
             ImGui.TextColored(c.BeaconAccent, "Chat layout");
             ImGui.Checkbox("Show message length bar", ref c.BeaconShowMessageLength);
