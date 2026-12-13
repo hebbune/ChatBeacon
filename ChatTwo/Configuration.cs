@@ -459,6 +459,8 @@ public class Tab
 
     public bool IsTempTab;
     public bool BeaconConversation;
+    // Explicitly docked via the conversation menu; automatic tells respect this choice.
+    public bool BeaconKeepConversationDocked;
     public bool AllSenderMessages;
     public TellTarget TellTarget = TellTarget.Empty();
 
@@ -564,6 +566,7 @@ public class Tab
             HideWhenInactive = HideWhenInactive,
             IsTempTab = IsTempTab,
             BeaconConversation = BeaconConversation,
+            BeaconKeepConversationDocked = BeaconKeepConversationDocked,
             AllSenderMessages = AllSenderMessages,
             TellTarget = TellTarget.Clone(),
         };
