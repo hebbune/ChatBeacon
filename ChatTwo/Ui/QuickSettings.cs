@@ -8,7 +8,7 @@ namespace ChatTwo.Ui;
 
 // Settings-only registry. Deliberately limited to value-like configuration options:
 // no database, tab, credentials, font objects, sound files or mutable collections.
-internal sealed class QuickSettings(Configuration config)
+internal sealed class QuickSettings(Configuration config, SettingsMotion motion)
 {
     private sealed record Option(int Page, string Key, string Label, string Keywords,
         Func<Configuration, object> Read, Action<Configuration, object> Write, float Min = 0, float Max = 0);
@@ -40,6 +40,7 @@ internal sealed class QuickSettings(Configuration config)
         Field(4, nameof(Configuration.BeaconIncomingBubbleColor), "Incoming bubble color", "appearance"),
         Field(4, nameof(Configuration.BeaconOutgoingBubbleColor), "Outgoing bubble color", "appearance"),
         Field(4, nameof(Configuration.BeaconBubbleRounding), "Bubble roundness", "corners", 0f, 18f),
+        Field(5, nameof(Configuration.BeaconSettingsAnimations), "Smooth settings animations", "motion transitions fade reduced motion"),
         Field(5, nameof(Configuration.BeaconThemeEnabled), "ChatBeacon theme", "skin"),
         Field(5, nameof(Configuration.BeaconAccent), "Accent / headings", "theme color"),
         Field(5, nameof(Configuration.BeaconTabColor), "Selected tab color", "theme"),
@@ -190,12 +191,15 @@ internal sealed class QuickSettings(Configuration config)
             {
                 float d = height * .14f;
                 var center = start + new Vector2(width - height * .5f, height * .5f);
-                var color = ImGui.ColorConvertFloat4ToU32(config.BeaconAccent with { W = .9f });
-                float direction = open ? -1f : 1f;
-                draw.AddLine(center + new Vector2(-d, -d * .5f * direction),
-                    center + new Vector2(0f, d * .5f * direction), color, 1.6f);
-                draw.AddLine(center + new Vector2(0f, d * .5f * direction),
-                    center + new Vector2(d, -d * .5f * direction), color, 1.6f);
+                var color = ImGui.ColorConvertFloat4ToU32(config.BeaconAccent with { W = .9f * ImGui.GetStyle().Alpha });
+                float turn = motion.To(option.Key, SettingsMotion.Track.Combo, open ? 1f : 0f,
+                    config.BeaconSettingsAnimations, 180);
+                float angle = turn * MathF.PI;
+                float cos = MathF.Cos(angle), sin = MathF.Sin(angle);
+                Vector2 Rotate(float x, float y) => center + new Vector2(x * cos - y * sin, x * sin + y * cos);
+                var middle = Rotate(0f, d * .5f);
+                draw.AddLine(Rotate(-d, -d * .5f), middle, color, 1.6f);
+                draw.AddLine(middle, Rotate(d, -d * .5f), color, 1.6f);
             }
         }
         else if (value is bool b)
@@ -243,7 +247,7 @@ internal sealed class QuickSettings(Configuration config)
         var options = Options.Where(o => o.Page == page).ToArray();
         if (options.Length == 0) return;
         bool expanded = expandedTools.Contains(page);
-        if (SettingsWindow.DrawSettingsRow(config, "quick-tools-" + page, "Favorites & reset options", expanded: expanded))
+        if (SettingsWindow.DrawSettingsRow(config, motion, "quick-tools-" + page, "Favorites & reset options", expanded: expanded))
         {
             if (expanded) expandedTools.Remove(page);
             else expandedTools.Add(page);
@@ -315,7 +319,7 @@ internal sealed class QuickSettings(Configuration config)
         Heading("One-click presets");
         for (int i = 0; i < PresetNames.Length; i++)
         {
-            if (ImGui.Selectable(PresetNames[i] + "###preset-" + i, presetIndex == i)) presetIndex = i;
+            if (SettingsWindow.DrawSettingsRow(config, motion, "preset-" + i, PresetNames[i], presetIndex == i)) presetIndex = i;
             if (ImGui.IsItemHovered()) ImGuiUtil.Tooltip(PresetDescriptions[i]);
         }
         if (presetIndex >= 0)
@@ -359,7 +363,7 @@ internal sealed class QuickSettings(Configuration config)
                 nameof(Configuration.BeaconAutoTellPopouts), nameof(Configuration.BeaconConversationList),
                 nameof(Configuration.BeaconUnreadTabGlow), nameof(Configuration.BeaconUnreadTabPulse),
                 nameof(Configuration.BeaconTellSound), nameof(Configuration.BeaconMentions),
-                nameof(Configuration.BeaconFriends), nameof(Configuration.ShowEmotes) })
+                nameof(Configuration.BeaconFriends), nameof(Configuration.ShowEmotes), nameof(Configuration.BeaconSettingsAnimations) })
                 if (!config.BeaconFavoriteSettings.Contains(key)) DrawOption(ByKey[key]);
         if (ImGui.Button("Themes & colors")) openPage(5);
         ImGui.SameLine();
