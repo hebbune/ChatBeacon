@@ -17,6 +17,7 @@ public sealed class SettingsWindow : Window
     private Configuration Mutable { get; }
     private List<ISettingsTab> Tabs { get; }
     private int CurrentTab;
+    private int LastDrawnPage = -1;
     private string SectionSearch = "";
     private float? SplitMouseX;
     private readonly QuickSettings Quick;
@@ -149,6 +150,7 @@ public sealed class SettingsWindow : Window
             SplitMouseX = null;
             Initialise();
             Quick.Begin();
+            LastDrawnPage = -1;
             CurrentTab = 0;
             SectionSearch = "";
         }
@@ -264,6 +266,10 @@ public sealed class SettingsWindow : Window
                     ImGui.SetScrollY(0f);
                 }
                 var search = SectionSearch.Trim();
+                int drawnPage = search.Length > 0 ? -1 : CurrentTab;
+                changed |= LastDrawnPage != drawnPage;
+                LastDrawnPage = drawnPage;
+                if (changed) ImGui.SetScrollY(0f);
                 ImGui.TextColored(Mutable.BeaconAccent, search.Length > 0 ? "Search results" : PageLabel(CurrentTab));
                 ImGui.Separator();
                 ImGui.Spacing();
