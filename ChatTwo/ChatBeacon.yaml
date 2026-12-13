@@ -13,6 +13,8 @@ changelog: |-
   - Add a local PepeLaugh fallback and remote lookup status; pause searches after access-denied or rate-limit responses.
   - Queue automatic Tell pop-outs independently of ordinary tab delivery and reveal existing private windows on incoming tells without taking keyboard focus.
   - Expand standard emoji compatibility (1565 matched Messenger names) and add 37 common BetterTTV static fallbacks including GIGACHAD. Optional local import of Messenger's cached emote IDs.
+  - Add 202 further BetterTTV fallback mappings and load the current top-100 catalogue. Include a static 7TV SNIFFA fallback.
+  - Decode WebP emotes off the rendering thread with SkiaSharp, displaying their first frame. In-game tests confirmed PepeLaugh, pepeJAMJAM, SNIFFA and confusedCat render and chat scrolling remains smooth.
 accepts_feedback: false
 tags:
   - Social
