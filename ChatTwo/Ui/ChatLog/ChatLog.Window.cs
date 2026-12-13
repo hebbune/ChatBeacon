@@ -1035,6 +1035,32 @@ public partial class ChatLog : Window, IChatWindow
         }
     }
 
+    // Draw only on the existing tab item, not inside the chat message loop.
+    // No timers, allocations, new widgets or changes to the scroll layout.
+    private static void DrawUnreadTabGlow(Tab tab, bool selected)
+    {
+        var c = Plugin.Config;
+        if (!c.BeaconUnreadTabGlow || selected || tab.Unread == 0 ||
+            tab.UnreadMode == UnreadMode.None || !ImGui.IsItemVisible()) return;
+
+        long now = Environment.TickCount64;
+        long last = Volatile.Read(ref tab.BeaconLastUnreadAt);
+        float strength = .68f;
+        // Slow breathing rather than a rapid strobe. Use a shared phase so
+        // frequent messages extend the animation instead of constantly restarting it.
+        if (c.BeaconUnreadTabPulse && last > 0 && now - last >= 0 && now - last < 4000)
+            strength = .68f + .26f * MathF.Sin((now % 1600) * (2f * MathF.PI / 1600f));
+        var min = ImGui.GetItemRectMin() + new Vector2(1f);
+        var max = ImGui.GetItemRectMax() - new Vector2(1f);
+        if (max.X <= min.X || max.Y <= min.Y) return;
+        var accent = c.BeaconAccent;
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(new Vector2(min.X, min.Y + 2f),
+            new Vector2(MathF.Min(min.X + 3f, max.X), MathF.Max(min.Y + 2f, max.Y - 2f)),
+            ColourUtil.Vector4ToAbgr(accent with { W = strength }), 1f);
+        draw.AddRect(min, max, ColourUtil.Vector4ToAbgr(accent with { W = strength * .65f }), 3f);
+    }
+
     private void DrawTabBar()
     {
         using var tabBar = ImRaii.TabBar("##chat2-tabs");
@@ -1055,6 +1081,7 @@ public partial class ChatLog : Window, IChatWindow
 
             var displayName = PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet() ? "Private tell" : tab.Name;
             using var tabItem = ImRaii.TabItem($"{displayName}{unread}###log-tab-{tabI}", flags);
+            DrawUnreadTabGlow(tab, tabItem.Success || tabI == Plugin.WantedTab);
             if (!(PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) DrawTabContextMenu(tab, tabI);
 
             if (!tabItem.Success)
@@ -1118,6 +1145,7 @@ public partial class ChatLog : Window, IChatWindow
                     var openMark = conversation && tab.PopOut ? " *" : "";
                     var clicked = ImGui.Selectable($"{displayName}{openMark}{unread}###log-tab-{tabI}", selected);
                     if (selected) BeaconTheme.DrawGlow(Plugin.Config, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+                    else DrawUnreadTabGlow(tab, clicked);
                     if (conversation && !privateMode && ImGui.IsItemHovered()) ImGui.SetTooltip(tab.TellTarget.ToTargetString() + (tab.PopOut ? " | Click to bring window forward; right-click to dock" : " | Click to read; right-click to pop out"));
                     // Handle explicit clicks before the context menu can change tab indices.
                     if (tab.PopOut)
