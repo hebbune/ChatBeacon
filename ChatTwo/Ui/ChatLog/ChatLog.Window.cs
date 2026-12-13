@@ -1285,8 +1285,7 @@ public partial class ChatLog : Window, IChatWindow
         var tabs = Plugin.Config.Tabs;
         var tab = choice.Tab;
         int index = tabs.IndexOf(tab);
-        if (index < 0 || Plugin.SettingsWindow.IsOpen ||
-            (PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) return;
+        if (index < 0 || (PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) return;
         if (choice.PopOut)
         {
             int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, tab));
