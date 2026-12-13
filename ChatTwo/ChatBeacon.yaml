@@ -7,8 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Optional keep-typing mode for private pop-outs: return keyboard focus after sending a PM, without changing normal main-chat input behavior.
-  - Escape or clicking elsewhere releases typing focus. Disabled by default.
+  - Show a compact theme-matching Screenshot mode indicator above chat whenever anonymization is active.
+  - Click the indicator to exit Screenshot mode immediately. Supports sidebar and classic tab layouts, with shorter labels for narrow windows.
+  - The indicator disappears when disabled; the original context-menu toggle remains available.
 accepts_feedback: false
 tags:
   - Social

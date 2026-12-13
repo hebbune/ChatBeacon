@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.30 — Screenshot mode indicator (development candidate)
+- Add a single-line, theme-aware Screenshot mode exit banner above the main chat. Draw before sizing either tab layout, adapt the label to narrow widths, and use the same webinterface refresh as the existing context-menu toggle. No UI space or text measurement when screenshot mode is off. Pending compilation and in-game layout testing. Public feed remains on 0.2.29.
+
 ## 0.2.29 — Keep typing in PMs (development candidate)
 - Add default-off Keep typing after sending a PM. Request a single next-frame input refocus after a non-command PM draft is consumed, only if the window remains focused; Escape, mouse interactions and other focus requests cancel the pending refocus. Use ImGui's next-frame keyboard capture request instead of intercepting movement keys. Pending compilation and in-game keyboard testing.
 

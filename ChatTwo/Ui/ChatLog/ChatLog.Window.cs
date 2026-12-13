@@ -431,6 +431,43 @@ public partial class ChatLog : Window, IChatWindow
         }
     }
 
+    private void DrawScreenshotModeBanner()
+    {
+        if (!PlayerUtil.ScreenshotMode) return;
+
+        var style = ImGui.GetStyle();
+        float width = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
+        // Match the current theme rather than forcing a bright warning color.
+        // The whole strip is a single accessible, clearly labelled exit action.
+        var accent = Plugin.Config.BeaconThemeEnabled
+            ? Plugin.Config.BeaconAccent
+            : style.Colors[(int)ImGuiCol.Text];
+        var surface = style.Colors[(int)ImGuiCol.FrameBg] with { W = 1f };
+        var normal = Vector4.Lerp(surface, accent with { W = 1f }, .14f);
+        var hovered = Vector4.Lerp(surface, accent with { W = 1f }, .26f);
+        var pressed = Vector4.Lerp(surface, accent with { W = 1f }, .36f);
+        string label = "Screenshot mode active   |   Disable";
+        if (ImGui.CalcTextSize(label).X + style.FramePadding.X * 2f > width)
+            label = "Screenshot mode | Exit";
+        if (ImGui.CalcTextSize(label).X + style.FramePadding.X * 2f > width)
+            label = "Privacy mode | Exit";
+        if (ImGui.CalcTextSize(label).X + style.FramePadding.X * 2f > width)
+            label = "Exit privacy";
+
+        using var normalColor = ImRaii.PushColor(ImGuiCol.Button, normal);
+        using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, hovered);
+        using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, pressed);
+        using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, MathF.Max(4f, style.FrameRounding));
+        if (ImGui.Button(label + "###cb-exit-screenshot-mode", new Vector2(width, 0f)))
+        {
+            PlayerUtil.ScreenshotMode = false;
+            // Same update as the original message context menu toggle.
+            Plugin.ServerCore.SendBulkMessageList();
+        }
+        if (ImGui.IsItemHovered())
+            ImGuiUtil.Tooltip("Screenshot mode is active. Character names are anonymized and private windows/history are hidden. Click to disable and reveal real names again.");
+    }
+
     private static bool IsChatMode => Plugin.Config.PreviewPosition is PreviewPosition.Inside or PreviewPosition.Tooltip;
     private unsafe void DrawChatLog()
     {
@@ -449,6 +486,10 @@ public partial class ChatLog : Window, IChatWindow
 
         if (IsChatMode && Plugin.InputPreview.IsDrawable)
             Plugin.InputPreview.CalculatePreview();
+
+        // Draw before sizing either chat layout, so the remaining history
+        // height automatically accounts for the single-line privacy banner.
+        DrawScreenshotModeBanner();
 
         if (Plugin.Config.SidebarTabView)
             DrawTabSidebar();
