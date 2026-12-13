@@ -72,6 +72,7 @@ public class Configuration : IPluginConfiguration
     // Width in logical UI pixels; the settings splitter saves independently of form edits.
     public float BeaconSettingsSidebarWidth = 225f;
     public HashSet<string> BeaconFavoriteSettings = new(StringComparer.Ordinal);
+    public bool BeaconSettingsAnimations = true;
     public bool BeaconThemeEnabled = true;
     public bool BeaconStacked = false;
     // One-time upgrade to the inline-first layout; subsequent choices are retained.
@@ -252,6 +253,7 @@ public class Configuration : IPluginConfiguration
 
         BeaconSettingsSidebarWidth = float.IsFinite(other.BeaconSettingsSidebarWidth) ? Math.Clamp(other.BeaconSettingsSidebarWidth, 135f, 600f) : 225f;
         BeaconFavoriteSettings = (other.BeaconFavoriteSettings ?? new()).ToHashSet(StringComparer.Ordinal);
+        BeaconSettingsAnimations = other.BeaconSettingsAnimations;
         BeaconThemeEnabled = other.BeaconThemeEnabled;
         BeaconStacked = other.BeaconStacked;
         BeaconInlineLayoutMigrated = other.BeaconInlineLayoutMigrated;
