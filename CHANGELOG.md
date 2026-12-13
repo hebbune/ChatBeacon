@@ -1,11 +1,11 @@
-## 0.2.24 — Tell window visibility (test candidate)
-- Newly created and automatically reopened private windows request a one-time visual raise and expansion, without changing keyboard focus. Adds privacy-safe debug messages to distinguish conversation creation from window drawing. Candidate fix for delayed visibility; pending reproduction and testing. Public installation feed remains on 0.2.23.
-
 # ChatBeacon changelog
 
-## 0.2.23 — Messenger polish (test candidate)
+## 0.2.24 — Tell window visibility (experimental beta)
+- Newly created and automatically reopened private windows request a one-time visual raise and expansion, without changing keyboard focus. Adds privacy-safe debug messages to distinguish conversation creation from window drawing. Candidate fix for delayed visibility; the reported intermittent issue has not yet been reproduced.
+
+## 0.2.23 — Messenger polish (public beta)
 - Build version bumped to 0.2.23.0 after iterative in-game testing of 0.2.22. Includes all changes below, notably grouped sender headers, separate world visibility, improved emoji picker, self-alignment, Tell routing and hover-only accents.
-- Public feed remains on 0.2.21.0 until the new build is tested and packaged.
+- Published as public beta v0.2.23.0.
 
 - Initialize the main chat input channel after reload/login even when the native label is empty. Refresh native routing after standalone channel commands, isolate per-tab channel state and preserve explicit slash commands after Tell activation. Fixed-channel tabs retain their configured recipient. Pending reload and channel-switch runtime testing.
 

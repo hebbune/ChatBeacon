@@ -7,27 +7,10 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Optional Messenger layout for all chat channels and ordinary pop-outs.
-  - Incoming/outgoing bubble colors and adjustable corner roundness.
-  - Paged bubble history, compact system messages, centered date/time dividers and adjustable Messenger density.
-  - Search saved tell conversations by character and world, browse older messages, or reopen a reply tab.
-  - Separate ordinary message text and name colors, with optional individual character colors.
-  - Explicit :emote: syntax, regular static emoji, native game symbols and compact searchable smiley picker in chat and PMs.
-  - Choose any of the three built-in chimes for every alert or personal tell sound.
-  - Message length indicator below chat and PM input, with near-limit warnings.
-  - Independent notification sounds for player chat channels, including individual linkshells, alliance, FC and party.
-  - Restore saved private conversations on open/reopen independently of the general chat history limit.
-  - Sender names above bubbles, consecutive message grouping and refined alignment.
-  - Independent own/other world display controls for existing and new messages.
-  - Game symbols open first in a width-aligned eight-column emoji picker.
-  - Correct outgoing group-chat alignment and hover-only bubble highlights.
-  - Named Tell recipients in the main chat input and safer channel selection.
-  - Graceful missing-emote fallback and slow UI frame diagnostics.
-  - Per-channel Hybrid layout for busy chats, adjustable smaller sender names and independent sender grouping on each side.
-  - Optional own-name hiding in Hybrid (off by default), and world display for linked same-world players.
-  - More reliable input channel initialization after reload and standalone channel commands.
-  - Reorganized settings into focused, keyword-searchable sidebar pages.
-  - Optional Enter-key priority for the last explicitly active private-message window; main chat clicks and channel shortcuts restore main-chat input.
+  - Experimental fix for incoming Tell windows that remain behind other windows or retain a collapsed state.
+  - Automatically opened and reopened PM windows are raised once without taking keyboard focus.
+  - Added debug diagnostics for conversation creation and window display, without logging message contents.
+  - The reported intermittent issue has not yet been reproduced; feedback is welcome.
 accepts_feedback: false
 tags:
   - Social
