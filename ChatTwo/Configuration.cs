@@ -115,6 +115,8 @@ public class Configuration : IPluginConfiguration
     public System.Numerics.Vector4 BeaconControlColor = new(.14f,.16f,.20f,1f);
     public System.Numerics.Vector4 BeaconGlowColor = new(1f,.63f,.25f,1f);
     public float BeaconGlowStrength = .55f;
+    public bool BeaconUnreadTabGlow = true;
+    public bool BeaconUnreadTabPulse = true;
     public System.Numerics.Vector4 BeaconPrivateColor = new(.075f,.085f,.105f,1f);
     public bool BeaconSeparatePrivateColor = false;
     public bool BeaconConversationList = true;
@@ -286,6 +288,8 @@ public class Configuration : IPluginConfiguration
         BeaconControlColor = other.BeaconControlColor;
         BeaconGlowColor = other.BeaconGlowColor;
         BeaconGlowStrength = other.BeaconGlowStrength;
+        BeaconUnreadTabGlow = other.BeaconUnreadTabGlow;
+        BeaconUnreadTabPulse = other.BeaconUnreadTabPulse;
         BeaconPrivateColor = other.BeaconPrivateColor;
         BeaconSeparatePrivateColor = other.BeaconSeparatePrivateColor;
         BeaconConversationList = other.BeaconConversationList;
@@ -467,6 +471,7 @@ public class Tab
     // Transient UI request for an automatically opened private window.
     [NonSerialized] internal bool BeaconAutoRevealPending;
     [NonSerialized] public uint Unread;
+    [NonSerialized] internal long BeaconLastUnreadAt;
     [NonSerialized] public uint LastSendUnread;
     [NonSerialized] public long LastActivity;
     [NonSerialized] public MessageList Messages = new();
@@ -526,9 +531,15 @@ public class Tab
         if (!unread)
             return;
 
-        Unread += 1;
+        NoteUnread();
         if (message.Matches(Plugin.Config.InactivityHideChannelsV2, Plugin.Config.InactivityHideExtraChatAll, Plugin.Config.InactivityHideExtraChatChannels))
             LastActivity = Environment.TickCount64;
+    }
+
+    internal void NoteUnread()
+    {
+        Volatile.Write(ref BeaconLastUnreadAt, Environment.TickCount64);
+        Unread += 1;
     }
 
     public void Clear()
@@ -545,6 +556,7 @@ public class Tab
             UnreadMode = UnreadMode,
             UnhideOnActivity = UnhideOnActivity,
             Unread = Unread,
+            BeaconLastUnreadAt = Volatile.Read(ref BeaconLastUnreadAt),
             LastActivity = LastActivity,
             DisplayTimestamp = DisplayTimestamp,
             Channel = Channel,
