@@ -1,5 +1,9 @@
 # ChatBeacon changelog
 
+## 0.2.34 — Clipboard hotfix (testing)
+- Restore whole-bubble context actions and emote-image copying without changing bubble geometry or scrolling. Add selectable read-only message text on demand. Retain rich payload menus and screenshot-mode masking of copied text.
+- Return immediately from input character-filter callbacks, preserve native text editing shortcuts in the ImGui keybind path, and add explicit Copy draft / Paste into draft actions. Menu paste appends valid characters within the existing UTF-8 budget; native Ctrl+V handles selection. Runtime testing pending.
+
 ## 0.2.33 — Manual tell window fix (testing)
 - Add explicit Tell tab window-mode actions. Apply window changes before drawing, remember manually docked private conversations across reloads, and respect this preference during automatic Tell handling. Right-click the private window header to dock it as well. Pending in-game verification.
 - Queue explicit player-context-menu tell requests until the next UI frame. Open or reveal the dedicated conversation independently of automatic pop-out settings, reuse existing tabs case-insensitively, preserve one main tab, and restore saved history lazily. Pending in-game verification.
