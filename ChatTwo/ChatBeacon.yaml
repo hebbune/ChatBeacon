@@ -16,6 +16,7 @@ changelog: |-
   - Match diagnostic progress color to the theme.
   - Experimental, default-off measured-height clipping for off-screen plain-text rows in dedicated PM windows only; retain the existing rich renderer and an immediate fallback.
   - Add approximate P95/P99 CPU draw timing bounds.
+  - Guard tiny private windows against zero or negative history/input dimensions; add a modest minimum private-window size.
 accepts_feedback: false
 tags:
   - Social

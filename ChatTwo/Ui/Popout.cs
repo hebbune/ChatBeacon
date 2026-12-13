@@ -77,6 +77,14 @@ public class Popout : Window, IChatWindow
 
         Size = tab.BeaconConversation ? new Vector2(420, 250) : new Vector2(350, 350);
         SizeCondition = ImGuiCond.FirstUseEver;
+        // Keep space for the recipient, composer and a small message viewport.
+        // Ordinary channel popouts retain their previous resize behavior.
+        if (tab.BeaconConversation)
+            SizeConstraints = new WindowSizeConstraints
+            {
+                MinimumSize = new Vector2(200f, 140f),
+                MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
+            };
 
         IsOpen = true;
         RespectCloseHotkey = false;
@@ -219,6 +227,12 @@ public class Popout : Window, IChatWindow
             }
         }
 
+        // ImGui treats a zero/negative child size as a request to fill the
+        // remaining region (minus an offset), not as a tiny fixed viewport.
+        // That can compete with the composer when a PM window is very short.
+        if (Tab.BeaconConversation)
+            remainingHeight = MathF.Max(1f, remainingHeight);
+
         if (Tab.BeaconConversation && Plugin.Config.BeaconMessengerPrivateLayout)
             DrawMessengerConversationLog(remainingHeight);
         else
@@ -270,7 +284,9 @@ public class Popout : Window, IChatWindow
         var available = ImGui.GetContentRegionAvail().X;
         var pickerWidth = ImGuiUtil.CalcIconButtonSize().X + ImGui.GetStyle().ItemSpacing.X;
         bool showEmoji = !Tab.InputDisabled && available > pickerWidth + 32f;
-        InputHandler.DrawInputArea(Tab, available - (showEmoji ? pickerWidth : 0f), ref tellSpecial, fullDraftTooltip);
+        float inputWidth = available - (showEmoji ? pickerWidth : 0f);
+        if (Tab.BeaconConversation) inputWidth = MathF.Max(1f, inputWidth);
+        InputHandler.DrawInputArea(Tab, inputWidth, ref tellSpecial, fullDraftTooltip);
         if (showEmoji)
         {
             ImGui.SameLine();
