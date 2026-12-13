@@ -7,9 +7,9 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Untested in game: public beta for early feedback. Back up settings and history before updating.
-  - Highlight unread channels and conversations with a gentle accent-color pulse, then a steady unread outline.
-  - Configure highlights and animation separately under Chat layout. Existing unread modes and scroll behavior retained.
+  - The Lazy Update: grouped settings navigation and a Quick Setup dashboard.
+  - Preview five presets, pick a theme, search and favorite individual supported settings, reset listed section options, and undo recent edits.
+  - Recommended defaults for fresh installations only. Existing configs and original detailed pages are retained.
 accepts_feedback: false
 tags:
   - Social
