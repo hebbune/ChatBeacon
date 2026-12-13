@@ -9,7 +9,7 @@ namespace ChatTwo;
 /// <summary>Local, read-only archive; uses independent connections rather than the live writer.</summary>
 internal static class BeaconConversationArchive
 {
-    internal sealed record Contact(string Name, uint World, long LastDate, long Count, byte[][] Senders);
+    internal sealed record Contact(string Name, uint World, long LastDate, long Count, byte[][] Senders, ulong Receiver = 0);
     internal sealed record Entry(DateTimeOffset Date, bool Outgoing, string Text);
     internal sealed record DirectoryResult(Contact[] Contacts, long Unidentified);
     internal sealed record Page(Entry[] Entries, bool HasOlder);
@@ -25,25 +25,28 @@ internal static class BeaconConversationArchive
         catch { db.Dispose(); throw; }
     }
 
-    private static void BindReceiver(SqliteCommand cmd, ulong receiver)
+    private static void BindReceiver(SqliteCommand cmd, ulong receiver, bool bindReceiver = true)
     {
-        cmd.Parameters.AddWithValue("$receiver", receiver);
+        if (bindReceiver) cmd.Parameters.AddWithValue("$receiver", receiver);
         cmd.Parameters.AddWithValue("$incoming", (int)ChatType.TellIncoming);
         cmd.Parameters.AddWithValue("$outgoing", (int)ChatType.TellOutgoing);
         cmd.CommandTimeout = 30;
     }
 
-    internal static DirectoryResult List(string path, ulong receiver, string selfName, uint selfWorld, CancellationToken token)
+    internal static DirectoryResult List(string path, ulong receiver, string selfName, uint selfWorld, CancellationToken token, bool includeOtherCharacters = false)
     {
         using var db = Open(path);
         using var cmd = db.CreateCommand();
+        // Cross-character browsing is explicit and read-only. Keep each local
+        // character's contact separate, even if the other player is identical.
         cmd.CommandText = @"
-            SELECT SenderSource, MAX(Date), COUNT(*)
+            SELECT SenderSource, MAX(Date), COUNT(*), Receiver
             FROM messages
-            WHERE Receiver = $receiver AND Deleted = false AND ChatType IN ($incoming, $outgoing)
-            GROUP BY SenderSource";
-        BindReceiver(cmd, receiver);
-        var groups = new Dictionary<(string Name, uint World), (string Name, long Last, long Count, List<byte[]> Blobs)>();
+            WHERE " + (includeOtherCharacters ? "Receiver <> 0" : "Receiver = $receiver") + @"
+            AND Deleted = false AND ChatType IN ($incoming, $outgoing)
+            GROUP BY Receiver, SenderSource";
+        BindReceiver(cmd, receiver, !includeOtherCharacters);
+        var groups = new Dictionary<(ulong Owner, string Name, uint World), (string Name, long Last, long Count, List<byte[]> Blobs)>();
         long unidentified = 0;
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -55,13 +58,14 @@ internal static class BeaconConversationArchive
                 if (reader.IsDBNull(0)) { unidentified += count; continue; }
                 var blob = reader.GetFieldValue<byte[]>(0);
                 var source = MessagePackSerializer.Deserialize<SeString>(blob, MessageStore.MsgPackOptions);
+                var owner = (ulong)reader.GetInt64(3);
                 var candidates = source.Payloads.OfType<PlayerPayload>()
                     .Where(p => !string.IsNullOrWhiteSpace(p.PlayerName) && p.World.RowId != 0 &&
-                        !(p.World.RowId == selfWorld && string.Equals(p.PlayerName, selfName, StringComparison.OrdinalIgnoreCase)))
+                        !(owner == receiver && p.World.RowId == selfWorld && string.Equals(p.PlayerName, selfName, StringComparison.OrdinalIgnoreCase)))
                     .DistinctBy(p => (p.PlayerName.ToUpperInvariant(), p.World.RowId)).Take(2).ToArray();
                 if (candidates.Length != 1) { unidentified += count; continue; }
                 var person = candidates[0];
-                var key = (person.PlayerName.ToUpperInvariant(), person.World.RowId);
+                var key = (owner, person.PlayerName.ToUpperInvariant(), person.World.RowId);
                 var date = reader.GetInt64(1);
                 if (!groups.TryGetValue(key, out var existing))
                     existing = (person.PlayerName, date, 0, new List<byte[]>());
@@ -74,7 +78,7 @@ internal static class BeaconConversationArchive
             }
         }
         return new DirectoryResult(groups.Select(kv => new Contact(kv.Value.Name, kv.Key.World, kv.Value.Last,
-            kv.Value.Count, kv.Value.Blobs.ToArray())).OrderByDescending(c => c.LastDate).ToArray(), unidentified);
+            kv.Value.Count, kv.Value.Blobs.ToArray(), kv.Key.Owner)).OrderByDescending(c => c.LastDate).ToArray(), unidentified);
     }
 
     // TEMP tables are connection-local; the main database is opened read-only.

@@ -9,6 +9,8 @@ repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
   - Sync service tags (Lightless, PlayerSync and Snowcloak) are disabled by default for new configurations.
   - Users can opt in under Friend & sync tags. Existing saved preferences and native friend hearts remain unchanged.
+  - Optional automatic opening and reopening of PM windows when sending a Tell, independent of incoming Tell settings.
+  - Find conversations can explicitly include other local characters' saved Tell history in separate read-only threads; live replies remain character-specific.
 accepts_feedback: false
 tags:
   - Social

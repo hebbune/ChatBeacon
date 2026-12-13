@@ -76,6 +76,7 @@ public class Configuration : IPluginConfiguration
     // One-time upgrade to the inline-first layout; subsequent choices are retained.
     public bool BeaconInlineLayoutMigrated;
     public bool BeaconAutoTellPopouts = true;
+    public bool BeaconAutoOutgoingTellPopouts = false;
     public bool BeaconReopenTellPopouts = true;
     public int BeaconMaxTellPopouts = 12;
     public bool BeaconFriends = true;
@@ -248,6 +249,7 @@ public class Configuration : IPluginConfiguration
         BeaconStacked = other.BeaconStacked;
         BeaconInlineLayoutMigrated = other.BeaconInlineLayoutMigrated;
         BeaconAutoTellPopouts = other.BeaconAutoTellPopouts;
+        BeaconAutoOutgoingTellPopouts = other.BeaconAutoOutgoingTellPopouts;
         BeaconReopenTellPopouts = other.BeaconReopenTellPopouts;
         BeaconMaxTellPopouts = Math.Clamp(other.BeaconMaxTellPopouts, 1, 20);
         BeaconFriends = other.BeaconFriends;

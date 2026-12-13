@@ -38,8 +38,8 @@ public class MessageManager : IAsyncDisposable
     private readonly object PendingSyncLock = new();
     private volatile bool restoreHistoryPending = true;
     private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
-    // The worker publishes only new incoming tells; history loading never opens windows.
-    private readonly ConcurrentQueue<Message> IncomingTellPopouts = new();
+    // The worker publishes live tells only; history loading never opens windows.
+    private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
     private readonly object AutoTellTabLock = new();
     // UI-thread bookkeeping only; readers have separate, read-only SQLite connections.
     private sealed class ConversationLoad(ulong receiver, string name, uint world)
@@ -142,7 +142,7 @@ public class MessageManager : IAsyncDisposable
         restoreHistoryPending = false;
         DrainPendingSync();
         LastContentId = 0;
-        while (IncomingTellPopouts.TryDequeue(out _)) { }
+        while (LiveTellPopouts.TryDequeue(out _)) { }
         conversationLoads.Clear();
     }
 
@@ -342,9 +342,11 @@ public class MessageManager : IAsyncDisposable
                     Plugin.ServerCore.SendNewMessage(message);
             }
         }
-        if ((Plugin.Config.BeaconAutoTellPopouts || Plugin.Config.BeaconConversationList) && chatCode.Type == ChatType.TellIncoming &&
-            IncomingTellPopouts.Count < 256)
-            IncomingTellPopouts.Enqueue(message);
+        bool incoming = chatCode.Type == ChatType.TellIncoming;
+        bool outgoing = chatCode.Type == ChatType.TellOutgoing;
+        if (((incoming && (Plugin.Config.BeaconAutoTellPopouts || Plugin.Config.BeaconConversationList)) ||
+             (outgoing && Plugin.Config.BeaconAutoOutgoingTellPopouts)) && LiveTellPopouts.Count < 256)
+            LiveTellPopouts.Enqueue(message);
     }
 
     // Called when a private tab is actually displayed, including after docking,
@@ -459,10 +461,10 @@ public class MessageManager : IAsyncDisposable
     {
         foreach (var tab in conversationLoads.Keys.ToArray())
             if (!Plugin.Config.Tabs.Contains(tab)) conversationLoads.Remove(tab);
-        if ((!Plugin.Config.BeaconAutoTellPopouts && !Plugin.Config.BeaconConversationList) || !Plugin.ClientState.IsLoggedIn ||
+        if ((!Plugin.Config.BeaconAutoTellPopouts && !Plugin.Config.BeaconAutoOutgoingTellPopouts && !Plugin.Config.BeaconConversationList) || !Plugin.ClientState.IsLoggedIn ||
             Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode || Sheets.IsInForay())
         {
-            while (IncomingTellPopouts.TryDequeue(out _)) { }
+            while (LiveTellPopouts.TryDequeue(out _)) { }
             return;
         }
         // The settings editor owns a cloned tab list. Do not mutate the live list
@@ -472,20 +474,29 @@ public class MessageManager : IAsyncDisposable
         var receiver = Plugin.PlayerState.ContentId;
         if (receiver == 0) return;
         bool changed = false;
-        for (int i = 0; i < 64 && IncomingTellPopouts.TryDequeue(out var message); i++)
+        for (int i = 0; i < 64 && LiveTellPopouts.TryDequeue(out var message); i++)
         {
             if (message.Receiver != receiver || DateTimeOffset.UtcNow - message.Date > TimeSpan.FromMinutes(5)) continue;
-            var sender = message.SenderSource.Payloads.OfType<Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload>().FirstOrDefault();
-            if (sender is null || string.IsNullOrWhiteSpace(sender.PlayerName) || sender.World.RowId == 0 ||
-                !Sheets.WorldSheet.TryGetRow(sender.World.RowId, out var world) || !world.IsPublic) continue;
-            if (sender.World.RowId == self.HomeWorld.RowId && string.Equals(sender.PlayerName, self.Name.TextValue, StringComparison.OrdinalIgnoreCase)) continue;
+            bool outgoing = message.Code.Type == ChatType.TellOutgoing;
+            if (outgoing && !Plugin.Config.BeaconAutoOutgoingTellPopouts) continue;
+            if (!outgoing && message.Code.Type != ChatType.TellIncoming) continue;
+            // Outgoing native tell events link the recipient in SenderSource.
+            // Never infer a recipient from message text, the draft or current tab.
+            var peers = message.SenderSource.Payloads.OfType<Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload>()
+                .Where(p => !string.IsNullOrWhiteSpace(p.PlayerName) && p.World.RowId != 0 &&
+                    !(p.World.RowId == self.HomeWorld.RowId && string.Equals(p.PlayerName, self.Name.TextValue, StringComparison.OrdinalIgnoreCase)))
+                .DistinctBy(p => (p.PlayerName.ToUpperInvariant(), p.World.RowId)).Take(2).ToArray();
+            if (peers.Length != 1) continue;
+            var sender = peers[0];
+            if (!Sheets.WorldSheet.TryGetRow(sender.World.RowId, out var world) || !world.IsPublic) continue;
             lock (AutoTellTabLock)
             {
                 var tabs = Plugin.Config.Tabs;
                 var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
                     t.TellTarget.World == sender.World.RowId && string.Equals(t.TellTarget.Name, sender.PlayerName, StringComparison.OrdinalIgnoreCase));
                 int limit = Math.Clamp(Plugin.Config.BeaconMaxTellPopouts, 1, 20);
-                bool room = Plugin.Config.BeaconAutoTellPopouts && tabs.Count(t => t.BeaconConversation && t.PopOut) < limit;
+                bool autoOpen = outgoing ? Plugin.Config.BeaconAutoOutgoingTellPopouts : Plugin.Config.BeaconAutoTellPopouts;
+                bool room = autoOpen && tabs.Count(t => t.BeaconConversation && t.PopOut) < limit;
                 if (conversation is null)
                 {
                     if ((!room && !Plugin.Config.BeaconConversationList) || tabs.Count(t => t.BeaconConversation) >= 200) continue; // Normal chat/history retain every tell.
@@ -501,11 +512,11 @@ public class MessageManager : IAsyncDisposable
                     conversation.HideInBattle = Plugin.Config.HideInBattle;
                     conversation.PopOut = room;
                     conversation.BeaconAutoRevealPending = room;
-                    Plugin.Log.Debug("ChatBeacon: New incoming tell conversation created; automatic window requested: {Room}", room);
+                    Plugin.Log.Debug("ChatBeacon: New live tell conversation created; outgoing: {Outgoing}; automatic window requested: {Room}", outgoing, room);
                     tabs.Add(conversation);
                     changed = true;
                 }
-                else if (!conversation.PopOut && room && Plugin.Config.BeaconReopenTellPopouts)
+                else if (!conversation.PopOut && room && (outgoing || Plugin.Config.BeaconReopenTellPopouts))
                 {
                     // Leave at least one ordinary tab in the main chat window.
                     int fallback = tabs.FindIndex(t => !t.PopOut && !ReferenceEquals(t, conversation));
@@ -517,13 +528,13 @@ public class MessageManager : IAsyncDisposable
                         conversation.SupportsInput = true;
                         conversation.PopOut = true;
                         conversation.BeaconAutoRevealPending = true;
-                        Plugin.Log.Debug("ChatBeacon: Incoming tell requested reopening a private window.");
+                        Plugin.Log.Debug("ChatBeacon: Live tell requested reopening a private window; outgoing: {Outgoing}", outgoing);
                         changed = true;
                     }
                 }
                 // The triggering message was processed before the new tab existed.
                 // MessageList deduplicates by message ID for existing conversations.
-                if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit)) conversation.Unread += 1;
+                if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit) && !outgoing) conversation.Unread += 1;
                 conversation.LastActivity = Environment.TickCount64;
             }
         }

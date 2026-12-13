@@ -1,6 +1,7 @@
 # ChatBeacon changelog
 
-## 0.2.28 — Opt-in sync tags (development candidate)
+## 0.2.28 — Opt-in sync tags and conversation controls (development candidate)
+- Add an independent, default-off outgoing Tell pop-out toggle; use only confirmed live messages with a unique linked recipient, reuse existing windows, preserve limits and focus. Add explicit cross-character read-only browsing in Find conversations, grouping by original receiver and contact. No database migration, message deletion or merging into live reply tabs. Older characters without stored names use local archive numbers. Pending compilation and runtime verification.
 - Disable sync service tags by default for new configurations. Existing saved choices are preserved; native friend hearts remain enabled by default. Clarify the opt-in setting and existing refresh gating. Pending compilation and in-game verification. Public feed remains on 0.2.27.
 
 ## 0.2.27 — Group input routing (hotfix candidate)

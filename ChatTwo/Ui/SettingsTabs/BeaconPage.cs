@@ -349,10 +349,15 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGuiUtil.HelpText("Private pop-out tell windows become cleaner chat bubbles with less repeated name spam. Time separators appear at most every five minutes (or on a new day); hover a bubble for its exact time. The main chat's Messenger layout is controlled separately under Chat layout. If Messenger is selected there, all ordinary channel windows use bubbles even when this private-window option is off.");
             ImGui.Checkbox("Automatically pop out incoming tells", ref c.BeaconAutoTellPopouts);
             ImGuiUtil.HelpText("Open a separate movable reply window when someone new sends you a tell. Messages from that person reuse the same window.");
+            ImGui.Checkbox("Automatically pop out outgoing tells", ref c.BeaconAutoOutgoingTellPopouts);
+            ImGuiUtil.HelpText("Optional: when you send a tell from normal chat, open or reopen that recipient's private window. Existing windows are reused and keyboard focus is not requested. Off by default.");
             if (c.BeaconAutoTellPopouts)
             {
                 ImGui.Checkbox("Reopen closed conversations on a new tell", ref c.BeaconReopenTellPopouts);
-                ImGuiUtil.HelpText("Closing a PM window docks the same conversation without deleting history. Their next tell opens it again. Turn this off to keep closed conversations in the main chat until you reopen them yourself.");
+                ImGuiUtil.HelpText("Closing a PM window docks the same conversation without deleting history. Their next incoming tell opens it again if enabled.");
+            }
+            if (c.BeaconAutoTellPopouts || c.BeaconAutoOutgoingTellPopouts)
+            {
                 ImGui.SliderInt("Maximum private windows", ref c.BeaconMaxTellPopouts, 1, 20);
                 ImGuiUtil.HelpText("Limits automatic pop-outs, not incoming messages. Extra tells still appear in normal chat and history. New windows do not request keyboard focus.");
             }
