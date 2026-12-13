@@ -544,7 +544,36 @@ public static class EmoteCache
                 if (image.Length <= 0)
                     throw new InvalidDataException("Emote image is empty.");
 
-                Texture = await Plugin.TextureProvider.CreateFromImageAsync(image);
+                // WIC on some Windows installations cannot decode WebP. Use
+                // the existing SkiaSharp decoder and upload only the first frame.
+                // This runs in the existing background loading task, not Draw().
+                if (emote.ImageType == "webp" ||
+                    (image.Length >= 12 && image.AsSpan(0, 4).SequenceEqual("RIFF"u8) &&
+                     image.AsSpan(8, 4).SequenceEqual("WEBP"u8)))
+                {
+                    if (image.Length > 8 * 1024 * 1024)
+                        throw new InvalidDataException("WebP exceeds encoded size limit.");
+                    using var stream = new MemoryStream(image, writable: false);
+                    using var codec = SKCodec.Create(stream) ?? throw new InvalidDataException("Invalid WebP emote.");
+                    var width = codec.Info.Width;
+                    var height = codec.Info.Height;
+                    if (width <= 0 || height <= 0 || width > 512 || height > 512)
+                        throw new InvalidDataException("WebP emote dimensions exceed the limit.");
+                    var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+                    using var bitmap = new SKBitmap(info);
+                    bitmap.Erase(SKColors.Transparent);
+                    var result = codec.GetPixels(info, bitmap.GetPixels(), bitmap.RowBytes, new SKCodecOptions(0, -1));
+                    if (result != SKCodecResult.Success)
+                        throw new InvalidDataException($"WebP first frame: {result}");
+                    var buffer = new byte[checked(width * height * 4)];
+                    for (var y = 0; y < height; y++)
+                        Marshal.Copy(IntPtr.Add(bitmap.GetPixels(), y * bitmap.RowBytes), buffer, y * width * 4, width * 4);
+                    Texture = await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), buffer);
+                }
+                else
+                {
+                    Texture = await Plugin.TextureProvider.CreateFromImageAsync(image);
+                }
                 IsLoaded = true;
             }
             catch (Exception ex)
