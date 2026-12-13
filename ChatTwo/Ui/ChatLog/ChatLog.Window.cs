@@ -29,6 +29,8 @@ public partial class ChatLog : Window, IChatWindow
 
     public bool TellSpecial;
     private readonly Stopwatch LastResize = new();
+    private float? SidebarDragMouseX;
+    private float LastSidebarDrawWidth = -1f;
     private readonly Dictionary<Guid, (int Font, bool Worlds, bool OwnWorld)> messageFontRevisions = new();
     private readonly BeaconMessenger messenger = new();
 
@@ -1104,18 +1106,22 @@ public partial class ChatLog : Window, IChatWindow
     {
         using var clearChildBg = ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero);
         var currentTab = -1;
-        using var tabTable = ImRaii.Table("tabs-table", 2, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable);
-        if (!tabTable.Success)
-            return;
-
-        ImGui.TableSetupColumn("tabs", ImGuiTableColumnFlags.WidthStretch, 0.82f);
-        ImGui.TableSetupColumn("chat", ImGuiTableColumnFlags.WidthStretch, 4.75f);
-
-        ImGui.TableNextColumn();
+        // Use explicit child width instead of relying on ImGui's persisted
+        // table stretch weights. The splitter and settings slider share one value.
+        float scale = Math.Max(.5f, ImGuiHelpers.GlobalScale);
+        float available = Math.Max(1f, ImGui.GetContentRegionAvail().X);
+        float splitter = Math.Min(8f * scale, available * .1f);
+        float maxWidth = Math.Max(1f, Math.Min(600f * scale, available - splitter - Math.Min(180f * scale, available * .5f)));
+        float minWidth = Math.Min(80f * scale, maxWidth);
+        float preferred = float.IsFinite(Plugin.Config.BeaconChatSidebarWidth) ? Plugin.Config.BeaconChatSidebarWidth : 160f;
+        float sidebarWidth = Math.Clamp(preferred * scale, minWidth, maxWidth);
+        if (LastSidebarDrawWidth >= 0f && Math.Abs(sidebarWidth - LastSidebarDrawWidth) > .5f)
+            LastResize.Restart();
+        LastSidebarDrawWidth = sidebarWidth;
 
         var hasTabSwitched = false;
-        var childHeight = GetRemainingHeightForMessageLog(true);
-        using (var child = ImRaii.Child("##chat2-tab-sidebar", new Vector2(-1, childHeight)))
+        var childHeight = Math.Max(1f, GetRemainingHeightForMessageLog(true));
+        using (var child = ImRaii.Child("##chat2-tab-sidebar", new Vector2(sidebarWidth, childHeight)))
         {
             if (child)
             {
@@ -1178,7 +1184,36 @@ public partial class ChatLog : Window, IChatWindow
             }
         }
 
-        ImGui.TableNextColumn();
+        ImGui.SameLine(0, 0);
+        ImGui.InvisibleButton("##chatbeacon-main-sidebar-splitter", new Vector2(splitter, childHeight));
+        bool dragging = ImGui.IsItemActive();
+        bool hovered = ImGui.IsItemHovered();
+        var lo = ImGui.GetItemRectMin();
+        var hi = ImGui.GetItemRectMax();
+        float x = (lo.X + hi.X) * .5f;
+        var accent = Plugin.Config.BeaconAccent with { W = dragging || hovered ? 1f : .35f };
+        ImGui.GetWindowDrawList().AddLine(new Vector2(x, lo.Y), new Vector2(x, hi.Y),
+            ImGui.ColorConvertFloat4ToU32(accent), dragging || hovered ? 2f : 1f);
+        if (hovered && !dragging) ImGuiUtil.Tooltip("Drag to resize the main chat sidebar. Width is saved automatically.");
+        if (dragging)
+        {
+            float mouse = ImGui.GetMousePos().X;
+            if (!ImGui.IsItemActivated() && SidebarDragMouseX is float previous && float.IsFinite(mouse) && mouse != previous)
+            {
+                float next = Math.Clamp(sidebarWidth + mouse - previous, minWidth, maxWidth);
+                if (Math.Abs(next - sidebarWidth) > .01f)
+                {
+                    float logical = Math.Clamp(next / scale, 80f, 600f);
+                    Plugin.Config.BeaconChatSidebarWidth = logical;
+                    Plugin.SettingsWindow.SyncChatSidebarWidth(logical);
+                    Plugin.DeferredSaveFrames = 60;
+                }
+            }
+            SidebarDragMouseX = mouse;
+        }
+        else SidebarDragMouseX = null;
+
+        ImGui.SameLine(0, 0);
 
         if (currentTab < 0 || currentTab >= Plugin.Config.Tabs.Count || Plugin.Config.Tabs[currentTab].PopOut)
         {
