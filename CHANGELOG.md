@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.35 — Unread tab highlights (development candidate)
+- Highlight unread channels and private conversations in horizontal and sidebar layouts with the existing accent color. Optional slow pulse for four seconds after the most recent unread message, followed by a steady indicator until read. Respects existing unread modes and focused conversation behavior. No changes to chat rendering, history or scroll geometry. Both highlight and pulse are configurable. Pending compilation and runtime testing.
+
 ## 0.2.34 — Clipboard hotfix (testing)
 - Restore whole-bubble context actions and emote-image copying without changing bubble geometry or scrolling. Add selectable read-only message text on demand. Retain rich payload menus and screenshot-mode masking of copied text.
 - Return immediately from input character-filter callbacks, preserve native text editing shortcuts in the ImGui keybind path, and add explicit Copy draft / Paste into draft actions. Menu paste appends valid characters within the existing UTF-8 budget; native Ctrl+V handles selection. Runtime testing pending.
