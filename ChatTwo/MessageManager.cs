@@ -326,6 +326,15 @@ public class MessageManager : IAsyncDisposable
 
         if (persistOnly || PendingThreadCancellationToken.IsCancellationRequested || pendingMessage.Receiver != CurrentContentId) return;
 
+        // Publish the live conversation event independently of the selected tab,
+        // unread filtering and optional web-interface delivery. The UI drain
+        // deduplicates the triggering message against normal tab distribution.
+        bool incoming = chatCode.Type == ChatType.TellIncoming;
+        bool outgoing = chatCode.Type == ChatType.TellOutgoing;
+        if (((incoming && (Plugin.Config.BeaconAutoTellPopouts || Plugin.Config.BeaconConversationList)) ||
+             (outgoing && Plugin.Config.BeaconAutoOutgoingTellPopouts)) && LiveTellPopouts.Count < 256)
+            LiveTellPopouts.Enqueue(message);
+
         var tabs = SnapshotTabs();
         var currentTab = Plugin.CurrentTab;
         var currentTabId = currentTab.Identifier;
@@ -342,11 +351,7 @@ public class MessageManager : IAsyncDisposable
                     Plugin.ServerCore.SendNewMessage(message);
             }
         }
-        bool incoming = chatCode.Type == ChatType.TellIncoming;
-        bool outgoing = chatCode.Type == ChatType.TellOutgoing;
-        if (((incoming && (Plugin.Config.BeaconAutoTellPopouts || Plugin.Config.BeaconConversationList)) ||
-             (outgoing && Plugin.Config.BeaconAutoOutgoingTellPopouts)) && LiveTellPopouts.Count < 256)
-            LiveTellPopouts.Enqueue(message);
+
     }
 
     // Called when a private tab is actually displayed, including after docking,
@@ -533,8 +538,15 @@ public class MessageManager : IAsyncDisposable
                         changed = true;
                     }
                 }
-                // The triggering message was processed before the new tab existed.
-                // MessageList deduplicates by message ID for existing conversations.
+                // An existing window can be behind the main chat or collapsed.
+                // Request the same non-focusing visual reveal as a new pop-out
+                // on an eligible incoming tell. Never reopen a closed window
+                // against the user's reopen preference or window limit.
+                if (!outgoing && autoOpen && conversation.PopOut)
+                    conversation.BeaconAutoRevealPending = true;
+
+                // MessageList deduplicates by message ID whether tab distribution
+                // or the live event reaches the conversation first.
                 if (conversation.Messages.TryAddPrune(message, MessageDisplayLimit) && !outgoing) conversation.Unread += 1;
                 conversation.LastActivity = Environment.TickCount64;
             }
