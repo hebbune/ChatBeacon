@@ -58,7 +58,7 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
             if (ImGui.Checkbox("Experimental plain PM row clipping", ref privateRows))
                 perf.SetPrivateVirtualization(privateRows);
         }
-        ImGuiUtil.HelpText("Session only; off by default. Dedicated Messenger PM windows only: reuse measured heights for fully off-screen plain-text bubbles. Rich messages and timestamp dividers remain fully rendered. Resizing or changing fonts rebuilds measurements. Turn off immediately if scrolling behaves unexpectedly.");
+        ImGuiUtil.HelpText("Session only; off by default. Dedicated Messenger PM windows only: reuse measured heights for off-screen plain-text bubbles while browsing older history. Near the live bottom, use the original row renderer to prevent scroll jitter. Rich messages and timestamps remain fully rendered. Turn off if scrolling behaves unexpectedly.");
         if (perf.Running)
         {
             if (ImGui.Button("Stop capture")) perf.Stop();
@@ -82,7 +82,10 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
                 ImGui.TextUnformatted($"Skipped background paints (approx.): {perf.SkippedBubblePaints / n:F1} per draw");
             ImGui.TextDisabled("Plain PM row clipping: " + (perf.CaptureUsesPrivateVirtualization ? "ON" : "OFF"));
             if (perf.CaptureUsesPrivateVirtualization)
+            {
                 ImGui.TextUnformatted($"Skipped plain PM rows (approx.): {perf.SkippedPrivateRows / n:F1} per draw");
+                ImGui.TextDisabled("Row clipping pauses near the live bottom of PM history.");
+            }
             ImGui.TextColored(Plugin.Config.BeaconAccent, "Average draw: " + Ms(perf.TotalMs / n));
             ImGui.TextUnformatted("Peak draw: " + Ms(perf.PeakMs));
             if (!perf.Running)

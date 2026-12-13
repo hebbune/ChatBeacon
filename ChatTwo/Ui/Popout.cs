@@ -323,7 +323,12 @@ public class Popout : Window, IChatWindow
             var startLine = messages.Count > maxLines ? messages.Count - maxLines : 0;
             DateTimeOffset? lastTimestampShown = null;
             var rowStartX = ImGui.GetCursorPosX();
-            bool virtualize = Plugin.Performance.VirtualizePrivateRows && !PlayerUtil.ScreenshotMode;
+            // Measured spacer rows can alter ImGui's content extent slightly.
+            // Never mix them with bottom-follow, including its settling zone.
+            // The experiment is restricted to browsing older history until
+            // cached and real rows are proven to have identical geometry.
+            bool virtualize = Plugin.Performance.VirtualizePrivateRows &&
+                !PlayerUtil.ScreenshotMode && !follow && scrollMax - scroll > 64f;
             privateRows.Begin(virtualize, Plugin.FontManager.FontRevision);
 
             for (var i = startLine; i < messages.Count; i++)

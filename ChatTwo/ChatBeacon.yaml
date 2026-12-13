@@ -18,6 +18,7 @@ changelog: |-
   - Add approximate P95/P99 CPU draw timing bounds.
   - Guard tiny private windows against zero or negative history/input dimensions; add a modest minimum private-window size.
   - Stabilize bottom-follow in dedicated PM windows: stop repeatedly targeting the final item when chat geometry is unchanged, and respect upward scrolling.
+  - Restrict experimental plain PM row clipping to older-history browsing; restore normal row layout near the live bottom to avoid the reported jitter. Bubble paint culling remains independent.
 accepts_feedback: false
 tags:
   - Social
