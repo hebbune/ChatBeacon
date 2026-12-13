@@ -127,11 +127,6 @@ public sealed class SettingsWindow : Window
         if (IsOpen) Mutable.CanMove = canMove;
     }
 
-    internal void SyncChatSidebarWidth(float width)
-    {
-        if (IsOpen) Mutable.BeaconChatSidebarWidth = width;
-    }
-
     // Invoked on the UI thread before drawing windows. Preserve unrelated
     // unsaved settings, including tab edits and ordering.
     internal void SyncAutomaticConversation(Tab live, bool created)
@@ -418,6 +413,8 @@ public sealed class SettingsWindow : Window
         var fontSizeChanged = Math.Abs(Mutable.SymbolsFontSizeV2 - Plugin.Config.SymbolsFontSizeV2) > 0.001
                           || Math.Abs(Mutable.FontSizeV2 - Plugin.Config.FontSizeV2) > 0.001
                           || Math.Abs(Mutable.BeaconInterfaceFontSize - Plugin.Config.BeaconInterfaceFontSize) > 0.001
+                          || Mutable.BeaconSeparateSidebarFontSize != Plugin.Config.BeaconSeparateSidebarFontSize
+                          || Math.Abs(Mutable.BeaconSidebarFontSize - Plugin.Config.BeaconSidebarFontSize) > 0.001
                           || Math.Abs(Mutable.BeaconPmFontSize - Plugin.Config.BeaconPmFontSize) > 0.001
                           || Mutable.BeaconMessengerHeaderPercent != Plugin.Config.BeaconMessengerHeaderPercent
                           || Mutable.BeaconMessengerNamesAbove != Plugin.Config.BeaconMessengerNamesAbove
