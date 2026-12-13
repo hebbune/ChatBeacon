@@ -69,6 +69,7 @@ public class Configuration : IPluginConfiguration
     public bool HideSameTimestamps;
     public bool ShowNoviceNetwork;
     public bool SidebarTabView = true;
+    public float BeaconChatSidebarWidth = 160f;
     // Width in logical UI pixels; the settings splitter saves independently of form edits.
     public float BeaconSettingsSidebarWidth = 225f;
     public HashSet<string> BeaconFavoriteSettings = new(StringComparer.Ordinal);
@@ -352,6 +353,7 @@ public class Configuration : IPluginConfiguration
         HideSameTimestamps = other.HideSameTimestamps;
         ShowNoviceNetwork = other.ShowNoviceNetwork;
         SidebarTabView = other.SidebarTabView;
+        BeaconChatSidebarWidth = float.IsFinite(other.BeaconChatSidebarWidth) ? Math.Clamp(other.BeaconChatSidebarWidth, 80f, 600f) : 160f;
         PrintChangelog = other.PrintChangelog;
         OnlyPreviewIf = other.OnlyPreviewIf;
         PreviewMinimum = other.PreviewMinimum;
