@@ -11,6 +11,7 @@ changelog: |-
   - Preview five presets, pick a theme, search and favorite individual supported settings, reset listed section options, and undo recent edits.
   - Recommended defaults for fresh installations only. Existing configs and original detailed pages are retained.
   - Refined settings chevrons, rounded controls and selected rows. Manual pop-outs, docking and archived conversation opening work with Settings open.
+  - Optional smooth settings-only transitions for navigation, hover, page changes and dropdown chevrons.
 accepts_feedback: false
 tags:
   - Social
