@@ -475,7 +475,7 @@ public class MessageManager : IAsyncDisposable
         if (manualTellRequest is not { } request) return;
         manualTellRequest = null;
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
-            Sheets.IsInForay() || Plugin.SettingsWindow.IsOpen || request.Receiver == 0 ||
+            Sheets.IsInForay() || request.Receiver == 0 ||
             Plugin.PlayerState.ContentId != request.Receiver || string.IsNullOrWhiteSpace(request.Name) ||
             !Sheets.WorldSheet.TryGetRow(request.World, out var world) || !world.IsPublic)
             return;
@@ -486,6 +486,7 @@ public class MessageManager : IAsyncDisposable
             var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
                 t.TellTarget.World == request.World &&
                 string.Equals(t.TellTarget.Name, request.Name, StringComparison.OrdinalIgnoreCase));
+            bool created = conversation == null;
             if (conversation == null)
             {
                 if (tabs.Count(t => t.BeaconConversation) >= 200)
@@ -518,6 +519,7 @@ public class MessageManager : IAsyncDisposable
                 if (fallback < 0)
                 {
                     Plugin.ChatLog.ChangeTab(index);
+                    Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created);
                     Plugin.SaveConfig();
                     return;
                 }
@@ -529,6 +531,7 @@ public class MessageManager : IAsyncDisposable
             // windows consume the same pending reveal flag on their first draw.
             conversation.BeaconAutoRevealPending = true;
             Plugin.ChatLog.RevealArchivedPopout(conversation.Identifier);
+            Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created);
         }
         // History is restored lazily by EnsureConversationHistory on display.
         Plugin.SaveConfig();
