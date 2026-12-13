@@ -452,6 +452,8 @@ public class Tab
     public bool AllSenderMessages;
     public TellTarget TellTarget = TellTarget.Empty();
 
+    // Transient UI request for an automatically opened private window.
+    [NonSerialized] internal bool BeaconAutoRevealPending;
     [NonSerialized] public uint Unread;
     [NonSerialized] public uint LastSendUnread;
     [NonSerialized] public long LastActivity;

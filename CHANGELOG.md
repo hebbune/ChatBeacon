@@ -1,3 +1,6 @@
+## 0.2.24 — Tell window visibility (test candidate)
+- Newly created and automatically reopened private windows request a one-time visual raise and expansion, without changing keyboard focus. Adds privacy-safe debug messages to distinguish conversation creation from window drawing. Candidate fix for delayed visibility; pending reproduction and testing. Public installation feed remains on 0.2.23.
+
 # ChatBeacon changelog
 
 ## 0.2.23 — Messenger polish (test candidate)

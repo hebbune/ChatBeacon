@@ -125,6 +125,13 @@ public class Popout : Window, IChatWindow
         privateColorPushed = Plugin.Config.BeaconThemeEnabled && Tab.BeaconConversation && Plugin.Config.BeaconSeparatePrivateColor;
         if (privateColorPushed) ImGui.PushStyleColor(ImGuiCol.WindowBg, Plugin.Config.BeaconPrivateColor with { W = 1f });
         Flags = Tab.BeaconConversation ? ImGuiWindowFlags.NoFocusOnAppearing : ImGuiWindowFlags.None;
+        if (Tab.BeaconConversation && Tab.BeaconAutoRevealPending)
+        {
+            // A reopened conversation can inherit its old collapsed state.
+            // Keep the request until the actual window draws.
+            Collapsed = false;
+            CollapsedCondition = ImGuiCond.Always;
+        }
         if (!Plugin.Config.ShowPopOutTitleBar && !Tab.BeaconConversation)
             Flags |= ImGuiWindowFlags.NoTitleBar;
 
@@ -144,6 +151,15 @@ public class Popout : Window, IChatWindow
         LastWindowPos = ImGui.GetWindowPos();
         if (Tab.BeaconConversation)
         {
+            if (Tab.BeaconAutoRevealPending)
+            {
+                // Raise the visual window once, without focusing it or changing
+                // the remembered input recipient. Leave docked tabs alone.
+                if (!ImGui.IsWindowDocked())
+                    ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
+                Tab.BeaconAutoRevealPending = false;
+                Plugin.Log.Debug("ChatBeacon: Automatically requested private window drawn.");
+            }
             if (Tab.SupportsInput && !Tab.InputDisabled)
             {
                 lastInputFrame = Plugin.ChatLog.InputFocusFrame;

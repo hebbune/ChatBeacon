@@ -500,6 +500,8 @@ public class MessageManager : IAsyncDisposable
                     conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
                     conversation.HideInBattle = Plugin.Config.HideInBattle;
                     conversation.PopOut = room;
+                    conversation.BeaconAutoRevealPending = room;
+                    Plugin.Log.Debug("ChatBeacon: New incoming tell conversation created; automatic window requested: {Room}", room);
                     tabs.Add(conversation);
                     changed = true;
                 }
@@ -514,6 +516,8 @@ public class MessageManager : IAsyncDisposable
                         else if (Plugin.WantedTab == index) Plugin.WantedTab = fallback;
                         conversation.SupportsInput = true;
                         conversation.PopOut = true;
+                        conversation.BeaconAutoRevealPending = true;
+                        Plugin.Log.Debug("ChatBeacon: Incoming tell requested reopening a private window.");
                         changed = true;
                     }
                 }
