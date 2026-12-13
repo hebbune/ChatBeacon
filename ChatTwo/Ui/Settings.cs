@@ -109,6 +109,7 @@ public sealed class SettingsWindow : Window
             return;
         }
         editable.PopOut = live.PopOut;
+        editable.BeaconKeepConversationDocked = live.BeaconKeepConversationDocked;
         if (live.PopOut) editable.SupportsInput = live.SupportsInput;
     }
 
