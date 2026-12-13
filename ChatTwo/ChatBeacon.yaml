@@ -19,6 +19,8 @@ changelog: |-
   - Guard tiny private windows against zero or negative history/input dimensions; add a modest minimum private-window size.
   - Stabilize bottom-follow in dedicated PM windows: stop repeatedly targeting the final item when chat geometry is unchanged, and respect upward scrolling.
   - Restrict experimental plain PM row clipping to older-history browsing; restore normal row layout near the live bottom to avoid the reported jitter. Bubble paint culling remains independent.
+  - Add an optional lower-allocation bubble rendering experiment using a bounded temporary UTF-8 buffer, avoiding redundant splits and formatting without changing native wrapping or layout.
+  - Report managed allocations per sampled draw and per capture.
 accepts_feedback: false
 tags:
   - Social

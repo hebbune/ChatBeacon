@@ -252,6 +252,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Draw()
     {
+        bool measureAllocations = Performance.IsCapturing;
+        long allocationStart = measureAllocations ? GC.GetAllocatedBytesForCurrentThread() : 0;
         long drawStart = Stopwatch.GetTimestamp();
         FontManager.RebuildIfRequested();
         ChatLog.BeginFrame();
@@ -287,8 +289,9 @@ public sealed class Plugin : IDalamudPlugin
 
         FileDialogManager.Draw();
         double totalMs = Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
-        if (Performance.IsCapturing)
-            Performance.Record(drawStart, fontEnd, prepEnd, windowEnd, totalMs);
+        if (measureAllocations && Performance.IsCapturing)
+            Performance.Record(drawStart, fontEnd, prepEnd, windowEnd, totalMs,
+                GC.GetAllocatedBytesForCurrentThread() - allocationStart);
         long now = Environment.TickCount64;
         if (totalMs >= 100 && (lastSlowDrawReport == 0 || now - lastSlowDrawReport >= 10000))
         {

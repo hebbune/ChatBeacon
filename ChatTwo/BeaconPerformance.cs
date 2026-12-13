@@ -23,6 +23,13 @@ internal sealed class BeaconPerformance
     // Session-only, default-off experiment. Never changes row layout.
     internal bool CullBubblePaint { get; private set; }
     internal bool CaptureUsesCulling { get; private set; }
+    internal bool ReduceBubbleAllocations { get; private set; }
+    internal bool CaptureUsesAllocationReduction { get; private set; }
+    internal long AllocatedBytes { get; private set; }
+    internal void SetAllocationReduction(bool enabled)
+    {
+        if (!Running) ReduceBubbleAllocations = enabled;
+    }
     internal long SkippedBubblePaints { get; private set; }
     internal bool VirtualizePrivateRows { get; private set; }
     internal bool CaptureUsesPrivateVirtualization { get; private set; }
@@ -66,6 +73,8 @@ internal sealed class BeaconPerformance
         Samples = Over16Ms = Over100Ms = SkippedBubblePaints = SkippedPrivateRows = 0;
         Array.Clear(drawHistogram);
         CaptureUsesCulling = CullBubblePaint;
+        CaptureUsesAllocationReduction = ReduceBubbleAllocations;
+        AllocatedBytes = 0;
         CaptureUsesPrivateVirtualization = VirtualizePrivateRows;
         TotalMs = PeakMs = FontMs = PreparationMs = WindowMs = 0;
         capturing = true;
@@ -83,12 +92,13 @@ internal sealed class BeaconPerformance
         Stopwatch.GetElapsedTime(started, stopped != 0 ? stopped :
             Math.Min(Stopwatch.GetTimestamp(), deadline)).TotalSeconds;
 
-    internal void Record(long start, long fonts, long preparation, long windows, double totalMs)
+    internal void Record(long start, long fonts, long preparation, long windows, double totalMs, long allocatedBytes)
     {
         // Exclude the partial draw in which the user started recording.
         if (!capturing || start < started) return;
         if (start >= deadline) { Stop(); return; }
         Samples++;
+        AllocatedBytes += Math.Max(0, allocatedBytes);
         drawHistogram[(int)Math.Clamp(totalMs * 20, 0, drawHistogram.Length - 1)]++;
         TotalMs += totalMs;
         PeakMs = Math.Max(PeakMs, totalMs);

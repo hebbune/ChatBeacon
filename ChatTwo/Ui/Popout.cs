@@ -422,7 +422,10 @@ public class Popout : Window, IChatWindow
         if (avail < 12f) return float.NaN;
         float startY = ImGui.GetCursorPosY();
         float padX = MathF.Min(9f, avail * .12f), padY = 5f;
-        var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
+        var plain = Plugin.Performance.ReduceBubbleAllocations && message.Content.Count == 1 &&
+            message.Content[0] is TextChunk text
+            ? text.Content ?? ""
+            : string.Concat(message.Content.Select(chunk => chunk.StringValue()));
         if (string.IsNullOrWhiteSpace(plain)) plain = " ";
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .82f));
         float minWidth = MathF.Min(maxWidth, 48f);
