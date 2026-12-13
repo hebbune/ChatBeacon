@@ -143,6 +143,73 @@ public sealed class SettingsWindow : Window
         if (live.PopOut) editable.SupportsInput = live.SupportsInput;
     }
 
+    // Native Selectable owns mouse/keyboard interaction. Only the paint is custom,
+    // and only while the settings window is open.
+    internal static bool DrawSettingsRow(Configuration config, string id, string label,
+        bool selected = false, bool? expanded = null)
+    {
+        float scale = Math.Max(.5f, ImGuiHelpers.GlobalScale);
+        float width = Math.Max(1f, ImGui.GetContentRegionAvail().X);
+        float height = ImGui.GetTextLineHeight() + 8f * scale;
+        var textColor = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+        var accent = config.BeaconAccent;
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Header, Vector4.Zero))
+        using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Vector4.Zero))
+        using (ImRaii.PushColor(ImGuiCol.HeaderActive, Vector4.Zero))
+        using (ImRaii.PushColor(ImGuiCol.Text, Vector4.Zero))
+            clicked = ImGui.Selectable(label + "###" + id, selected, ImGuiSelectableFlags.None,
+                new Vector2(width, height));
+        if (!ImGui.IsItemVisible()) return clicked;
+
+        bool hovered = ImGui.IsItemHovered();
+        var min = ImGui.GetItemRectMin() + new Vector2(1f * scale);
+        var max = ImGui.GetItemRectMax() - new Vector2(1f * scale);
+        if (max.X <= min.X || max.Y <= min.Y) return clicked;
+        var draw = ImGui.GetWindowDrawList();
+        float radius = 5f * scale;
+        if (selected || hovered)
+        {
+            var bg = selected ? Vector4.Lerp(config.BeaconTabColor, accent, .12f) with { W = .72f }
+                : accent with { W = .10f };
+            draw.AddRectFilled(min, max, ImGui.ColorConvertFloat4ToU32(bg), radius);
+        }
+        if (selected)
+            draw.AddRectFilled(min + new Vector2(1f, 4f * scale),
+                new Vector2(Math.Min(min.X + 3f * scale, max.X), max.Y - 4f * scale),
+                ImGui.ColorConvertFloat4ToU32(accent with { W = .95f }), 2f * scale);
+        if (ImGui.IsItemFocused())
+            draw.AddRect(min, max, ImGui.ColorConvertFloat4ToU32(accent with { W = .55f }), radius);
+
+        float reserve = expanded.HasValue ? 25f * scale : 8f * scale;
+        float textRight = max.X - reserve;
+        var textPos = new Vector2(min.X + 9f * scale, (min.Y + max.Y - ImGui.GetTextLineHeight()) * .5f);
+        if (textRight > textPos.X)
+        {
+            draw.PushClipRect(min, new Vector2(textRight, max.Y), true);
+            try
+            {
+                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize(), textPos,
+                    ImGui.ColorConvertFloat4ToU32(selected ? accent : textColor), label);
+            }
+            finally { draw.PopClipRect(); }
+        }
+        if (expanded is bool open && max.X - min.X > 25f * scale)
+        {
+            var center = new Vector2(max.X - 12f * scale, (min.Y + max.Y) * .5f);
+            float d = 3.5f * scale;
+            uint color = ImGui.ColorConvertFloat4ToU32(accent with { W = hovered || open ? 1f : .65f });
+            Vector2 p1 = center + (open ? new Vector2(-d, -d * .5f) : new Vector2(-d * .5f, -d));
+            Vector2 p2 = center + (open ? new Vector2(0f, d * .5f) : new Vector2(d * .5f, 0f));
+            Vector2 p3 = center + (open ? new Vector2(d, -d * .5f) : new Vector2(-d * .5f, d));
+            draw.AddLine(p1, p2, color, 1.6f * scale);
+            draw.AddLine(p2, p3, color, 1.6f * scale);
+        }
+        if (hovered && ImGui.CalcTextSize(label).X > textRight - textPos.X)
+            ImGuiUtil.Tooltip(label);
+        return clicked;
+    }
+
     public override void Draw()
     {
         if (ImGui.IsWindowAppearing())
@@ -154,6 +221,20 @@ public sealed class SettingsWindow : Window
             CurrentTab = 0;
             SectionSearch = "";
         }
+
+        // Scoped to Settings only; never change live chat or pop-out styles.
+        float uiScale = Math.Max(.5f, ImGuiHelpers.GlobalScale);
+        using var frameRounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 5f * uiScale);
+        using var popupRounding = ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 6f * uiScale);
+        using var grabRounding = ImRaii.PushStyle(ImGuiStyleVar.GrabRounding, 4f * uiScale);
+        using var framePadding = ImRaii.PushStyle(ImGuiStyleVar.FramePadding,
+            new Vector2(8f * uiScale, 4f * uiScale));
+        using var popupPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding,
+            new Vector2(8f * uiScale, 8f * uiScale));
+        using var dropdownHover = ImRaii.PushColor(ImGuiCol.ButtonHovered, Mutable.BeaconAccent with { W = .22f });
+        using var dropdownActive = ImRaii.PushColor(ImGuiCol.ButtonActive, Mutable.BeaconAccent with { W = .34f });
+        using var selectionHover = ImRaii.PushColor(ImGuiCol.HeaderHovered, Mutable.BeaconAccent with { W = .20f });
+        using var selectionActive = ImRaii.PushColor(ImGuiCol.HeaderActive, Mutable.BeaconAccent with { W = .32f });
 
         ImGui.TextColored(Mutable.BeaconAccent, $"CHATBEACON   /   {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "unknown"}");
         ImGui.TextDisabled("Professional yapper equipment.");
@@ -181,14 +262,12 @@ public sealed class SettingsWindow : Window
                 void DrawPage(int i)
                 {
                     var name = PageLabel(i);
-                    var fits = ImGui.CalcTextSize(name).X <= ImGui.GetContentRegionAvail().X;
-                    if (ImGui.Selectable($"{name}###beacon-page-{i}", CurrentTab == i && search.Length == 0))
+                    if (DrawSettingsRow(Mutable, "beacon-page-" + i, name, CurrentTab == i && search.Length == 0))
                     {
                         CurrentTab = i;
                         SectionSearch = "";
                         changed = true;
                     }
-                    if (!fits && ImGui.IsItemHovered()) ImGuiUtil.Tooltip(name);
                 }
                 DrawPage(0);
                 if (search.Length > 0)
@@ -211,7 +290,7 @@ public sealed class SettingsWindow : Window
                     {
                         ImGui.Spacing();
                         bool expanded = ExpandedGroups.Contains(group.Name);
-                        if (ImGui.Selectable((expanded ? "v  " : ">  ") + group.Name + "###group-" + group.Name, false))
+                        if (DrawSettingsRow(Mutable, "group-" + group.Name, group.Name, expanded: expanded))
                         {
                             if (expanded) ExpandedGroups.Remove(group.Name);
                             else ExpandedGroups.Add(group.Name);
