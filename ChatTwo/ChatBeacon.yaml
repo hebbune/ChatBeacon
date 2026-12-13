@@ -12,6 +12,7 @@ changelog: |-
   - Recommended defaults for fresh installations only. Existing configs and original detailed pages are retained.
   - Refined settings chevrons, rounded controls and selected rows. Manual pop-outs, docking and archived conversation opening work with Settings open.
   - Optional smooth settings-only transitions for navigation, hover, page changes and dropdown chevrons.
+  - Independent font size for main chat sidebar labels and conversation names.
 accepts_feedback: false
 tags:
   - Social
