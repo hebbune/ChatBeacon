@@ -326,6 +326,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.ColorEdit4("Friend heart color", ref c.BeaconFriendColor);
             ImGui.InputText("Friend symbol", ref c.BeaconFriendSymbol, 24);
             ImGui.Checkbox("Sync service tags", ref c.BeaconSync);
+            ImGuiUtil.HelpText("Optional and off by default. Enable to show Lightless, PlayerSync and Snowcloak tags. Sync metadata refreshes are skipped when disabled; friend hearts are independent.");
             ImGui.InputText("Lightless symbol", ref c.BeaconLightlessSymbol, 24);
             ImGui.ColorEdit4("Lightless tag color", ref c.BeaconLightlessColor);
             ImGui.InputText("PlayerSync symbol", ref c.BeaconPlayerSyncSymbol, 24);

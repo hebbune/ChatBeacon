@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.28 — Opt-in sync tags (development candidate)
+- Disable sync service tags by default for new configurations. Existing saved choices are preserved; native friend hearts remain enabled by default. Clarify the opt-in setting and existing refresh gating. Pending compilation and in-game verification. Public feed remains on 0.2.27.
+
 ## 0.2.27 — Group input routing (hotfix candidate)
 - Assign fixed Party and Free Company sending channels to the stock group tabs, including a one-time migration of matching existing unassigned tabs. Explicit channel assignments and mixed filters are preserved. Use the effective channel for sending and recipient resolution, prevent stale Tell state from overriding group messages, and keep pop-out cleanup from changing the main chat channel. Explicit temporary channel shortcuts and slash commands remain available. Pending compilation and in-game routing verification. Public feed remains on 0.2.26.
 

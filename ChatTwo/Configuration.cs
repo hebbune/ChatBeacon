@@ -79,7 +79,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconReopenTellPopouts = true;
     public int BeaconMaxTellPopouts = 12;
     public bool BeaconFriends = true;
-    public bool BeaconSync = true;
+    public bool BeaconSync = false;
     public bool BeaconMentions = true;
     public bool BeaconTellSound;
     public bool BeaconMentionSound;
