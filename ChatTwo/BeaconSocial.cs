@@ -184,14 +184,43 @@ internal sealed class BeaconSocial
         if (!test) lastSound = now;
         audio.Play(choice, kind);
     }
+    // One-time migration of recognizable stock group tabs only.
+    // Do not alter explicitly assigned channels or mixed/custom filters.
+    internal static void MigrateGroupInputDefaults(Configuration c)
+    {
+        foreach (var tab in c.Tabs)
+        {
+            if (tab.Channel != null || tab.BeaconConversation || tab.InputDisabled ||
+                tab.TellTarget.IsSet() || tab.ExtraChatAll || tab.ExtraChatChannels.Count != 0) continue;
+            var channels = tab.SelectedChannels;
+            InputChannel? channel = null;
+            if (string.Equals(tab.Name, "Party", StringComparison.OrdinalIgnoreCase) &&
+                (channels.ContainsKey(ChatType.Party) || channels.ContainsKey(ChatType.CrossParty)) &&
+                channels.Keys.All(t => t is ChatType.Party or ChatType.CrossParty or ChatType.Alliance))
+                channel = InputChannel.Party;
+            else if (string.Equals(tab.Name, "FC", StringComparison.OrdinalIgnoreCase) &&
+                channels.ContainsKey(ChatType.FreeCompany) &&
+                channels.Keys.All(t => t is ChatType.FreeCompany or ChatType.FreeCompanyAnnouncement or ChatType.FreeCompanyLoginLogout))
+                channel = InputChannel.FreeCompany;
+            if (channel is not { } fixedChannel) continue;
+            tab.Channel = fixedChannel;
+            tab.CurrentChannel.SetChannel(fixedChannel);
+            tab.CurrentChannel.ResetTempChannel();
+        }
+    }
+
     public static void CreateDefaultTabs(Configuration c)
     {
         var all = TabsUtil.VanillaGeneral; all.Name = "All"; c.Tabs.Add(all);
         Tab Make(string name, IEnumerable<ChatType> types) => new() { Name = name, SelectedChannels = types.Distinct().ToDictionary(t => t, _ => (ChatSourceExt.All, ChatSourceExt.All)) };
         c.Tabs.Add(Make("Social", [ChatType.Say, ChatType.Yell, ChatType.Shout, ChatType.StandardEmote, ChatType.CustomEmote]));
         c.Tabs.Add(Make("Tells", [ChatType.TellIncoming, ChatType.TellOutgoing]));
-        c.Tabs.Add(Make("Party", [ChatType.Party, ChatType.CrossParty, ChatType.Alliance]));
-        c.Tabs.Add(Make("FC", [ChatType.FreeCompany, ChatType.FreeCompanyAnnouncement, ChatType.FreeCompanyLoginLogout]));
+        var party = Make("Party", [ChatType.Party, ChatType.CrossParty, ChatType.Alliance]);
+        party.Channel = InputChannel.Party;
+        c.Tabs.Add(party);
+        var fc = Make("FC", [ChatType.FreeCompany, ChatType.FreeCompanyAnnouncement, ChatType.FreeCompanyLoginLogout]);
+        fc.Channel = InputChannel.FreeCompany;
+        c.Tabs.Add(fc);
         c.Tabs.Add(Make("Linkshells", Enum.GetValues<ChatType>().Where(t => t.ToString().StartsWith("Linkshell") || t.ToString().StartsWith("CrossLinkshell"))));
         c.Tabs.Add(Make("System", [ChatType.System, ChatType.Echo, ChatType.Error, ChatType.Notice, ChatType.NpcDialogue]));
     }

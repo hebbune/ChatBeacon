@@ -7,9 +7,10 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Add a quick lock/unlock icon beside the main chat settings button.
-  - Reuse the existing Allow moving chat preference, save changes immediately and keep the settings editor synchronized.
-  - Resizing, message input and individual pop-out movement settings remain independent.
+  - Fix stock Party and FC tabs inheriting the previously selected Tell input channel.
+  - Assign default group sending channels on new installs and migrate matching existing tabs once.
+  - Use the effective channel for the input label and sending; clear stale Tell state and isolate pop-out input cleanup.
+  - Explicit slash commands and temporary channel shortcuts remain available.
 accepts_feedback: false
 tags:
   - Social

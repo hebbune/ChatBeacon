@@ -187,6 +187,11 @@ public partial class ChatLog : Window, IChatWindow
         var (info, reason, target) = (args.ChannelSwitchInfo, args.TellReason, args.TellTarget);
         if (info.Channel != null)
         {
+            // Explicit channel shortcuts can temporarily override a fixed tab,
+            // but must not permanently replace its configured sending channel.
+            if (info.Permanent && Plugin.CurrentTab.Channel is { } fixedChannel &&
+                (fixedChannel != info.Channel || (fixedChannel == InputChannel.Tell && Plugin.CurrentTab.TellTarget.IsSet())))
+                info = new ChannelSwitchInfo(info.Channel, false, info.Rotate, info.Text);
             var targetChannel = info.Channel;
             if (info.Channel is InputChannel.Tell)
             {
@@ -626,7 +631,8 @@ public partial class ChatLog : Window, IChatWindow
         // Check the temp channel before others
         if (activeTab.CurrentChannel.UseTempChannel)
         {
-            if (activeTab.CurrentChannel.TempTellTarget != null && activeTab.CurrentChannel.TempTellTarget.IsSet())
+            if (activeTab.CurrentChannel.TempChannel == InputChannel.Tell &&
+                activeTab.CurrentChannel.TempTellTarget != null && activeTab.CurrentChannel.TempTellTarget.IsSet())
             {
                 channelNameChunks = GenerateTellTargetName(activeTab.CurrentChannel.TempTellTarget);
             }
@@ -653,9 +659,10 @@ public partial class ChatLog : Window, IChatWindow
                 channelNameChunks = [new TextChunk(ChunkSource.None, null, name)];
             }
         }
-        else if (activeTab.CurrentChannel.TellTarget?.IsSet() == true)
+        else if (activeTab.EffectiveInputChannel == InputChannel.Tell &&
+            activeTab.ResolveInputTellTarget() is { } recipient && recipient.IsSet())
         {
-            channelNameChunks = GenerateTellTargetName(activeTab.CurrentChannel.TellTarget);
+            channelNameChunks = GenerateTellTargetName(recipient);
         }
         else if (activeTab.Channel is null && activeTab.CurrentChannel.Channel == InputChannel.Tell)
         {
@@ -1080,7 +1087,8 @@ public partial class ChatLog : Window, IChatWindow
                         currentTab = tabI;
                         hasTabSwitched = Plugin.LastTab != tabI;
                         Plugin.LastTab = tabI;
-                        if (hasTabSwitched) TabSwitched(tab, previousTab);
+                        if (hasTabSwitched || (clicked && tab.Channel != null))
+                            TabSwitched(tab, previousTab);
                         tab.Unread = 0;
                     }
                     if (!privateMode) DrawTabContextMenu(tab, tabI);

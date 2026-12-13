@@ -177,6 +177,7 @@ public class Configuration : IPluginConfiguration
     public bool FilterIncludePreviousSessions = true;
     // One-time migration for older ChatBeacon configs; later choices are respected.
     public bool BeaconHistoryDefaultsMigrated;
+    public bool BeaconGroupInputDefaultsMigrated;
     public bool SortAutoTranslate;
     public bool CollapseDuplicateMessages;
     public bool CollapseKeepUniqueLinks;
@@ -350,6 +351,7 @@ public class Configuration : IPluginConfiguration
         DatabaseBattleMessages = other.DatabaseBattleMessages;
         DatabaseGatherCraftMessages = other.DatabaseGatherCraftMessages;
         BeaconHistoryDefaultsMigrated = other.BeaconHistoryDefaultsMigrated;
+        BeaconGroupInputDefaultsMigrated = other.BeaconGroupInputDefaultsMigrated;
         LoadPreviousSession = other.LoadPreviousSession;
         FilterIncludePreviousSessions = other.FilterIncludePreviousSessions;
         SortAutoTranslate = other.SortAutoTranslate;
@@ -463,12 +465,16 @@ public class Tab
 
     [NonSerialized] public Guid Identifier = Guid.NewGuid();
 
+    internal InputChannel EffectiveInputChannel => CurrentChannel.UseTempChannel
+        ? CurrentChannel.TempChannel : Channel ?? CurrentChannel.Channel;
+
     internal TellTarget? ResolveInputTellTarget()
     {
-        if (TellTarget.IsSet()) return TellTarget;
-        if (CurrentChannel.UseTempChannel)
-            return CurrentChannel.TempChannel == InputChannel.Tell ? CurrentChannel.TempTellTarget : null;
-        return CurrentChannel.Channel == InputChannel.Tell ? CurrentChannel.TellTarget : null;
+        // Never allow a stale recipient to override a group channel.
+        if (EffectiveInputChannel != InputChannel.Tell) return null;
+        if (CurrentChannel.UseTempChannel) return CurrentChannel.TempTellTarget;
+        if (Channel == InputChannel.Tell && TellTarget.IsSet()) return TellTarget;
+        return CurrentChannel.TellTarget;
     }
 
     public bool Matches(Message message)
@@ -721,6 +727,7 @@ public class UsedChannel
     {
         Channel = channel;
         Name = [];
+        if (channel != InputChannel.Tell) TellTarget = null;
     }
 
     public UsedChannel Clone()

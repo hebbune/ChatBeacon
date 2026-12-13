@@ -114,6 +114,13 @@ public sealed class Plugin : IDalamudPlugin
             if (Config.Tabs.Count == 0)
                 BeaconSocial.CreateDefaultTabs(Config);
 
+            if (!Config.BeaconGroupInputDefaultsMigrated)
+            {
+                BeaconSocial.MigrateGroupInputDefaults(Config);
+                Config.BeaconGroupInputDefaultsMigrated = true;
+                DeferredSaveFrames = 60;
+            }
+
             LanguageChanged(Interface.UiLanguage);
             ImGuiUtil.Initialize(this);
 

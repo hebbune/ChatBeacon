@@ -131,19 +131,24 @@ public class InputHandler
                     if (activeTab.CurrentChannel.UseTempChannel)
                     {
                         activeTab.CurrentChannel.ResetTempChannel();
-                        Plugin.Functions.Chat.SetChannelWithExtraChat(activeTab.CurrentChannel.Channel);
+                        tellSpecial = false;
+                        if (!activeTab.PopOut && ReferenceEquals(activeTab, Plugin.CurrentTab))
+                            Plugin.Functions.Chat.SetChannelWithExtraChat(activeTab.EffectiveInputChannel);
                     }
                 }
 
                 if (ImGui.IsKeyDown(ImGuiKey.Enter) || ImGui.IsKeyDown(ImGuiKey.KeypadEnter))
                 {
                     Plugin.CommandHelpWindow.IsOpen = false;
+                    bool usedTemporaryChannel = activeTab.CurrentChannel.UseTempChannel;
                     SendHandler.SendChatBox(activeTab, ref ChatInput, ref tellSpecial);
 
-                    if (activeTab.CurrentChannel.UseTempChannel)
+                    if (usedTemporaryChannel || activeTab.CurrentChannel.UseTempChannel)
                     {
                         activeTab.CurrentChannel.ResetTempChannel();
-                        Plugin.Functions.Chat.SetChannelWithExtraChat(activeTab.CurrentChannel.Channel);
+                        tellSpecial = false;
+                        if (!activeTab.PopOut && ReferenceEquals(activeTab, Plugin.CurrentTab))
+                            Plugin.Functions.Chat.SetChannelWithExtraChat(activeTab.EffectiveInputChannel);
                     }
                 }
             }
@@ -167,7 +172,9 @@ public class InputHandler
                 if (activeTab.CurrentChannel.UseTempChannel)
                 {
                     activeTab.CurrentChannel.ResetTempChannel();
-                    Plugin.Functions.Chat.SetChannelWithExtraChat(Plugin.CurrentTab.CurrentChannel.Channel);
+                    tellSpecial = false;
+                    if (!activeTab.PopOut && ReferenceEquals(activeTab, Plugin.CurrentTab))
+                        Plugin.Functions.Chat.SetChannelWithExtraChat(activeTab.EffectiveInputChannel);
                 }
             }
 

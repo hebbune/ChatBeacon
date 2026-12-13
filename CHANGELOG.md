@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.27 — Group input routing (hotfix candidate)
+- Assign fixed Party and Free Company sending channels to the stock group tabs, including a one-time migration of matching existing unassigned tabs. Explicit channel assignments and mixed filters are preserved. Use the effective channel for sending and recipient resolution, prevent stale Tell state from overriding group messages, and keep pop-out cleanup from changing the main chat channel. Explicit temporary channel shortcuts and slash commands remain available. Pending compilation and in-game routing verification. Public feed remains on 0.2.26.
+
 ## 0.2.26 — Quick position lock (development candidate)
 - Add a lock/unlock button beside the main chat settings button, using the existing movement setting and saving only on clicks. Reserve space in the input toolbar and synchronize the open settings editor. Resizing and individual pop-out movement remain independent. Pending compilation and in-game testing. Public feed remains on 0.2.25.
 

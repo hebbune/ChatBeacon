@@ -44,7 +44,10 @@ public class SendHandler
 
             // Explicit slash commands must always reach the game command parser,
             // even if a prior native Tell activation left this flag set.
-            if (trimmed.StartsWith('/')) tellSpecial = false;
+            if (trimmed.StartsWith('/') ||
+                (activeTab.EffectiveInputChannel != InputChannel.Tell &&
+                 !(Sheets.IsInForay() && activeTab.CurrentChannel.UseTempChannel)))
+                tellSpecial = false;
             if (tellSpecial)
             {
                 var tellBytes = Encoding.UTF8.GetBytes(trimmed);
@@ -61,8 +64,8 @@ public class SendHandler
             if (!trimmed.StartsWith('/'))
             {
                 var target = activeTab.ResolveInputTellTarget();
-                var channel = activeTab.CurrentChannel.UseTempChannel ? activeTab.CurrentChannel.TempChannel : activeTab.CurrentChannel.Channel;
-                if ((activeTab.TellTarget.IsSet() || channel == InputChannel.Tell) && target?.IsSet() != true)
+                var channel = activeTab.EffectiveInputChannel;
+                if (channel == InputChannel.Tell && target?.IsSet() != true)
                 {
                     Plugin.ChatGui.PrintError("ChatBeacon: Select a valid tell recipient before sending.");
                     return;
