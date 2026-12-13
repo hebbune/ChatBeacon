@@ -127,6 +127,11 @@ public sealed class SettingsWindow : Window
         if (IsOpen) Mutable.CanMove = canMove;
     }
 
+    internal void SyncChatSidebarWidth(float width)
+    {
+        if (IsOpen) Mutable.BeaconChatSidebarWidth = width;
+    }
+
     // Invoked on the UI thread before drawing windows. Preserve unrelated
     // unsaved settings, including tab edits and ordering.
     internal void SyncAutomaticConversation(Tab live, bool created)
