@@ -35,6 +35,7 @@ public class Popout : Window, IChatWindow
     {
         InputHandler.Activate = false;
         InputHandler.FocusedPreview = false;
+        InputHandler.CancelPrivateRefocus();
     }
 
     internal void RequestInput()

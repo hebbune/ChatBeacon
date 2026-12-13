@@ -38,6 +38,9 @@ public class InputHandler
     public bool FocusedPreview;
     public bool Activate;
     public bool InputFocused;
+    // One-shot focus request, valid only on the next UI frame after a send.
+    private long privateRefocusFrame = -1;
+    internal void CancelPrivateRefocus() => privateRefocusFrame = -1;
 
     public bool PlayedClosingSound = true;
 
@@ -91,7 +94,17 @@ public class InputHandler
         using (ImRaii.PushColor(ImGuiCol.Text, push ? ColourUtil.RgbaToAbgr(inputColour!.Value) : 0, push))
         {
             var isChatEnabled = activeTab is { InputDisabled: false };
-            if (isChatEnabled && (Activate || FocusedPreview))
+            bool resumeAfterSend = privateRefocusFrame == Plugin.ChatLog.InputFocusFrame &&
+                Plugin.Config.BeaconKeepPrivateInputAfterSend && activeTab.BeaconConversation &&
+                MainWindow is Popout &&
+                ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) &&
+                !ImGui.IsKeyDown(ImGuiKey.Escape) &&
+                !ImGui.IsMouseClicked(ImGuiMouseButton.Left) &&
+                !ImGui.IsMouseClicked(ImGuiMouseButton.Right) &&
+                !ImGui.IsMouseClicked(ImGuiMouseButton.Middle) &&
+                !ImGui.IsAnyItemActive();
+            privateRefocusFrame = -1;
+            if (isChatEnabled && (Activate || FocusedPreview || resumeAfterSend))
             {
                 FocusedPreview = false;
                 ImGui.SetKeyboardFocusHere();
@@ -105,6 +118,7 @@ public class InputHandler
                 ImGui.InputTextWithHint("##chat2-input", isChatEnabled ? "": Language.ChatLog_DisabledInput, ref ChatInput, DraftBufferSize, flags, Callback);
             }
             var inputActive = ImGui.IsItemActive();
+            bool inputDeactivated = ImGui.IsItemDeactivated();
             InputFocused = isChatEnabled && inputActive;
             if (InputFocused && ImGui.IsItemActivated())
             {
@@ -132,7 +146,7 @@ public class InputHandler
                 Plugin.InputPreview.DrawPreview();
             }
 
-            if (ImGui.IsItemDeactivated())
+            if (inputDeactivated)
             {
                 if (ImGui.IsKeyDown(ImGuiKey.Escape))
                 {
@@ -151,7 +165,22 @@ public class InputHandler
                 {
                     Plugin.CommandHelpWindow.IsOpen = false;
                     bool usedTemporaryChannel = activeTab.CurrentChannel.UseTempChannel;
+                    bool keepTyping = isChatEnabled && Plugin.Config.BeaconKeepPrivateInputAfterSend &&
+                        MainWindow is Popout && activeTab.BeaconConversation &&
+                        activeTab.EffectiveInputChannel == InputChannel.Tell &&
+                        !string.IsNullOrWhiteSpace(ChatInput) && !ChatInput.TrimStart().StartsWith('/') &&
+                        !ImGui.IsKeyDown(ImGuiKey.Escape) &&
+                        ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
                     SendHandler.SendChatBox(activeTab, ref ChatInput, ref tellSpecial);
+
+                    if (keepTyping && string.IsNullOrEmpty(ChatInput))
+                    {
+                        // Single-line ImGui input deactivates on Enter. Request
+                        // focus only for the next frame, without raising the
+                        // window or intercepting movement keys ourselves.
+                        privateRefocusFrame = Plugin.ChatLog.InputFocusFrame + 1;
+                        ImGui.SetNextFrameWantCaptureKeyboard(true);
+                    }
 
                     if (usedTemporaryChannel || activeTab.CurrentChannel.UseTempChannel)
                     {
@@ -171,7 +200,7 @@ public class InputHandler
             }
 
             // Only trigger unfocused if we are currently not calling the auto complete
-            if (!Activate && !inputActive && AutoCompleteHandler.AutoCompleteInfo == null)
+            if (!Activate && !inputActive && privateRefocusFrame < 0 && AutoCompleteHandler.AutoCompleteInfo == null)
             {
                 if (Plugin.Config.PlaySounds && !PlayedClosingSound)
                 {

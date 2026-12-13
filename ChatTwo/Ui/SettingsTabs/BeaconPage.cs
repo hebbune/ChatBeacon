@@ -343,6 +343,8 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGui.TextColored(c.BeaconAccent, "Conversations and pop-outs");
             ImGui.Checkbox("Separate conversation list", ref c.BeaconConversationList);
             ImGuiUtil.HelpText("Creates a named conversation for each person who sends you a tell (PM), even if pop-outs are off. In sidebar mode these appear under Conversations. Click to read or bring the existing window forward; right-click to pop it out. Private chats restore saved tells independently of the general chat history limit; use Find conversations for older history.");
+            ImGui.Checkbox("Keep typing after sending a PM", ref c.BeaconKeepPrivateInputAfterSend);
+            ImGuiUtil.HelpText("Optional: after sending a message in a private pop-out, return keyboard focus to its input automatically. Escape or clicking elsewhere releases input. Main chat and explicit commands keep their normal behavior.");
             ImGui.Checkbox("Enter returns to last active PM window", ref c.BeaconPreferPrivateInput);
             ImGuiUtil.HelpText("After sending a PM, press Enter again to type in that same window. Click the main chat or use a channel shortcut to switch back. Incoming messages never select a PM automatically.");
             ImGui.Checkbox("Preview long PM drafts", ref c.BeaconLongPrivateDraftPreview);

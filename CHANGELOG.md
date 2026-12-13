@@ -1,10 +1,13 @@
 # ChatBeacon changelog
 
-## 0.2.28 — Opt-in sync tags and conversation controls (development candidate)
+## 0.2.29 — Keep typing in PMs (development candidate)
+- Add default-off Keep typing after sending a PM. Request a single next-frame input refocus after a non-command PM draft is consumed, only if the window remains focused; Escape, mouse interactions and other focus requests cancel the pending refocus. Use ImGui's next-frame keyboard capture request instead of intercepting movement keys. Pending compilation and in-game keyboard testing.
+
+## 0.2.28 — Opt-in sync tags and conversation controls (public beta)
 - Remove the automatic Tell queue pause while Settings is open. Synchronize newly created, reopened and closed conversation windows by tab identifier into the settings editor without resetting unrelated edits. Automatic pop-outs still use saved settings and do not request input focus. Pending compilation and runtime testing.
 - Add a default-on long PM draft preview above the existing composer when the text exceeds its input width. Bound the preview height, allow scrolling, and show a full-draft tooltip for small windows; keep the original Enter, autocomplete and byte budget. Prevent the main chat's rich preview from leaking into pop-out tooltips. Pending compilation and layout/focus verification.
 - Add an independent, default-off outgoing Tell pop-out toggle; use only confirmed live messages with a unique linked recipient, reuse existing windows, preserve limits and focus. Add explicit cross-character read-only browsing in Find conversations, grouping by original receiver and contact. No database migration, message deletion or merging into live reply tabs. Older characters without stored names use local archive numbers. Pending compilation and runtime verification.
-- Disable sync service tags by default for new configurations. Existing saved choices are preserved; native friend hearts remain enabled by default. Clarify the opt-in setting and existing refresh gating. Pending compilation and in-game verification. Public feed remains on 0.2.27.
+- Disable sync service tags by default for new configurations. Existing saved choices are preserved; native friend hearts remain enabled by default. Clarify the opt-in setting and existing refresh gating. Pending compilation and in-game verification. Published as v0.2.28.0.
 
 ## 0.2.27 — Group input routing (hotfix candidate)
 - Assign fixed Party and Free Company sending channels to the stock group tabs, including a one-time migration of matching existing unassigned tabs. Explicit channel assignments and mixed filters are preserved. Use the effective channel for sending and recipient resolution, prevent stale Tell state from overriding group messages, and keep pop-out cleanup from changing the main chat channel. Explicit temporary channel shortcuts and slash commands remain available. Pending compilation and in-game routing verification. Public feed remains on 0.2.26.

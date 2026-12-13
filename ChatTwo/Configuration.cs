@@ -122,6 +122,7 @@ public class Configuration : IPluginConfiguration
     public bool BeaconOwnWorld = false;
     public bool BeaconMessengerPrivateLayout = true;
     public bool BeaconPreferPrivateInput = true;
+    public bool BeaconKeepPrivateInputAfterSend = false;
     public bool BeaconMessengerAllChats;
     public bool BeaconCompactMessenger = true;
     public bool BeaconMessengerNamesAbove = true;
@@ -291,6 +292,7 @@ public class Configuration : IPluginConfiguration
         BeaconOwnWorld = other.BeaconOwnWorld;
         BeaconMessengerPrivateLayout = other.BeaconMessengerPrivateLayout;
         BeaconPreferPrivateInput = other.BeaconPreferPrivateInput;
+        BeaconKeepPrivateInputAfterSend = other.BeaconKeepPrivateInputAfterSend;
         BeaconMessengerAllChats = other.BeaconMessengerAllChats;
         BeaconCompactMessenger = other.BeaconCompactMessenger;
         BeaconMessengerNamesAbove = other.BeaconMessengerNamesAbove;
