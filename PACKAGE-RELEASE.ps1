@@ -46,33 +46,14 @@ New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
 Copy-Item 'ChatTwo/images/icon.png' (Join-Path $iconDir 'icon.png') -Force
 Copy-Item 'LICENCE' (Join-Path $build 'LICENCE') -Force
 Copy-Item 'CHANGELOG.md' (Join-Path $build 'CHANGELOG.md') -Force
-# FFXIV/Dalamud runs as a Windows x64 process. Preserve neutral and Windows x64
-# runtime assets, including generic win and version-specific win*-x64 folders.
-# Remove only recognized foreign/unsupported architecture RIDs from build output.
+# FFXIV/Dalamud is Windows x64. Keep neutral and compatible runtime assets.
 $runtimeRoot = Join-Path $build 'runtimes'
 $removedBytes = 0L
 if (Test-Path -LiteralPath $runtimeRoot) {
     Get-ChildItem -LiteralPath $runtimeRoot -Directory | ForEach-Object {
         $rid = $_.Name
-        if ($rid -match '^(linux|linux-musl|osx|android|ios|maccatalyst|tvos|browser|freebsd|alpine|unix|win[0-9.]*)-(?!x64$).+' -or
-            $rid -match '^(linux|osx|android|ios|maccatalyst|tvos|browser|freebsd|alpine)(-|$)' -or
-            $rid -match '^win[0-9.]*-(x86|arm|arm64|arm64ec)
-$link = "$repoUrl/releases/download/$tag/ChatBeacon.zip"
-$entry = [ordered]@{
-    Author=$m.Author; Name=$m.Name; InternalName=$m.InternalName; AssemblyVersion=$version
-    Description=$m.Description; Punchline=$m.Punchline; RepoUrl=$repoUrl
-    ApplicableVersion=$m.ApplicableVersion; DalamudApiLevel=$m.DalamudApiLevel; Tags=$m.Tags
-    Changelog=$m.Changelog; IsHide=$false; IsTestingExclusive=$false; AcceptsFeedback=$false
-    IconUrl="https://raw.githubusercontent.com/$Repository/$tag/ChatTwo/images/icon.png"
-    DownloadLinkInstall=$link; DownloadLinkUpdate=$link; DownloadLinkTesting=$link
-    LastUpdate=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
-}
-$manifest = ConvertTo-Json -InputObject @($entry) -Depth 10
-[IO.File]::WriteAllText((Join-Path $root 'pluginmaster.json'), $manifest, [Text.UTF8Encoding]::new($false))
-Get-FileHash $zip -Algorithm SHA256 | Format-List
-Write-Host "Prepared $tag. Commit source (including regenerated lockfile), create that tag/release, upload ChatBeacon.zip, then publish pluginmaster.json at repository root on $Branch. Verify both URLs first."
-Write-Host "Repository URL after publication: https://raw.githubusercontent.com/$Repository/$Branch/pluginmaster.json"
-) {
+        if ($rid -match '^(linux|osx|android|ios|maccatalyst|tvos|browser|freebsd|alpine|unix)(-|$)' -or
+            $rid -match '^win[0-9.]*-(x86|arm|arm64|arm64ec)$') {
             $size = (Get-ChildItem -LiteralPath $_.FullName -File -Recurse | Measure-Object Length -Sum).Sum
             $removedBytes += [long]$size
             Write-Host ("Removing unsupported runtime {0}: {1:N2} MiB" -f $rid, ($size / 1MB))
