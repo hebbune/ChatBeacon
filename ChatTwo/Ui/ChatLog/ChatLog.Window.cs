@@ -1130,6 +1130,13 @@ public partial class ChatLog : Window, IChatWindow
                 var entries = tabs.Select((tab, index) => (tab, index)).ToArray();
                 var ordinary = entries.Where(e => (!e.tab.PopOut || (!separate && e.tab.BeaconConversation)) && (!separate || !e.tab.BeaconConversation));
                 var conversations = entries.Where(e => separate && e.tab.BeaconConversation).OrderByDescending(e => e.tab.LastActivity).ToArray();
+                // Count once rather than scanning every conversation for every row.
+                var duplicateNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in conversations)
+                {
+                    var name = entry.tab.TellTarget.Name;
+                    if (name != null) duplicateNames[name] = duplicateNames.GetValueOrDefault(name) + 1;
+                }
                 bool DrawRow(Tab tab, int tabI, bool conversation)
                 {
                     if (tabI >= tabs.Count || !ReferenceEquals(tabs[tabI], tab)) return false;
@@ -1139,7 +1146,7 @@ public partial class ChatLog : Window, IChatWindow
                     string displayName = privateMode ? "Private tell" : tab.Name;
                     if (conversation && !privateMode && tab.TellTarget.IsSet())
                     {
-                        bool duplicate = conversations.Count(e => string.Equals(e.tab.TellTarget.Name, tab.TellTarget.Name, StringComparison.OrdinalIgnoreCase)) > 1;
+                        bool duplicate = tab.TellTarget.Name is { } name && duplicateNames.GetValueOrDefault(name) > 1;
                         displayName = Plugin.Config.BeaconConversationWorlds || duplicate ? tab.TellTarget.ToTargetString() : tab.TellTarget.Name;
                     }
                     var openMark = conversation && tab.PopOut ? " *" : "";

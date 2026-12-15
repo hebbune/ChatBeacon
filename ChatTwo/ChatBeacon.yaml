@@ -8,10 +8,10 @@ description: |-
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
   - Untested in game: public beta for early feedback. Back up settings and history before updating.
-  - Stability update based on the public 0.2.35.0 build, not the experimental settings branch.
-  - Bound concurrent emote decoding and estimated texture memory; release idle textures and avoid retaining encoded images after loading.
-  - Guard texture publication and disposal during plugin unload; report texture reservations in Performance settings.
-  - Package only Windows x64-compatible runtime assets, preserving shared dependencies and features.
+  - Bound private Messenger rendering to 200 rows per page; scroll to older or newer history with overlapping pages, or jump directly to the latest messages.
+  - Wake the message worker on incoming messages instead of polling every millisecond.
+  - Reduce repeated sidebar name checks and mention keyword allocations.
+  - No changes to the database format, message retention, emote quality or existing UI settings.
 accepts_feedback: false
 tags:
   - Social

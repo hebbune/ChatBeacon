@@ -38,6 +38,7 @@ public class MessageManager : IAsyncDisposable
     private readonly object PendingSyncLock = new();
     private volatile bool restoreHistoryPending = true;
     private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
+    private readonly AutoResetEvent PendingWake = new(false);
     // The worker publishes live tells only; history loading never opens windows.
     private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
     // Explicit menu actions are consumed before windows draw, even if auto pop-outs are disabled.
@@ -129,7 +130,11 @@ public class MessageManager : IAsyncDisposable
         }
 
         if (!PendingMessageThread.IsAlive)
+        {
+            lock (PendingSyncLock) PendingWake.Dispose();
+            PendingThreadCancellationToken.Dispose();
             Store.Dispose();
+        }
         else
             Plugin.Log.Warning("ChatBeacon message writer did not finish within the shutdown timeout; leaving its connection open rather than closing it during a write.");
     }
@@ -168,12 +173,20 @@ public class MessageManager : IAsyncDisposable
     private void DrainPendingSync()
     {
         lock (PendingSyncLock)
+        {
+            bool queued = false;
             while (PendingSync.TryDequeue(out var pending))
+            {
                 PendingAsync.Enqueue(pending);
+                queued = true;
+            }
+            if (queued) PendingWake.Set();
+        }
     }
 
     private void ProcessPendingMessages(CancellationToken token)
     {
+        WaitHandle[] wakeHandles = [PendingWake, token.WaitHandle];
         while (!token.IsCancellationRequested || !PendingAsync.IsEmpty)
         {
             if (PendingAsync.TryDequeue(out var pendingMessage))
@@ -189,7 +202,8 @@ public class MessageManager : IAsyncDisposable
             }
             else
             {
-                Thread.Sleep(1);
+                // Wake immediately on a new batch or shutdown; no idle polling.
+                WaitHandle.WaitAny(wakeHandles);
             }
         }
     }

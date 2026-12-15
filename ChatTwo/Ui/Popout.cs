@@ -22,6 +22,15 @@ public class Popout : Window, IChatWindow
     private bool privateColorPushed;
     private long lastInputFrame = -2;
     private long timestampTooltipResumeAt;
+    // Match the main Messenger history window: bounded draw work, not a
+    // history retention limit. A message ID pins older pages across arrivals.
+    private const int PrivatePageSize = 200;
+    private const int PrivatePageStep = 100;
+    private const float PrivateEdgeTolerance = 6f;
+    private Guid? privateEndId, privateAnchorId;
+    private int privateEndHint;
+    private float privateAnchorOffset, privateLastScroll, privateLastMax;
+    private bool privateInitialized, privateSettling;
 
     internal bool DrewInputInFrame(long frame) => lastInputFrame == frame;
     internal bool CanResumeInput(long frame) =>
@@ -292,22 +301,67 @@ public class Popout : Window, IChatWindow
         ImGui.Spacing();
 
         using var messageFont = Plugin.FontManager.PushMessageFont(true);
-        var follow = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 6f;
+        float scroll = ImGui.GetScrollY(), maxScroll = ImGui.GetScrollMaxY();
+        bool atTop = scroll <= PrivateEdgeTolerance, atBottom = scroll >= maxScroll - PrivateEdgeTolerance;
+        bool hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows);
+        float wheel = hovered ? ImGui.GetIO().MouseWheel : 0f;
+        bool follow = !privateInitialized || (atBottom && wheel <= 0f);
         long now = Environment.TickCount64;
-        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows) && ImGui.GetIO().MouseWheel != 0f)
-            timestampTooltipResumeAt = now + 200;
+        if (wheel != 0f) timestampTooltipResumeAt = now + 200;
         bool allowTimestampTooltip = now >= timestampTooltipResumeAt;
         try
         {
             using var messages = Tab.Messages.GetReadOnly(3);
-            var maxLines = Plugin.Config.MaxLinesToRender;
-            var startLine = messages.Count > maxLines ? messages.Count - maxLines : 0;
+            int count = messages.Count;
+            int first = Math.Max(0, count - Math.Clamp(Plugin.Config.MaxLinesToRender, 1, 10000));
+            int end = count;
+            if (privateEndId is Guid pinned)
+            {
+                int found = -1;
+                int hint = Math.Clamp(privateEndHint, first, count);
+                for (int delta = 0; delta <= 8 && found < 0; delta++)
+                {
+                    int left = hint - delta, right = hint + delta;
+                    if (left >= first && left < count && messages[left].Id == pinned) found = left;
+                    else if (right >= first && right < count && messages[right].Id == pinned) found = right;
+                }
+                if (found < 0)
+                    for (int i = first; i < count; i++)
+                        if (messages[i].Id == pinned) { found = i; break; }
+                end = found >= 0 ? found + 1 : Math.Min(count, first + PrivatePageSize);
+                privateEndId = end < count ? messages[end - 1].Id : null;
+                privateEndHint = end - 1;
+            }
+            int startLine = Math.Max(first, end - PrivatePageSize);
+            bool restoring = privateAnchorId.HasValue;
+            bool movedToTop = privateLastScroll > PrivateEdgeTolerance && atTop;
+            bool movedToBottom = privateLastScroll < privateLastMax - PrivateEdgeTolerance && atBottom;
+            bool older = privateInitialized && !restoring && !privateSettling && startLine > first && atTop &&
+                (wheel > 0f || (hovered && movedToTop && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            bool newer = !older && privateInitialized && !restoring && !privateSettling && end < count && atBottom &&
+                (wheel < 0f || (hovered && movedToBottom && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            // Explicit controls also work with no scroll range or a touchpad.
+            // Keep them separate from the measured message anchor coordinates.
+            if (startLine > first && ImGui.SmallButton("Earlier messages##private-history"))
+                older = !restoring && !privateSettling;
+            if (older) newer = false;
+            bool anchorFound = false;
+            float anchorScroll = 0f;
+            float firstRowY = ImGui.GetCursorPosY(), lastRowY = firstRowY;
             DateTimeOffset? lastTimestampShown = null;
             var rowStartX = ImGui.GetCursorPosX();
 
-            for (var i = startLine; i < messages.Count; i++)
+            for (var i = startLine; i < end; i++)
             {
                 var message = messages[i];
+                float rowY = ImGui.GetCursorPosY();
+                if (i == startLine) firstRowY = rowY;
+                if (i == end - 1) lastRowY = rowY;
+                if (restoring && privateAnchorId == message.Id)
+                {
+                    anchorFound = true;
+                    anchorScroll = rowY - privateAnchorOffset;
+                }
                 var outgoing = message.Code.Type == ChatType.TellOutgoing;
                 var localTime = message.Date.ToLocalTime();
                 bool newDay = lastTimestampShown.HasValue && localTime.Date != lastTimestampShown.Value.ToLocalTime().Date;
@@ -322,6 +376,47 @@ public class Popout : Window, IChatWindow
                 ImGui.SetCursorPosX(rowStartX);
                 DrawBubbleMessage(message, outgoing, allowTimestampTooltip);
             }
+            bool jumpLatest = false;
+            if (end < count)
+            {
+                if (ImGui.SmallButton("Later messages##private-history") && !restoring && !privateSettling && !older)
+                    newer = true;
+                ImGui.SameLine();
+                jumpLatest = ImGui.SmallButton("Latest##private-history");
+            }
+            if (jumpLatest)
+            {
+                privateEndId = null;
+                privateAnchorId = null;
+                // Resolve the scroll against the new page on its next draw.
+                privateInitialized = false;
+                privateSettling = false;
+            }
+            else if (restoring)
+            {
+                if (anchorFound) ImGui.SetScrollY(MathF.Max(0f, anchorScroll));
+                else if (privateEndId == null) ImGui.SetScrollHereY(1f);
+                else ImGui.SetScrollY(0f);
+                privateAnchorId = null;
+                privateSettling = true;
+            }
+            else if (older || newer)
+            {
+                int nextEnd = older ? Math.Max(first + PrivatePageSize, end - PrivatePageStep) :
+                    Math.Min(count, end + PrivatePageStep);
+                privateAnchorId = messages[older ? startLine : end - 1].Id;
+                privateAnchorOffset = (older ? firstRowY : lastRowY) - scroll;
+                privateEndId = nextEnd < count ? messages[nextEnd - 1].Id : null;
+                privateEndHint = nextEnd - 1;
+            }
+            else
+            {
+                if (follow && privateEndId == null && !privateSettling) ImGui.SetScrollHereY(1f);
+                privateSettling = false;
+            }
+            if (!jumpLatest) privateInitialized = true;
+            privateLastScroll = scroll;
+            privateLastMax = maxScroll;
         }
         catch (ApplicationException)
         {
@@ -330,9 +425,6 @@ public class Popout : Window, IChatWindow
         {
             Plugin.Log.Warning(ex, "Error drawing messenger conversation popout");
         }
-
-        if (follow)
-            ImGui.SetScrollHereY(1f);
 
         InputHandler.PayloadHandler.Draw();
     }

@@ -117,10 +117,21 @@ internal sealed class BeaconSocial
         }
         catch (Exception) { snapshot = Empty; sync.Clear(); while (alerts.TryDequeue(out _)) { } }
     }
+    // Immutable snapshot keyed by the exact setting; callers may run on different
+    // threads. A single published tuple avoids mismatched keyword/value pairs.
+    private sealed record KeywordSnapshot(string Source, string[] Words);
+    private static volatile KeywordSnapshot keywordSnapshot = new("", []);
     private static bool Mention(string text, Configuration c, string? self)
     {
         if (!string.IsNullOrWhiteSpace(self) && text.Contains(self, StringComparison.OrdinalIgnoreCase)) return true;
-        foreach (var word in (c.BeaconKeywords ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        string source = c.BeaconKeywords ?? "";
+        var keywords = keywordSnapshot;
+        if (!string.Equals(keywords.Source, source, StringComparison.Ordinal))
+        {
+            keywords = new KeywordSnapshot(source, source.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            keywordSnapshot = keywords;
+        }
+        foreach (var word in keywords.Words)
             if (text.Contains(word, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
