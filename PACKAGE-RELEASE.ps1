@@ -14,8 +14,8 @@ $project = Join-Path $PSScriptRoot 'ChatTwo/ChatBeacon.csproj'
 $yaml = Join-Path $PSScriptRoot 'ChatTwo/ChatBeacon.yaml'
 $repoUrl = "https://github.com/$Repository"
 # Update repository attribution for this fork before building.
-$contents = Get-Content $yaml -Raw
-$contents = $contents -replace '(?m)^repo_url:.*$', "repo_url: $repoUrl"
+$originalContents = [IO.File]::ReadAllText($yaml)
+$contents = $originalContents -replace '(?m)^repo_url:[^\r\n]*', "repo_url: $repoUrl"
 if ($AllowUntestedBeta) {
     $notice = '  - Untested in game: public beta for early feedback. Back up settings and history before updating.'
     if (-not $contents.Contains($notice)) {
@@ -24,7 +24,9 @@ if ($AllowUntestedBeta) {
         $contents = $contents.Replace($marker, ($marker + [Environment]::NewLine + $notice))
     }
 }
-[IO.File]::WriteAllText($yaml, $contents, [Text.UTF8Encoding]::new($false))
+if ($contents -cne $originalContents) {
+    [IO.File]::WriteAllText($yaml, $contents, [Text.UTF8Encoding]::new($false))
+}
 $root = Join-Path $PSScriptRoot 'release-out'
 if (Test-Path $root) { throw 'Move or remove release-out before creating a new release.' }
 $build = Join-Path $root 'build'
@@ -52,7 +54,7 @@ $removedBytes = 0L
 if (Test-Path -LiteralPath $runtimeRoot) {
     Get-ChildItem -LiteralPath $runtimeRoot -Directory | ForEach-Object {
         $rid = $_.Name
-        if ($rid -match '^(linux|osx|android|ios|maccatalyst|tvos|browser|freebsd|alpine|unix)(-|$)' -or
+        if ($rid -match '^(linux|osx|android|ios|iossimulator|maccatalyst|tvos|browser|freebsd|alpine|unix)(-|$)' -or
             $rid -match '^win[0-9.]*-(x86|arm|arm64|arm64ec)$') {
             $size = (Get-ChildItem -LiteralPath $_.FullName -File -Recurse | Measure-Object Length -Sum).Sum
             $removedBytes += [long]$size
@@ -62,6 +64,26 @@ if (Test-Path -LiteralPath $runtimeRoot) {
     }
 }
 Write-Host ("Removed runtime data: {0:N2} MiB (uncompressed)" -f ($removedBytes / 1MB))
+# The SDK already produced an archive before pruning. Do not include it again.
+$nestedZip = Join-Path $build 'ChatBeacon/latest.zip'
+if (Test-Path -LiteralPath $nestedZip -PathType Leaf) {
+    Write-Host ("Removing nested SDK ZIP: {0:N2} MiB" -f ((Get-Item -LiteralPath $nestedZip).Length / 1MB))
+    Remove-Item -LiteralPath $nestedZip -Force
+}
+# Keep the native debug symbols locally for crash analysis, not in the public ZIP.
+$nativePdb = Join-Path $build 'runtimes/win-x64/native/libSkiaSharp.pdb'
+if (Test-Path -LiteralPath $nativePdb -PathType Leaf) {
+    $symbolDir = Join-Path $root 'symbols'
+    New-Item -ItemType Directory -Path $symbolDir -Force | Out-Null
+    Write-Host ("Archiving native debug symbols locally: {0:N2} MiB" -f ((Get-Item -LiteralPath $nativePdb).Length / 1MB))
+    Move-Item -LiteralPath $nativePdb -Destination $symbolDir
+}
+foreach ($requiredNative in @('libSkiaSharp.dll','e_sqlite3.dll')) {
+    $nativePath = Join-Path $build ("runtimes/win-x64/native/" + $requiredNative)
+    if (!(Test-Path -LiteralPath $nativePath -PathType Leaf)) {
+        throw "Required Windows x64 native dependency missing: $requiredNative"
+    }
+}
 # Keep a transparent size inventory for diagnosing future package growth.
 Get-ChildItem -LiteralPath $build -File -Recurse | Sort-Object Length -Descending |
     Select-Object -First 15 @{Name='MiB';Expression={[math]::Round($_.Length / 1MB,2)}}, FullName |
