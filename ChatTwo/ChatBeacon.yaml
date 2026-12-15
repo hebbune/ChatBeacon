@@ -8,8 +8,10 @@ description: |-
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
   - Untested in game: public beta for early feedback. Back up settings and history before updating.
-  - Highlight unread channels and conversations with a gentle accent-color pulse, then a steady unread outline.
-  - Configure highlights and animation separately under Chat layout. Existing unread modes and scroll behavior retained.
+  - Stability update based on the public 0.2.35.0 build, not the experimental settings branch.
+  - Bound concurrent emote decoding and estimated texture memory; release idle textures and avoid retaining encoded images after loading.
+  - Guard texture publication and disposal during plugin unload; report texture reservations in Performance settings.
+  - Package only Windows x64-compatible runtime assets, preserving shared dependencies and features.
 accepts_feedback: false
 tags:
   - Social

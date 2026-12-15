@@ -253,6 +253,7 @@ public sealed class Plugin : IDalamudPlugin
     private void Draw()
     {
         long drawStart = Stopwatch.GetTimestamp();
+        EmoteCache.Maintain();
         FontManager.RebuildIfRequested();
         ChatLog.BeginFrame();
         long fontEnd = Stopwatch.GetTimestamp();

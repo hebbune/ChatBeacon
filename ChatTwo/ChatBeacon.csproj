@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>0.2.35.0</Version>
+        <Version>0.2.36.0</Version>
         <AssemblyName>ChatBeacon</AssemblyName>
         <RootNamespace>ChatTwo</RootNamespace>
         <ImplicitUsings>enable</ImplicitUsings>

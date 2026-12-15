@@ -132,8 +132,15 @@ public class RouteController
             await Task.Delay(25);
         }
 
+        var encoded = await emote.ReadEncodedAsync();
+        if (encoded.Length == 0)
+        {
+            ctx.Response.StatusCode = 404;
+            await ctx.Response.Send("Emote not available.");
+            return;
+        }
         ctx.Response.Headers.Add("Cache-Control", "max-age=86400");
-        await ctx.Response.Send(emote.RawData);
+        await ctx.Response.Send(encoded);
     }
     #endregion
 

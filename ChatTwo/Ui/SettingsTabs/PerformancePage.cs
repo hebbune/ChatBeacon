@@ -87,12 +87,13 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
             if (r.BusyTabs > 0) ImGui.TextDisabled($"{r.BusyTabs} busy tab(s) skipped; count is partial.");
             ImGui.TextUnformatted($"Emote entries: {r.Emotes.Entries:N0} | Loaded: {r.Emotes.Loaded:N0}");
             ImGui.TextUnformatted($"Animated entries: {r.Emotes.Animated:N0} | Failed: {r.Emotes.Failed:N0}");
-            ImGui.TextUnformatted($"Retained encoded emote data: {r.Emotes.EncodedBytes / 1048576d:F2} MiB");
+            ImGui.TextUnformatted($"In-flight encoded emote data: {r.Emotes.EncodedBytes / 1048576d:F2} MiB");
+            ImGui.TextUnformatted($"Estimated reserved texture bytes: {r.Emotes.TextureBytes / 1048576d:F2} / 128 MiB");
             ImGui.TextUnformatted("Sync integrations: " + (r.SyncEnabled ? "Enabled" : "Disabled"));
         }
         else ImGui.TextDisabled("Refresh to inspect current resources.");
 
-        ImGuiUtil.HelpText("Messages can appear in multiple tabs, so this is an entry count, not unique messages. Encoded emote bytes exclude decoded textures, object overhead and GPU memory. Open PM flags include temporarily hidden windows. Snapshot values are not continuously refreshed.");
+        ImGuiUtil.HelpText("Messages can appear in multiple tabs, so this is an entry count, not unique messages. Texture reservation is an RGBA byte estimate, not measured GPU usage; excludes driver overhead and other game textures. Open PM flags include temporarily hidden windows. Snapshot values are not continuously refreshed.");
         ImGui.TextDisabled("Read-only diagnostics. No cache clearing or configuration changes.");
     }
 }

@@ -56,10 +56,54 @@ public static class EmoteCache
     private static readonly Dictionary<string, Emote?> CaseInsensitiveCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, EmoteBase> EmoteImages = new();
 
+    // GetEmote is also called by the optional web server, not only by Draw.
+    private static readonly object ImageGate = new();
+    private static readonly SemaphoreSlim DecodeSlots = new(2, 2);
+    private static readonly CancellationTokenSource Shutdown = new();
+    private const int MaxEntries = 512;
+    private const long TextureBudget = 128L * 1024 * 1024;
+    private static long reservedTextureBytes;
+    private static long nextMaintenance;
+    private static bool stopping;
+
+    private static bool TryReserve(long bytes)
+    {
+        long current;
+        do
+        {
+            current = Interlocked.Read(ref reservedTextureBytes);
+            if (bytes <= 0 || bytes > TextureBudget - current) return false;
+        } while (Interlocked.CompareExchange(ref reservedTextureBytes, current + bytes, current) != current);
+        return true;
+    }
+
+    private static void Release(long bytes)
+    {
+        if (bytes != 0) Interlocked.Add(ref reservedTextureBytes, -bytes);
+    }
+
+    // Called before drawing any windows, never during the submission of an image.
+    // Do not dispose textures still referenced by the current ImGui frame.
+    internal static void Maintain()
+    {
+        var now = Environment.TickCount64;
+        if (now < nextMaintenance) return;
+        nextMaintenance = now + 5000;
+        lock (ImageGate)
+        {
+            foreach (var pair in EmoteImages.ToArray())
+            {
+                if (now - pair.Value.LastUse < 60000) continue;
+                EmoteImages.Remove(pair.Key);
+                pair.Value.InnerDispose();
+            }
+        }
+    }
+
     public static string[] SortedCodeArray = [];
 
     internal readonly record struct DiagnosticSnapshot(int Entries, int Loaded, int Animated,
-        int Failed, long EncodedBytes);
+        int Failed, long EncodedBytes, long TextureBytes);
 
     // Called only from the settings UI on explicit refresh. Image entries are
     // created on the rendering thread; workers publish flags and byte arrays.
@@ -68,14 +112,18 @@ public static class EmoteCache
     {
         int loaded = 0, animated = 0, failed = 0;
         long bytes = 0;
-        foreach (var image in EmoteImages.Values)
+        lock (ImageGate)
         {
-            if (image.IsLoaded) loaded++;
-            if (image is ImGuiGif) animated++;
-            if (image.Failed) failed++;
-            bytes += image.RawData.LongLength;
+            foreach (var image in EmoteImages.Values)
+            {
+                if (image.IsLoaded) loaded++;
+                if (image is ImGuiGif) animated++;
+                if (image.Failed) failed++;
+                bytes += image.RawData.LongLength;
+            }
+            return new DiagnosticSnapshot(EmoteImages.Count, loaded, animated, failed, bytes,
+                Interlocked.Read(ref reservedTextureBytes));
         }
-        return new DiagnosticSnapshot(EmoteImages.Count, loaded, animated, failed, bytes);
     }
 
     public static async Task LoadData()
@@ -397,8 +445,14 @@ public static class EmoteCache
     public static void Dispose()
     {
         RemoteEmoteLookup.Stop();
-        foreach (var emote in EmoteImages.Values)
-            emote.InnerDispose();
+        lock (ImageGate)
+        {
+            stopping = true;
+            Shutdown.Cancel();
+            foreach (var emote in EmoteImages.Values)
+                emote.InnerDispose();
+            EmoteImages.Clear();
+        }
     }
 
     public static bool Exists(string code)
@@ -438,27 +492,33 @@ public static class EmoteCache
         else if (State is not LoadingState.Done || !Cache.TryGetValue(code, out emoteDetail))
             return null;
 
-        if (EmoteImages.TryGetValue(emoteDetail.Id, out var emote))
-            return emote;
-
-        try
+        lock (ImageGate)
         {
-            if (emoteDetail.ImageType == "gif")
+            if (stopping) return null;
+            var now = Environment.TickCount64;
+            if (EmoteImages.TryGetValue(emoteDetail.Id, out var emote))
             {
-                var animatedEmote = new ImGuiGif().Prepare(emoteDetail);
-                EmoteImages.Add(emoteDetail.Id, animatedEmote);
-                return animatedEmote;
+                emote.LastUse = now;
+                if (!emote.BudgetDenied || now < emote.RetryAfter) return emote;
+                // A denied reservation never published a texture.
+                EmoteImages.Remove(emoteDetail.Id);
+                emote.InnerDispose();
             }
-
-            var staticEmote = new ImGuiEmote().Prepare(emoteDetail);
-            EmoteImages.Add(emoteDetail.Id, staticEmote);
-
-            return staticEmote;
-        }
-        catch
-        {
-            Plugin.Log.Error("Failed to convert");
-            return null;
+            if (EmoteImages.Count >= MaxEntries) return null;
+            try
+            {
+                EmoteBase created = emoteDetail.ImageType == "gif"
+                    ? new ImGuiGif().Prepare(emoteDetail)
+                    : new ImGuiEmote().Prepare(emoteDetail);
+                created.LastUse = now;
+                EmoteImages.Add(emoteDetail.Id, created);
+                return created;
+            }
+            catch
+            {
+                Plugin.Log.Error("Failed to convert");
+                return null;
+            }
         }
     }
 
@@ -477,13 +537,54 @@ public static class EmoteCache
             Plugin.Log.Error(ex, $"Unable to load {emote.Code} with id {emote.Id}");
         }
 
-        public byte[] RawData = [];
+        public volatile byte[] RawData = [];
+        internal long LastUse;
+        internal volatile bool BudgetDenied;
+        internal long RetryAfter;
+        protected readonly object Lifetime = new();
+        protected volatile bool Disposed;
+        protected long PublishedBytes;
+        private string? cachePath;
 
         protected IDalamudTextureWrap? Texture;
 
+        protected void DenyBudget()
+        {
+            RetryAfter = Environment.TickCount64 + 15000;
+            Failed = true;
+            BudgetDenied = true;
+        }
+
+        protected void CheckAlive()
+        {
+            Shutdown.Token.ThrowIfCancellationRequested();
+            if (Disposed) throw new OperationCanceledException();
+        }
+
+        // Web requests use the disk cache instead of pinning every encoded image in RAM.
+        internal async Task<byte[]> ReadEncodedAsync()
+        {
+            var raw = RawData;
+            if (raw.Length != 0 && IsLoaded) return raw;
+            var path = cachePath;
+            if (!IsLoaded || path == null) return [];
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length > 8 * 1024 * 1024) return [];
+                return await File.ReadAllBytesAsync(path, Shutdown.Token);
+            }
+            catch (IOException) { return []; }
+            catch (UnauthorizedAccessException) { return []; }
+            catch (OperationCanceledException) { return []; }
+        }
+
         public virtual void Draw(Vector2 size)
         {
-            ImGui.Image(Texture!.Handle, size);
+            lock (Lifetime)
+            {
+                if (Disposed || !IsLoaded || Texture == null) return;
+                ImGui.Image(Texture.Handle, size);
+            }
         }
 
         public async Task<byte[]> LoadAsync(Emote emote)
@@ -492,9 +593,12 @@ public static class EmoteCache
             Directory.CreateDirectory(dir);
 
             var filePath = Path.Join(dir, $"{emote.Id}.{emote.ImageType}");
+            cachePath = filePath;
             if (File.Exists(filePath))
             {
-                RawData = await File.ReadAllBytesAsync(filePath);
+                if (new FileInfo(filePath).Length > 8 * 1024 * 1024)
+                    throw new InvalidDataException("Cached emote exceeds size limit.");
+                RawData = await File.ReadAllBytesAsync(filePath, Shutdown.Token);
             }
             else
             {
@@ -503,15 +607,15 @@ public static class EmoteCache
                     emote.Id == "7tv-01GJ1ZE88G000AX3JVD75SVSSV"
                         ? "https://cdn.7tv.app/emote/01GJ1ZE88G000AX3JVD75SVSSV/2x_static.webp"
                         : EmotePath.Format(emote.Id) + "." + emote.ImageType;
-                using var content = await ServerCore.HttpClient.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                using var content = await ServerCore.HttpClient.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, Shutdown.Token);
                 content.EnsureSuccessStatusCode();
                 int limit = regular ? 128 * 1024 : 8 * 1024 * 1024;
                 if (content.Content.Headers.ContentLength > limit) throw new InvalidDataException("Emote exceeds size limit.");
-                await using var input = await content.Content.ReadAsStreamAsync();
+                await using var input = await content.Content.ReadAsStreamAsync(Shutdown.Token);
                 using var output = new MemoryStream();
                 var buffer = new byte[8192];
                 int read;
-                while ((read = await input.ReadAsync(buffer)) > 0)
+                while ((read = await input.ReadAsync(buffer.AsMemory(), Shutdown.Token)) > 0)
                 {
                     if (output.Length + read > limit) throw new InvalidDataException("Emote exceeds size limit.");
                     output.Write(buffer, 0, read);
@@ -519,7 +623,7 @@ public static class EmoteCache
                 RawData = output.ToArray();
 
                 await using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                stream.Write(RawData, 0, RawData.Length);
+                await stream.WriteAsync(RawData.AsMemory(), Shutdown.Token);
             }
 
             return RawData;
@@ -536,13 +640,32 @@ public static class EmoteCache
             return this;
         }
 
-        private async void Load(Emote emote)
+        private async Task Load(Emote emote)
         {
+            bool entered = false;
+            long reserved = 0;
+            IDalamudTextureWrap? pending = null;
             try
             {
+                await DecodeSlots.WaitAsync(Shutdown.Token);
+                entered = true;
+                CheckAlive();
                 var image = await LoadAsync(emote);
+                CheckAlive();
                 if (image.Length <= 0)
                     throw new InvalidDataException("Emote image is empty.");
+
+                // Validate decoded dimensions even for ordinary PNG/JPEG images.
+                using (var validationStream = new MemoryStream(image, writable: false))
+                using (var validation = SKCodec.Create(validationStream) ?? throw new InvalidDataException("Invalid emote image."))
+                {
+                    int w = validation.Info.Width, h = validation.Info.Height;
+                    if (w <= 0 || h <= 0 || w > 512 || h > 512)
+                        throw new InvalidDataException("Emote dimensions exceed the limit.");
+                    long bytes = (long)w * h * 4;
+                    if (!TryReserve(bytes)) { DenyBudget(); return; }
+                    reserved = bytes;
+                }
 
                 // WIC on some Windows installations cannot decode WebP. Use
                 // the existing SkiaSharp decoder and upload only the first frame.
@@ -568,24 +691,50 @@ public static class EmoteCache
                     var buffer = new byte[checked(width * height * 4)];
                     for (var y = 0; y < height; y++)
                         Marshal.Copy(IntPtr.Add(bitmap.GetPixels(), y * bitmap.RowBytes), buffer, y * width * 4, width * 4);
-                    Texture = await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), buffer);
+                    CheckAlive();
+                    pending = await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), buffer);
                 }
                 else
                 {
-                    Texture = await Plugin.TextureProvider.CreateFromImageAsync(image);
+                    CheckAlive();
+                    pending = await Plugin.TextureProvider.CreateFromImageAsync(image);
                 }
-                IsLoaded = true;
+                lock (Lifetime)
+                {
+                    if (Disposed) return;
+                    Texture = pending;
+                    pending = null;
+                    PublishedBytes = reserved;
+                    reserved = 0;
+                    IsLoaded = true;
+                }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 Failed = true;
                 ReportLoadFailure(emote, ex);
             }
+            finally
+            {
+                pending?.Dispose();
+                Release(reserved);
+                RawData = [];
+                if (entered) DecodeSlots.Release();
+            }
         }
 
         public override void InnerDispose()
         {
-            Texture?.Dispose();
+            lock (Lifetime)
+            {
+                Disposed = true;
+                IsLoaded = false;
+                Texture?.Dispose();
+                Texture = null;
+                Release(PublishedBytes);
+                PublishedBytes = 0;
+            }
         }
     }
 
@@ -598,7 +747,9 @@ public static class EmoteCache
 
         public override void Draw(Vector2 size)
         {
-            if (Frames.Count == 0)
+            lock (Lifetime)
+            {
+            if (Disposed || !IsLoaded || Frames.Count == 0)
                 return;
 
             if (CurrentFrame >= Frames.Count)
@@ -621,12 +772,20 @@ public static class EmoteCache
             FrameTimer -= ImGui.GetIO().DeltaTime;
             if (FrameTimer <= 0f)
                 CurrentFrame++;
+            }
         }
 
         public override void InnerDispose()
         {
-            Frames.ForEach(f => f.Texture.Dispose());
-            Frames.Clear();
+            lock (Lifetime)
+            {
+                Disposed = true;
+                IsLoaded = false;
+                Frames.ForEach(f => f.Texture.Dispose());
+                Frames.Clear();
+                Release(PublishedBytes);
+                PublishedBytes = 0;
+            }
         }
 
         public ImGuiGif Prepare(Emote emote)
@@ -635,12 +794,18 @@ public static class EmoteCache
             return this;
         }
 
-        private async void Load(Emote emote)
+        private async Task Load(Emote emote)
         {
             var frames = new List<(IDalamudTextureWrap Texture, float Delay)>();
+            bool entered = false;
+            long reserved = 0;
             try
             {
+                await DecodeSlots.WaitAsync(Shutdown.Token);
+                entered = true;
+                CheckAlive();
                 var image = await LoadAsync(emote);
+                CheckAlive();
                 if (image.Length == 0 || image.Length > 8 * 1024 * 1024)
                     throw new InvalidDataException("GIF exceeds encoded size limit or is empty.");
 
@@ -656,11 +821,15 @@ public static class EmoteCache
                 if (count <= 0 || count > 240 || (long)width * height * count > 16_777_216)
                     throw new InvalidDataException("GIF emote exceeds the frame budget.");
 
+                long bytes = (long)width * height * count * 4;
+                if (!TryReserve(bytes)) { DenyBudget(); return; }
+                reserved = bytes;
                 var frameInfo = codec.FrameInfo;
                 var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
                 using var bitmap = new SKBitmap(info);
                 for (var i = 0; i < count; i++)
                 {
+                    CheckAlive();
                     // Decode each frame from a clean buffer. No prior frame is supplied,
                     // so the codec is responsible for GIF disposal and compositing.
                     bitmap.Erase(SKColors.Transparent);
@@ -677,15 +846,29 @@ public static class EmoteCache
                     frames.Add((texture, delay));
                 }
 
-                Frames = frames;
-                IsLoaded = true;
+                lock (Lifetime)
+                {
+                    if (Disposed) return;
+                    Frames = frames;
+                    frames = [];
+                    PublishedBytes = reserved;
+                    reserved = 0;
+                    IsLoaded = true;
+                }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
+            {
+                Failed = true;
+                ReportLoadFailure(emote, ex);
+            }
+            finally
             {
                 foreach (var frame in frames)
                     frame.Texture.Dispose();
-                Failed = true;
-                ReportLoadFailure(emote, ex);
+                Release(reserved);
+                RawData = [];
+                if (entered) DecodeSlots.Release();
             }
         }
     }
