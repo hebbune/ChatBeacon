@@ -98,9 +98,9 @@ public sealed class SettingsWindow : Window
 
     // Invoked on the UI thread before drawing windows. Preserve unrelated
     // unsaved settings, including tab edits and ordering.
-    internal void SyncAutomaticConversation(Tab live, bool created)
+    internal void SyncLiveTabWindow(Tab live, bool created)
     {
-        if (!IsOpen || !live.BeaconConversation || !Plugin.Config.Tabs.Contains(live)) return;
+        if (!IsOpen || !Plugin.Config.Tabs.Contains(live)) return;
         var editable = Mutable.Tabs.FirstOrDefault(t => t.Identifier == live.Identifier);
         if (editable == null)
         {
@@ -108,9 +108,13 @@ public sealed class SettingsWindow : Window
             if (created) Mutable.Tabs.Add(live.Clone());
             return;
         }
+        // A live open/dock/close action wins for window state only.
         editable.PopOut = live.PopOut;
-        editable.BeaconKeepConversationDocked = live.BeaconKeepConversationDocked;
-        if (live.PopOut) editable.SupportsInput = live.SupportsInput;
+        if (live.BeaconConversation)
+        {
+            editable.BeaconKeepConversationDocked = live.BeaconKeepConversationDocked;
+            if (live.PopOut && live.SupportsInput) editable.SupportsInput = true;
+        }
     }
 
     public override void Draw()

@@ -1292,7 +1292,7 @@ public partial class ChatLog : Window, IChatWindow
         var tabs = Plugin.Config.Tabs;
         var tab = choice.Tab;
         int index = tabs.IndexOf(tab);
-        if (index < 0 || Plugin.SettingsWindow.IsOpen ||
+        if (index < 0 ||
             (PlayerUtil.ScreenshotMode && tab.TellTarget.IsSet())) return;
         if (choice.PopOut)
         {
@@ -1319,7 +1319,7 @@ public partial class ChatLog : Window, IChatWindow
             }
             ChangeTab(index);
         }
-        Plugin.SettingsWindow.SyncAutomaticConversation(tab, created: false);
+        Plugin.SettingsWindow.SyncLiveTabWindow(tab, created: false);
         Plugin.SaveConfig();
     }
 

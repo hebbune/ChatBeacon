@@ -543,7 +543,7 @@ public sealed class PayloadHandler
 
         if (!PlayerUtil.ScreenshotMode && world.RowId != 0 && world.Value.IsPublic && chunk.Message is { } source &&
             source.Code.IsPlayerMessage() && source.SenderSource.Payloads.OfType<PlayerPayload>().Any(p => p.PlayerName == player.PlayerName && p.World.RowId == world.RowId) &&
-            !InputHandler.Plugin.SettingsWindow.IsOpen && !Sheets.IsInForay() &&
+            !Sheets.IsInForay() &&
             ImGui.Selectable("Open tell conversation"))
         {
             InputHandler.Plugin.MessageManager.QueueManualTell(player.PlayerName, world.RowId);

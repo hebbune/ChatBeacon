@@ -434,7 +434,6 @@ public class MessageManager : IAsyncDisposable
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
             Sheets.IsInForay() || receiver == 0 || Plugin.PlayerState.ContentId != receiver)
             return "The current character or game state changed. Reopen the archive.";
-        if (Plugin.SettingsWindow.IsOpen) return "Close settings before opening a conversation.";
         if (string.IsNullOrWhiteSpace(name) || !Sheets.WorldSheet.TryGetRow(worldId, out var world) || !world.IsPublic)
             return "This saved character's world is no longer available for replies.";
 
@@ -459,6 +458,7 @@ public class MessageManager : IAsyncDisposable
                 conversation.HideInBattle = Plugin.Config.HideInBattle;
                 conversation.PopOut = false;
                 tabs.Add(conversation);
+                Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created: true);
             }
             conversation.Messages.AddSortPrune(history.Where(m => m.Receiver == receiver && conversation.Matches(m)), MessageDisplayLimit);
             conversation.LastActivity = Environment.TickCount64;
@@ -489,7 +489,7 @@ public class MessageManager : IAsyncDisposable
         if (manualTellRequest is not { } request) return;
         manualTellRequest = null;
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || PlayerUtil.ScreenshotMode ||
-            Sheets.IsInForay() || Plugin.SettingsWindow.IsOpen || request.Receiver == 0 ||
+            Sheets.IsInForay() || request.Receiver == 0 ||
             Plugin.PlayerState.ContentId != request.Receiver || string.IsNullOrWhiteSpace(request.Name) ||
             !Sheets.WorldSheet.TryGetRow(request.World, out var world) || !world.IsPublic)
             return;
@@ -500,6 +500,7 @@ public class MessageManager : IAsyncDisposable
             var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
                 t.TellTarget.World == request.World &&
                 string.Equals(t.TellTarget.Name, request.Name, StringComparison.OrdinalIgnoreCase));
+            bool created = conversation == null;
             if (conversation == null)
             {
                 if (tabs.Count(t => t.BeaconConversation) >= 200)
@@ -532,6 +533,7 @@ public class MessageManager : IAsyncDisposable
                 if (fallback < 0)
                 {
                     Plugin.ChatLog.ChangeTab(index);
+                    Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created);
                     Plugin.SaveConfig();
                     return;
                 }
@@ -543,6 +545,7 @@ public class MessageManager : IAsyncDisposable
             // windows consume the same pending reveal flag on their first draw.
             conversation.BeaconAutoRevealPending = true;
             Plugin.ChatLog.RevealArchivedPopout(conversation.Identifier);
+            Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created);
         }
         // History is restored lazily by EnsureConversationHistory on display.
         Plugin.SaveConfig();
@@ -607,7 +610,7 @@ public class MessageManager : IAsyncDisposable
                     conversation.BeaconAutoRevealPending = room;
                     Plugin.Log.Debug("ChatBeacon: New live tell conversation created; outgoing: {Outgoing}; automatic window requested: {Room}", outgoing, room);
                     tabs.Add(conversation);
-                    Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created: true);
+                    Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created: true);
                     changed = true;
                 }
                 else if (!conversation.PopOut && !conversation.BeaconKeepConversationDocked && room && (outgoing || Plugin.Config.BeaconReopenTellPopouts))
@@ -623,7 +626,7 @@ public class MessageManager : IAsyncDisposable
                         conversation.PopOut = true;
                         conversation.BeaconAutoRevealPending = true;
                         Plugin.Log.Debug("ChatBeacon: Live tell requested reopening a private window; outgoing: {Outgoing}", outgoing);
-                        Plugin.SettingsWindow.SyncAutomaticConversation(conversation, created: false);
+                        Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created: false);
                         changed = true;
                     }
                 }

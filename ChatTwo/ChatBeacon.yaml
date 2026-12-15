@@ -11,6 +11,7 @@ changelog: |-
   - Bound private Messenger rendering to 200 rows per page; scroll to older or newer history with overlapping pages, or jump directly to the latest messages.
   - Wake the message worker on incoming messages instead of polling every millisecond.
   - Reduce repeated sidebar name checks and mention keyword allocations.
+  - Fix manual, archived and automatic conversation window actions while Settings is open; synchronize live window state without replacing unrelated edits.
   - No changes to the database format, message retention, emote quality or existing UI settings.
 accepts_feedback: false
 tags:

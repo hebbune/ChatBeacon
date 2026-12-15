@@ -532,11 +532,9 @@ public class Popout : Window, IChatWindow
 
         // Closing docks the same conversation; it never clears messages or deletes history.
         Tab.PopOut = false;
+        Plugin.SettingsWindow.SyncLiveTabWindow(Tab, created: false);
         if (Tab.BeaconConversation)
-        {
-            Plugin.SettingsWindow.SyncAutomaticConversation(Tab, created: false);
             Plugin.MessageManager.InvalidateConversationHistory(Tab);
-        }
         Plugin.SaveConfig();
     }
 
