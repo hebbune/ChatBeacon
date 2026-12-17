@@ -7,5 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../ChatTwo/Util/RegressionPolicy.cs" Link="RegressionPolicy.cs" />
+    <Compile Include="../../ChatTwo/Util/DatabaseMigration.cs" Link="DatabaseMigration.cs" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
+    <PackageReference Include="SQLitePCLRaw.config.e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
   </ItemGroup>
 </Project>

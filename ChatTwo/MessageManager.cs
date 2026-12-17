@@ -287,6 +287,7 @@ public class MessageManager : IAsyncDisposable
         var pendingMessage = new PendingMessage
         {
             Receiver = CurrentContentId,
+            ReceivedAt = DateTimeOffset.UtcNow,
             ContentId = 0,
             AccountId = 0,
             LogKind = message.LogKind,
@@ -347,12 +348,20 @@ public class MessageManager : IAsyncDisposable
         }
 
         var contentChunks = ChunkUtil.ToChunks(pendingMessage.Content, ChunkSource.Content, chatCode.Type).ToList();
-        var message = new Message(pendingMessage.Receiver, pendingMessage.ContentId, pendingMessage.AccountId, chatCode, senderChunks, contentChunks, pendingMessage.Sender, pendingMessage.Content);
+        var message = new Message(pendingMessage.Receiver, pendingMessage.ContentId, pendingMessage.AccountId, chatCode, senderChunks, contentChunks, pendingMessage.Sender, pendingMessage.Content, pendingMessage.ReceivedAt);
 
         var isBattle = message.Code.IsBattle();
         var isCraftOrGather = message.Code.IsCraftOrGather();
         if ((!isBattle && !isCraftOrGather) || (isBattle && Plugin.Config.DatabaseBattleMessages) || (isCraftOrGather && Plugin.Config.DatabaseGatherCraftMessages))
-            Store.UpsertMessage(message);
+        {
+            try { Store.UpsertMessage(message); }
+            catch (Exception ex)
+            {
+                // Storage failure must not hide a live chat message. Retain
+                // the original ID and continue to deliver it to the UI.
+                Plugin.Log.Error(ex, "ChatBeacon could not save a message to history; live delivery will continue.");
+            }
+        }
 
         if (persistOnly || PendingThreadCancellationToken.IsCancellationRequested || pendingMessage.Receiver != CurrentContentId) return;
 
@@ -724,6 +733,7 @@ public class MessageManager : IAsyncDisposable
     private class PendingMessage
     {
         public ulong Receiver; // Capture at receipt, not later on the background writer.
+        public DateTimeOffset ReceivedAt;
         public ulong ContentId; // 0 if unknown
         public ulong AccountId; // 0 if unknown
         public XivChatType LogKind;

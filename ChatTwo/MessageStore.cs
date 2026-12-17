@@ -207,6 +207,8 @@ public class MessageStore : IDisposable
         using var cmd = Connection.CreateCommand();
         cmd.CommandText = "PRAGMA user_version;";
         var userVersion = Convert.ToInt32(cmd.ExecuteScalar());
+        if (userVersion > 3)
+            throw new InvalidDataException($"Unsupported newer ChatBeacon database schema: {userVersion}. Update the plugin rather than modifying this database.");
 
         var migrationsToDo = new List<Action>();
         switch (userVersion)
@@ -236,7 +238,7 @@ public class MessageStore : IDisposable
     private void Migrate0()
     {
         Plugin.Log.Information("Running migration 0: Creating tables");
-        Connection.Execute(@"
+        DatabaseMigration.Apply(Connection, 0, @"
             CREATE TABLE IF NOT EXISTS messages (
                 Id BLOB PRIMARY KEY NOT NULL,  -- Guid
                 Receiver INTEGER NOT NULL,     -- uint64 (first bits are always 0)
@@ -255,30 +257,27 @@ public class MessageStore : IDisposable
             CREATE INDEX IF NOT EXISTS idx_messages_date ON messages (Date);
         ");
 
-        SetMigrationVersion(0);
     }
 
     private void Migrate1()
     {
         Plugin.Log.Information("Running migration 1: Adding Deleted column");
-        Connection.Execute(@"
+        DatabaseMigration.Apply(Connection, 1, @"
             -- Migration 1: Add Deleted column
             ALTER TABLE messages ADD COLUMN Deleted BOOLEAN NOT NULL DEFAULT false;
         ");
 
-        SetMigrationVersion(1);
     }
 
     private void Migrate2()
     {
         Plugin.Log.Information("Running migration 2: Adding Channel generated column");
-        Connection.Execute(@"
+        DatabaseMigration.Apply(Connection, 2, @"
             -- Migration 2: Add Channel generated column
             ALTER TABLE messages ADD COLUMN Channel INTEGER GENERATED ALWAYS AS (Code & 0x7f) VIRTUAL;
             CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages (Channel);
         ");
 
-        SetMigrationVersion(2);
     }
 
     private void Migrate3()
@@ -294,13 +293,12 @@ public class MessageStore : IDisposable
 
         try
         {
-            // Only backup if this is the first time
-            if (Plugin.Config.MigrationStatus == MigrationStatus.Started)
+            // The schema version, not a possibly stale config flag, decides
+            // whether migration is needed. Preserve every previous backup.
             {
-                // SQLite backup includes committed WAL content, unlike File.Copy.
                 string backupPath = $"{DbPath}-migration-bak";
                 if (File.Exists(backupPath))
-                    throw new IOException("Migration backup already exists; refusing to overwrite it.");
+                    backupPath += "." + Guid.NewGuid().ToString("N");
                 using (var backup = new SqliteConnection(new SqliteConnectionStringBuilder
                 {
                     DataSource = backupPath, Pooling = false, Mode = SqliteOpenMode.ReadWriteCreate
@@ -314,7 +312,7 @@ public class MessageStore : IDisposable
                 Plugin.SaveConfig();
             }
 
-            Connection.Execute(@"
+            DatabaseMigration.Apply(Connection, 3, @"
                 -- Migration 3: Fix log kinds to fit the new format
                 -- Add new ChatType, SourceKind, TargetKind (byte), SortCodeV2
                 -- Migrate OldChatColumn
@@ -341,7 +339,6 @@ public class MessageStore : IDisposable
                 ALTER TABLE messages DROP COLUMN SortCode;
             ");
 
-            SetMigrationVersion(3);
         }
         catch (Exception ex)
         {
@@ -365,25 +362,12 @@ public class MessageStore : IDisposable
             throw;
         }
 
-        // Only delete backup if migration has successfully ran the first time
-        if (Plugin.Config.MigrationStatus == MigrationStatus.Copied)
-        {
-            File.Delete($"{DbPath}-migration-bak");
-
-            Plugin.Config.MigrationStatus = MigrationStatus.Finished;
-            Plugin.SaveConfig();
-        }
+        // Keep the backup even after success. History recovery is more
+        // important than reclaiming this one-time migration file.
+        Plugin.Config.MigrationStatus = MigrationStatus.Finished;
+        Plugin.SaveConfig();
     }
 
-    private void SetMigrationVersion(int version)
-    {
-        Plugin.Log.Information($"Setting version {version}");
-        using var cmd = Connection.CreateCommand();
-        // Parameters aren't supported for PRAGMA queries, and you can't set the
-        // version with a pragma_ function.
-        cmd.CommandText = $"PRAGMA user_version = {version};";
-        cmd.ExecuteNonQuery();
-    }
 
     public void ClearMessages()
     {
@@ -468,7 +452,7 @@ public class MessageStore : IDisposable
                     SenderSource = excluded.SenderSource,
                     ContentSource = excluded.ContentSource,
                     ExtraChatChannel = excluded.ExtraChatChannel,
-                    Deleted = false;
+                    Deleted = messages.Deleted;
             ";
 
             cmd.Parameters.AddWithValue("$Id", message.Id);
@@ -526,10 +510,10 @@ public class MessageStore : IDisposable
                         ExtraChatChannel
                     FROM messages
                     " + whereClause + @"
-                    ORDER BY Date DESC
+                    ORDER BY Date DESC, Id DESC
                     LIMIT $Count
                 )
-                ORDER BY Date ASC;
+                ORDER BY Date ASC, Id ASC;
             ";
             cmd.CommandTimeout = 120; // this could take a while on slow computers
     
@@ -659,7 +643,7 @@ public class MessageStore : IDisposable
                     ExtraChatChannel
                 FROM messages
                 " + whereClause + @"
-                ORDER BY Date
+                ORDER BY Date, Id
                 LIMIT $Offset, $OffsetCount;
             ";
             cmd.CommandTimeout = 120; // this could take a while on slow computers

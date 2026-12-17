@@ -201,5 +201,49 @@ concurrentQueue.Complete();
 var delivered = new HashSet<int>();
 await foreach (var value in concurrentQueue.ReadAllAsync(CancellationToken.None)) delivered.Add(value);
 Check("event queue concurrent producer bound", admitted == 32 && delivered.Count == 32);
+var t0 = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+var lowId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+var highId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+Check("history earlier first", RegressionPolicy.CompareHistory(t0, highId, t0.AddMilliseconds(1), lowId) < 0);
+Check("history same millisecond deterministic", RegressionPolicy.CompareHistory(t0, lowId, t0.AddTicks(1), highId) < 0);
+Check("history same ID and timestamp equal", RegressionPolicy.CompareHistory(t0, lowId, t0, lowId) == 0);
+Check("history prune exact overflow", RegressionPolicy.PruneCount(10001, 10000) == 1);
+Check("history prune large batch", RegressionPolicy.PruneCount(20000, 10000) == 10000);
+Check("history no prune under limit", RegressionPolicy.PruneCount(5, 10) == 0);
+Check("history invalid negative limit safe", RegressionPolicy.PruneCount(5, -1) == 5);
+Check("source guard: async timeout owns lock before release", config.Contains("if (!await LockSlim.WaitAsync(millisecondsTimeout)") && config.Contains("throw new TimeoutException"));
+Check("source guard: reader lease idempotent", config.Contains("Interlocked.Exchange(ref released, 1) == 0"));
+Check("source guard: live delivery independent of history failure", manager.Contains("live delivery will continue") && manager.Contains("pendingMessage.ReceivedAt"));
+Check("source guard: deleted rows not resurrected", store.Contains("Deleted = messages.Deleted"));
+Check("source guard: stable query order", store.Contains("ORDER BY Date DESC, Id DESC") && store.Contains("ORDER BY Date ASC, Id ASC"));
+Check("source guard: newer database schema refused", store.Contains("if (userVersion > 3)"));
+Check("source guard: all migrations transactional", store.Split("DatabaseMigration.Apply(Connection,").Length - 1 == 4);
+Check("source guard: migration backup retained", !store.Contains("File.Delete($\"{DbPath}-migration-bak\")"));
+SQLitePCL.Batteries_V2.Init();
+using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:"))
+{
+    db.Open();
+    long Scalar(string sql)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = sql;
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+    DatabaseMigration.Apply(db, 1, "CREATE TABLE history(Id INTEGER PRIMARY KEY, Body TEXT); INSERT INTO history VALUES(1, 'original');");
+    Check("SQLite migration commits schema version", Scalar("PRAGMA user_version") == 1);
+    Check("SQLite migration commits data", Scalar("SELECT COUNT(*) FROM history") == 1);
+    bool migrationFailed = false;
+    try
+    {
+        DatabaseMigration.Apply(db, 2, "ALTER TABLE history ADD COLUMN NewField INTEGER; INSERT INTO history(Id, Body) VALUES(2, 'temporary'); INSERT INTO nonexistent VALUES(1);");
+    }
+    catch (Microsoft.Data.Sqlite.SqliteException) { migrationFailed = true; }
+    Check("SQLite intentional failure propagates", migrationFailed);
+    Check("SQLite failure rolls back schema", Scalar("SELECT COUNT(*) FROM pragma_table_info('history') WHERE name='NewField'") == 0);
+    Check("SQLite failure rolls back data", Scalar("SELECT COUNT(*) FROM history") == 1);
+    Check("SQLite failure preserves schema version", Scalar("PRAGMA user_version") == 1);
+    DatabaseMigration.Apply(db, 2, "ALTER TABLE history ADD COLUMN NewField INTEGER;");
+    Check("SQLite retry after rollback succeeds", Scalar("PRAGMA user_version") == 2 && Scalar("SELECT COUNT(*) FROM pragma_table_info('history') WHERE name='NewField'") == 1);
+}
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

@@ -39,6 +39,14 @@ internal static class RegressionPolicy
         ReferenceEquals(previousCatalogue, catalogue) && previousBlocked != null &&
         ReferenceEquals(previousBlocked.Comparer, blocked.Comparer) && previousBlocked.SetEquals(blocked);
 
+    internal static int CompareHistory(DateTimeOffset leftDate, Guid leftId, DateTimeOffset rightDate, Guid rightId)
+    {
+        int byDate = leftDate.ToUnixTimeMilliseconds().CompareTo(rightDate.ToUnixTimeMilliseconds());
+        return byDate != 0 ? byDate : leftId.CompareTo(rightId);
+    }
+
+    internal static int PruneCount(int count, int max) => Math.Max(0, count - Math.Max(0, max));
+
     internal static bool CanReserveTexture(long current, long bytes, long budget) =>
         current >= 0 && current <= budget && bytes > 0 && bytes <= budget - current;
 }

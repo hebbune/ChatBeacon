@@ -630,7 +630,16 @@ public class Tab
             try
             {
                 if (TrackedMessageIds.Contains(message.Id)) return false;
-                AddLocked(message);
+                // Live arrivals can race history loads. Keep chronological
+                // order without sorting the entire list for ordinary arrivals.
+                if (Messages.Count == 0 || CompareMessages(Messages[^1], message) <= 0)
+                    AddLocked(message);
+                else
+                {
+                    int index = Messages.BinarySearch(message, Comparer<Message>.Create(CompareMessages));
+                    Messages.Insert(index < 0 ? ~index : index, message);
+                    TrackedMessageIds.Add(message.Id);
+                }
                 PruneMaxLocked(max);
                 return true;
             }
@@ -680,18 +689,21 @@ public class Tab
             }
         }
 
+        private static int CompareMessages(Message a, Message b) =>
+            RegressionPolicy.CompareHistory(a.Date, a.Id, b.Date, b.Id);
+
         private void SortLocked()
         {
-            Messages.Sort((a, b) => a.Date.CompareTo(b.Date));
+            Messages.Sort(CompareMessages);
         }
 
         private void PruneMaxLocked(int max)
         {
-            while (Messages.Count > max)
-            {
-                TrackedMessageIds.Remove(Messages[0].Id);
-                Messages.RemoveAt(0);
-            }
+            int remove = RegressionPolicy.PruneCount(Messages.Count, max);
+            if (remove == 0) return;
+            for (int i = 0; i < remove; i++)
+                TrackedMessageIds.Remove(Messages[i].Id);
+            Messages.RemoveRange(0, remove);
         }
 
         /// <summary>
@@ -699,7 +711,8 @@ public class Tab
         /// </summary>
         public async Task<Message[]> GetCopy(int millisecondsTimeout = -1)
         {
-            await LockSlim.WaitAsync(millisecondsTimeout);
+            if (!await LockSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(false))
+                throw new TimeoutException("Message list busy");
             try
             {
                 return Messages.ToArray();
@@ -722,6 +735,7 @@ public class Tab
 
         public class RLockedMessageList(SemaphoreSlim lockSlim, List<Message> messages) : IReadOnlyList<Message>, IDisposable
         {
+            private int released;
             public IEnumerator<Message> GetEnumerator()
             {
                 return messages.GetEnumerator();
@@ -738,7 +752,7 @@ public class Tab
 
             public void Dispose()
             {
-                lockSlim.Release();
+                if (Interlocked.Exchange(ref released, 1) == 0) lockSlim.Release();
             }
         }
     }

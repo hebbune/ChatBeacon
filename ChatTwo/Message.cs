@@ -149,13 +149,13 @@ public partial class Message
     public Dictionary<Guid, float?> Height { get; } = new();
     public Dictionary<Guid, bool> IsVisible { get; } = new();
 
-    public Message(ulong receiver, ulong contentId, ulong accountId, ChatCode code, List<Chunk> sender, List<Chunk> content, SeString senderSource, SeString contentSource)
+    public Message(ulong receiver, ulong contentId, ulong accountId, ChatCode code, List<Chunk> sender, List<Chunk> content, SeString senderSource, SeString contentSource, DateTimeOffset? receivedAt = null)
     {
         var extraChatChannel = ExtractExtraChatChannel(contentSource);
         Receiver = receiver;
         ContentId = contentId;
         AccountId = accountId;
-        Date = DateTimeOffset.UtcNow;
+        Date = receivedAt ?? DateTimeOffset.UtcNow;
         Code = code;
         Sender = sender;
         Content = CheckMessageContent(content, extraChatChannel);
@@ -240,7 +240,7 @@ public partial class Message
             var data = raw.Data;
             try
             {
-                if (data[1] == 0x27 && data[2] == 18 && data[3] == 0x20)
+                if (data.Length == 21 && data[1] == 0x27 && data[2] == 18 && data[3] == 0x20)
                     return new Guid(data[4..^1]);
             }
             catch (ArgumentException ex)
