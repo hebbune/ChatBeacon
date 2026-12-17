@@ -1,4 +1,4 @@
-using System.Threading.Channels;
+using ChatTwo.Util;
 using ChatTwo.Http.MessageProtocol;
 using WatsonWebserver.Core;
 
@@ -11,13 +11,7 @@ public class SSEConnection
     private readonly CancellationToken token;
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool finished, started;
-    private readonly Channel<BaseEvent> outbound = Channel.CreateBounded<BaseEvent>(new BoundedChannelOptions(256)
-    {
-        SingleReader = true,
-        SingleWriter = false,
-        FullMode = BoundedChannelFullMode.Wait,
-        AllowSynchronousContinuations = false
-    });
+    private readonly BoundedEventQueue<BaseEvent> outbound = new(256);
 
     public SSEConnection(CancellationToken token)
     {
@@ -30,7 +24,7 @@ public class SSEConnection
     public void Enqueue(BaseEvent outgoingEvent)
     {
         if (token.IsCancellationRequested) return;
-        if (!outbound.Writer.TryWrite(outgoingEvent)) RequestStop();
+        if (!outbound.TryWrite(outgoingEvent)) RequestStop();
     }
 
     internal void RequestStop()
@@ -38,7 +32,7 @@ public class SSEConnection
         lock (gate)
         {
             if (finished) return;
-            outbound.Writer.TryComplete();
+            outbound.Complete();
             lifetime.Cancel();
         }
     }
@@ -49,7 +43,7 @@ public class SSEConnection
         {
             if (finished) return;
             finished = true;
-            outbound.Writer.TryComplete();
+            outbound.Complete();
             lifetime.Dispose();
             completion.TrySetResult();
         }
@@ -68,7 +62,7 @@ public class SSEConnection
             ctx.Response.Headers.Add("Cache-Control", "no-cache");
             ctx.Response.Headers.Add("Connection", "keep-alive");
             ctx.Response.ChunkedTransfer = true;
-            await foreach (var outgoingEvent in outbound.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            await foreach (var outgoingEvent in outbound.ReadAllAsync(token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
                 if (!await ctx.Response.SendChunk(outgoingEvent.Build(), false, token).ConfigureAwait(false)) return;

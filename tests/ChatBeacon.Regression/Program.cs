@@ -157,12 +157,49 @@ string routes = Read("ChatTwo/Http/RouteController.cs");
 Check("source guard: SSE connection snapshots", host.Contains("lock (lifecycleGate) return readyConnections.ToArray()") && !host.Contains("public readonly List<SSEConnection>"));
 Check("source guard: SSE initial snapshot precedes broadcast registration", routes.IndexOf("await HostContext.Core.PrepareNewClient(sse)", StringComparison.Ordinal) < routes.IndexOf("HostContext.ActivateConnection(sse)", StringComparison.Ordinal) && host.Contains("readyConnections.Clear()"));
 Check("source guard: SSE admission bounded", host.Contains("eventConnections.Count >= 16"));
-Check("source guard: SSE backlog bounded", sse.Contains("BoundedChannelOptions(256)") && sse.Contains("if (!outbound.Writer.TryWrite(outgoingEvent)) RequestStop()"));
-Check("source guard: SSE no idle polling", sse.Contains("outbound.Reader.ReadAllAsync(token)") && !sse.Contains("Task.Delay(10"));
+Check("source guard: SSE backlog bounded", sse.Contains("BoundedEventQueue<BaseEvent> outbound = new(256)") && sse.Contains("if (!outbound.TryWrite(outgoingEvent)) RequestStop()"));
+Check("source guard: SSE no idle polling", sse.Contains("outbound.ReadAllAsync(token)") && !sse.Contains("Task.Delay(10"));
 Check("source guard: SSE cleanup on failed preparation", routes.Contains("HostContext.RemoveConnection(sse)") && routes.Contains("await sse.DisposeAsync()"));
 Check("source guard: SSE final completion", sse.Contains("ctx.Response.ResponseSent = true;") && sse.Contains("completion.TrySetResult()"));
 Check("source guard: no sync bulk history wait", !server.Contains("ReadMessageList().Result"));
 Check("source guard: worker late cleanup", manager.Contains("PendingMessageThread.Join()"));
 Check("source guard: unread increment atomic", config.Contains("Interlocked.Increment(ref Unread)"));
+var events = new BoundedEventQueue<int>(2);
+Check("event queue accepts capacity", events.TryWrite(1) && events.TryWrite(2));
+Check("event queue rejects overflow without dropping", !events.TryWrite(3));
+events.Complete();
+Check("event queue rejects writes after close", !events.TryWrite(4));
+var received = new List<int>();
+await foreach (var value in events.ReadAllAsync(CancellationToken.None)) received.Add(value);
+Check("event queue preserves FIFO on overflow", received.SequenceEqual(new[] { 1, 2 }));
+var wakingQueue = new BoundedEventQueue<int>(1);
+using (var wakeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+{
+    await using var iterator = wakingQueue.ReadAllAsync(wakeTimeout.Token).GetAsyncEnumerator();
+    var waiting = iterator.MoveNextAsync().AsTask();
+    Check("event queue idle consumer waits", !waiting.IsCompleted);
+    Check("event queue accepts wake event", wakingQueue.TryWrite(42));
+    Check("event queue wakes consumer", await waiting && iterator.Current == 42);
+    wakingQueue.Complete();
+    Check("event queue completes consumer", !await iterator.MoveNextAsync());
+}
+var cancellationQueue = new BoundedEventQueue<int>(1);
+using (var cancel = new CancellationTokenSource())
+{
+    await using var iterator = cancellationQueue.ReadAllAsync(cancel.Token).GetAsyncEnumerator();
+    var waiting = iterator.MoveNextAsync().AsTask();
+    cancel.Cancel();
+    bool cancelled = false;
+    try { await waiting.WaitAsync(TimeSpan.FromSeconds(3)); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check("event queue cancellation releases idle reader", cancelled);
+}
+var concurrentQueue = new BoundedEventQueue<int>(32);
+int admitted = 0;
+Parallel.For(0, 128, i => { if (concurrentQueue.TryWrite(i)) Interlocked.Increment(ref admitted); });
+concurrentQueue.Complete();
+var delivered = new HashSet<int>();
+await foreach (var value in concurrentQueue.ReadAllAsync(CancellationToken.None)) delivered.Add(value);
+Check("event queue concurrent producer bound", admitted == 32 && delivered.Count == 32);
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

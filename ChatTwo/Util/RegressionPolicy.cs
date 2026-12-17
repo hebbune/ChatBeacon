@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using System.Text;
 
 namespace ChatTwo.Util;
@@ -57,4 +58,24 @@ internal sealed class BoundedRenderCache<TKey, TValue>(int capacity) where TKey 
         entries[key] = value;
     }
     internal void Clear() => entries.Clear();
+}
+
+// Single asynchronous consumer, multiple producers. The caller chooses how
+// to handle a full queue; TryWrite never waits or silently drops entries.
+internal sealed class BoundedEventQueue<T>
+{
+    private readonly Channel<T> channel;
+    internal BoundedEventQueue(int capacity)
+    {
+        channel = Channel.CreateBounded<T>(new BoundedChannelOptions(capacity)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.Wait,
+            AllowSynchronousContinuations = false
+        });
+    }
+    internal bool TryWrite(T value) => channel.Writer.TryWrite(value);
+    internal void Complete() => channel.Writer.TryComplete();
+    internal IAsyncEnumerable<T> ReadAllAsync(CancellationToken token) => channel.Reader.ReadAllAsync(token);
 }
