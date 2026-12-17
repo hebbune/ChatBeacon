@@ -245,7 +245,8 @@ public class RouteController
         {
             Plugin.Log.Debug($"Client connected: {ctx.Guid}");
             await HostContext.Core.PrepareNewClient(sse);
-            await sse.HandleEventLoop(ctx);
+            if (HostContext.ActivateConnection(sse))
+                await sse.HandleEventLoop(ctx);
         }
         catch (Exception ex)
         {

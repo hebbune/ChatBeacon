@@ -18,11 +18,12 @@ public class HostContext
     public RouteController RouteController = null!;
 
     private readonly HashSet<SSEConnection> eventConnections = [];
+    private readonly HashSet<SSEConnection> readyConnections = [];
     private CancellationTokenSource? tokenSource;
 
     public SSEConnection[] EventConnections
     {
-        get { lock (lifecycleGate) return eventConnections.ToArray(); }
+        get { lock (lifecycleGate) return readyConnections.ToArray(); }
     }
 
     internal SSEConnection? CreateConnection()
@@ -36,9 +37,19 @@ public class HostContext
         }
     }
 
+    internal bool ActivateConnection(SSEConnection connection)
+    {
+        lock (lifecycleGate)
+            return IsActive && !disposed && eventConnections.Contains(connection) && readyConnections.Add(connection);
+    }
+
     internal void RemoveConnection(SSEConnection connection)
     {
-        lock (lifecycleGate) eventConnections.Remove(connection);
+        lock (lifecycleGate)
+        {
+            eventConnections.Remove(connection);
+            readyConnections.Remove(connection);
+        }
     }
     public readonly string StaticDir = Path.Combine(Plugin.Interface.AssemblyLocation.DirectoryName!, "Frontend/");
 
@@ -120,6 +131,7 @@ public class HostContext
             IsStopping = true;
             var clients = eventConnections.ToArray();
             eventConnections.Clear();
+            readyConnections.Clear();
             var host = Host;
             var controller = RouteController;
             var cancellation = tokenSource;
@@ -142,9 +154,9 @@ public class HostContext
         {
             foreach (var client in clients) client.RequestStop();
             Cleanup(() => cancellation?.Cancel());
-            Cleanup(host.Stop);
+            Cleanup(() => host.Stop());
             await Task.WhenAll(clients.Select(client => client.DisposeAsync().AsTask())).ConfigureAwait(false);
-            Cleanup(Core.Plugin.SaveConfig);
+            Cleanup(() => Core.Plugin.SaveConfig());
         }
         catch (Exception ex) { ok = false; Plugin.Log.Error(ex, "Webserver stop failed"); }
         finally

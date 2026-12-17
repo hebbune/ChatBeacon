@@ -49,18 +49,19 @@ public class ServerCore : IAsyncDisposable
     public async Task PrepareNewClient(SSEConnection sse)
     {
         // This takes long, so keep it outside the next frame
-        var messages = await HostContext.Processing.GetAllMessages();
+        var processing = HostContext.Processing;
+        var messages = await processing.GetAllMessages();
 
         // Using the bulk message event to clear everything on the client side that may still exist
         await Plugin.Framework.RunOnTick(() =>
         {
             sse.Enqueue(new BulkMessagesEvent(messages));
 
-            sse.Enqueue(new SwitchChannelEvent(HostContext.Processing.GetCurrentChannel()));
-            sse.Enqueue(new ChannelListEvent(HostContext.Processing.GetValidChannels()));
+            sse.Enqueue(new SwitchChannelEvent(processing.GetCurrentChannel()));
+            sse.Enqueue(new ChannelListEvent(processing.GetValidChannels()));
 
-            sse.Enqueue(new ChatTabSwitchedEvent(HostContext.Processing.GetCurrentTab()));
-            sse.Enqueue(new ChatTabListEvent(HostContext.Processing.GetAllTabs()));
+            sse.Enqueue(new ChatTabSwitchedEvent(processing.GetCurrentTab()));
+            sse.Enqueue(new ChatTabListEvent(processing.GetAllTabs()));
         });
     }
 
