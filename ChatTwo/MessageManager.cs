@@ -40,6 +40,7 @@ public class MessageManager : IAsyncDisposable
     private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
     private readonly AutoResetEvent PendingWake = new(false);
     private bool acceptingMessages = true;
+    private int historyGeneration;
     // The worker publishes live tells only; history loading never opens windows.
     private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
     // Explicit menu actions are consumed before windows draw, even if auto pop-outs are disabled.
@@ -136,6 +137,7 @@ public class MessageManager : IAsyncDisposable
     private void Logout(int logoutType, int logoutCode)
     {
         restoreHistoryPending = false;
+        Interlocked.Increment(ref historyGeneration);
         DrainPendingSync();
         LastContentId = 0;
         while (LiveTellPopouts.TryDequeue(out _)) { }
@@ -199,16 +201,20 @@ public class MessageManager : IAsyncDisposable
 
     public void ClearAllTabs()
     {
+        // Invalidate in-flight reloads before clearing tabs.
+        Interlocked.Increment(ref historyGeneration);
         // Tab replacement and logout must not reuse a previous character's load state.
         conversationLoads.Clear();
         foreach (var tab in Plugin.Config.Tabs)
             tab.Clear();
     }
 
-    public void FilterAllTabs(bool onLogin = false, ulong? receiverId = null)
+    public void FilterAllTabs(bool onLogin = false, ulong? receiverId = null, int? requestedGeneration = null)
     {
+        int generation = requestedGeneration ?? Volatile.Read(ref historyGeneration);
         var receiver = receiverId ?? CurrentContentId;
-        if (receiver == 0 || PendingThreadCancellationToken.IsCancellationRequested) return;
+        if (receiver == 0 || PendingThreadCancellationToken.IsCancellationRequested ||
+            generation != Volatile.Read(ref historyGeneration)) return;
         DateTimeOffset? since = null;
         if (!Plugin.Config.FilterIncludePreviousSessions || (onLogin && !Plugin.Config.LoadPreviousSession))
             since = Plugin.GameStarted;
@@ -220,13 +226,15 @@ public class MessageManager : IAsyncDisposable
         var pendingTabs = SnapshotTabs().Select(tab => (tab, new List<Message>())).ToList();
         foreach (var message in messages)
         {
-            if (PendingThreadCancellationToken.IsCancellationRequested) return;
+            if (PendingThreadCancellationToken.IsCancellationRequested ||
+                generation != Volatile.Read(ref historyGeneration)) return;
             foreach (var (tab, pendingMessages) in pendingTabs)
                 if (tab.Matches(message)) pendingMessages.Add(message);
         }
 
         // Do not apply old-character history after a logout or character switch.
-        if (PendingThreadCancellationToken.IsCancellationRequested || !Plugin.ClientState.IsLoggedIn || CurrentContentId != receiver) return;
+        if (PendingThreadCancellationToken.IsCancellationRequested || !Plugin.ClientState.IsLoggedIn ||
+            CurrentContentId != receiver || generation != Volatile.Read(ref historyGeneration)) return;
         // Apply the messages to the chat log in one go.
         foreach (var (tab, pendingMessages) in pendingTabs)
             tab.Messages.AddSortPrune(pendingMessages, MessageDisplayLimit);
@@ -244,12 +252,13 @@ public class MessageManager : IAsyncDisposable
     {
         var receiver = CurrentContentId;
         if (receiver == 0) return;
+        int generation = Interlocked.Increment(ref historyGeneration);
         Task.Run(() =>
         {
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                FilterAllTabs(onLogin, receiver);
+                FilterAllTabs(onLogin, receiver, generation);
             }
             catch (Exception ex)
             {

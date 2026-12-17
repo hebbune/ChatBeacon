@@ -117,5 +117,8 @@ Check("source guard: no forced GC on DB dispose", !store.Contains("GC.Collect()"
 Check("source guard: writer shutdown closes admission", manager.Contains("acceptingMessages = false") && manager.Contains("if (acceptingMessages) PendingSync.Enqueue"));
 Check("source guard: emote catalogue admission", emote.Contains("if (stopping || State is not LoadingState.Unloaded) return;"));
 Check("source guard: atomic emote cache writes", emote.Contains("File.Move(tempPath, filePath, overwrite: true)") && emote.Contains("File.Delete(tempPath)"));
+Check("source guard: serialized database writes", store.Contains("private readonly object writeGate") && store.Split("lock (writeGate)").Length - 1 == 5);
+Check("source guard: superseded history loads discarded", manager.Contains("generation != Volatile.Read(ref historyGeneration)") && manager.Contains("FilterAllTabs(onLogin, receiver, generation)"));
+Check("source guard: export readers always disposed", Read("ChatTwo/Ui/DbViewer.cs").Split("await using (var rangeMessageEnumerator").Length - 1 == 2);
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

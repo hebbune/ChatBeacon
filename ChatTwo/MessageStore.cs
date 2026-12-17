@@ -121,6 +121,8 @@ public class MessageStore : IDisposable
     private string DbPath { get; }
 
     private SqliteConnection Connection { get; set; }
+    private readonly object writeGate = new();
+    private bool writerDisposed;
 
     public static readonly MessagePackSerializerOptions MsgPackOptions = MessagePackSerializerOptions.Standard
         .WithResolver(CompositeResolver.Create([new PayloadMessagePackFormatter(), new SeStringMessagePackFormatter()], [StandardResolver.Instance]));
@@ -136,10 +138,15 @@ public class MessageStore : IDisposable
 
     public void Dispose()
     {
-        Connection.Close();
-        Connection.Dispose();
-        // Pooling is disabled; disposal releases the owned SQLite connection.
-        // Never force a process-wide garbage collection inside the game.
+        lock (writeGate)
+        {
+            if (writerDisposed) return;
+            writerDisposed = true;
+            Connection.Close();
+            Connection.Dispose();
+            // Pooling is disabled; disposal releases the owned SQLite connection.
+            // Never force a process-wide garbage collection inside the game.
+        }
     }
 
     private SqliteConnection Connect()
@@ -380,17 +387,25 @@ public class MessageStore : IDisposable
 
     public void ClearMessages()
     {
-        Connection.Execute("DELETE FROM messages;");
-        PerformMaintenance();
+        lock (writeGate)
+        {
+            ObjectDisposedException.ThrowIf(writerDisposed, this);
+            Connection.Execute("DELETE FROM messages;");
+            PerformMaintenance();
+        }
     }
 
     public void PerformMaintenance()
     {
-        Connection.Execute(@"
-            VACUUM;
-            REINDEX messages;
-            ANALYZE;
-        ");
+        lock (writeGate)
+        {
+            ObjectDisposedException.ThrowIf(writerDisposed, this);
+            Connection.Execute(@"
+                VACUUM;
+                REINDEX messages;
+                ANALYZE;
+            ");
+        }
     }
 
     private string LogPath => DbPath + "-wal";
@@ -407,66 +422,70 @@ public class MessageStore : IDisposable
 
     public void UpsertMessage(Message message)
     {
-        using var cmd = Connection.CreateCommand();
-        cmd.CommandText = @"
-            INSERT INTO messages (
-                Id,
-                Receiver,
-                ContentId,
-                Date,
-                ChatType,
-                SourceKind,
-                TargetKind,
-                Sender,
-                Content,
-                SenderSource,
-                ContentSource,
-                ExtraChatChannel,
-                Deleted
-            ) VALUES (
-                $Id,
-                $Receiver,
-                $ContentId,
-                $Date,
-                $ChatType,
-                $SourceKind,
-                $TargetKind,
-                $Sender,
-                $Content,
-                $SenderSource,
-                $ContentSource,
-                $ExtraChatChannel,
-                false
-            )
-            ON CONFLICT (id) DO UPDATE SET
-                Receiver = excluded.Receiver,
-                ContentId = excluded.ContentId,
-                Date = excluded.Date,
-                ChatType = excluded.ChatType,
-                SourceKind = excluded.SourceKind,
-                TargetKind = excluded.TargetKind,
-                Sender = excluded.Sender,
-                Content = excluded.Content,
-                SenderSource = excluded.SenderSource,
-                ContentSource = excluded.ContentSource,
-                ExtraChatChannel = excluded.ExtraChatChannel,
-                Deleted = false;
-        ";
+        lock (writeGate)
+        {
+            ObjectDisposedException.ThrowIf(writerDisposed, this);
+            using var cmd = Connection.CreateCommand();
+            cmd.CommandText = @"
+                INSERT INTO messages (
+                    Id,
+                    Receiver,
+                    ContentId,
+                    Date,
+                    ChatType,
+                    SourceKind,
+                    TargetKind,
+                    Sender,
+                    Content,
+                    SenderSource,
+                    ContentSource,
+                    ExtraChatChannel,
+                    Deleted
+                ) VALUES (
+                    $Id,
+                    $Receiver,
+                    $ContentId,
+                    $Date,
+                    $ChatType,
+                    $SourceKind,
+                    $TargetKind,
+                    $Sender,
+                    $Content,
+                    $SenderSource,
+                    $ContentSource,
+                    $ExtraChatChannel,
+                    false
+                )
+                ON CONFLICT (id) DO UPDATE SET
+                    Receiver = excluded.Receiver,
+                    ContentId = excluded.ContentId,
+                    Date = excluded.Date,
+                    ChatType = excluded.ChatType,
+                    SourceKind = excluded.SourceKind,
+                    TargetKind = excluded.TargetKind,
+                    Sender = excluded.Sender,
+                    Content = excluded.Content,
+                    SenderSource = excluded.SenderSource,
+                    ContentSource = excluded.ContentSource,
+                    ExtraChatChannel = excluded.ExtraChatChannel,
+                    Deleted = false;
+            ";
 
-        cmd.Parameters.AddWithValue("$Id", message.Id);
-        cmd.Parameters.AddWithValue("$Receiver", message.Receiver);
-        cmd.Parameters.AddWithValue("$ContentId", message.ContentId);
-        cmd.Parameters.AddWithValue("$Date", message.Date.ToUnixTimeMilliseconds());
-        cmd.Parameters.AddWithValue("$ChatType", message.Code.Type);
-        cmd.Parameters.AddWithValue("$SourceKind", message.Code.Source);
-        cmd.Parameters.AddWithValue("$TargetKind", message.Code.Target);
-        cmd.Parameters.AddWithValue("$Sender", MessagePackSerializer.Serialize(message.Sender, MsgPackOptions));
-        cmd.Parameters.AddWithValue("$Content", MessagePackSerializer.Serialize(message.Content, MsgPackOptions));
-        cmd.Parameters.AddWithValue("$SenderSource", MessagePackSerializer.Serialize(message.SenderSource, MsgPackOptions));
-        cmd.Parameters.AddWithValue("$ContentSource", MessagePackSerializer.Serialize(message.ContentSource, MsgPackOptions));
-        cmd.Parameters.AddWithValue("$ExtraChatChannel", message.ExtraChatChannel);
+            cmd.Parameters.AddWithValue("$Id", message.Id);
+            cmd.Parameters.AddWithValue("$Receiver", message.Receiver);
+            cmd.Parameters.AddWithValue("$ContentId", message.ContentId);
+            cmd.Parameters.AddWithValue("$Date", message.Date.ToUnixTimeMilliseconds());
+            cmd.Parameters.AddWithValue("$ChatType", message.Code.Type);
+            cmd.Parameters.AddWithValue("$SourceKind", message.Code.Source);
+            cmd.Parameters.AddWithValue("$TargetKind", message.Code.Target);
+            cmd.Parameters.AddWithValue("$Sender", MessagePackSerializer.Serialize(message.Sender, MsgPackOptions));
+            cmd.Parameters.AddWithValue("$Content", MessagePackSerializer.Serialize(message.Content, MsgPackOptions));
+            cmd.Parameters.AddWithValue("$SenderSource", MessagePackSerializer.Serialize(message.SenderSource, MsgPackOptions));
+            cmd.Parameters.AddWithValue("$ContentSource", MessagePackSerializer.Serialize(message.ContentSource, MsgPackOptions));
+            cmd.Parameters.AddWithValue("$ExtraChatChannel", message.ExtraChatChannel);
 
-        cmd.ExecuteNonQuery();
+            cmd.ExecuteNonQuery();
+        }
     }
 
     /// <summary>
@@ -528,10 +547,14 @@ public class MessageStore : IDisposable
     /// </summary>
     public void DeleteMessage(Guid id)
     {
-        using var cmd = Connection.CreateCommand();
-        cmd.CommandText = "UPDATE messages SET Deleted = true WHERE Id = $Id;";
-        cmd.Parameters.AddWithValue("$Id", id);
-        cmd.ExecuteNonQuery();
+        lock (writeGate)
+        {
+            ObjectDisposedException.ThrowIf(writerDisposed, this);
+            using var cmd = Connection.CreateCommand();
+            cmd.CommandText = "UPDATE messages SET Deleted = true WHERE Id = $Id;";
+            cmd.Parameters.AddWithValue("$Id", id);
+            cmd.ExecuteNonQuery();
+        }
     }
 
     public long CountDateRange(DateTime after, DateTime before, IEnumerable<byte> channels, ulong? receiver = null)

@@ -404,9 +404,9 @@ public class DbViewer : Window
                 ulong? character = OnlyCurrentCharacter ? Plugin.PlayerState.ContentId : null;
                 var channels = SelectedChannels.Select(pair => (byte)pair.Key).ToArray();
 
-                var rangeMessageEnumerator = Plugin.MessageManager.Store.GetDateRange(AfterDate, BeforeDate, channels, character);
-                var messageHistory = rangeMessageEnumerator.ToArray();
-                await rangeMessageEnumerator.DisposeAsync();
+                Message[] messageHistory;
+                await using (var rangeMessageEnumerator = Plugin.MessageManager.Store.GetDateRange(AfterDate, BeforeDate, channels, character))
+                    messageHistory = rangeMessageEnumerator.ToArray();
 
                 var filteredHistory = Filter(messageHistory);
 
@@ -471,9 +471,9 @@ public class DbViewer : Window
             {
                 var channels = SelectedChannels.Select(pair => (byte)pair.Key).ToArray();
 
-                var rangeMessageEnumerator = Plugin.MessageManager.Store.GetDateRange(AfterDate, BeforeDate, channels);
-                var messageHistory = rangeMessageEnumerator.ToArray();
-                await rangeMessageEnumerator.DisposeAsync();
+                Message[] messageHistory;
+                await using (var rangeMessageEnumerator = Plugin.MessageManager.Store.GetDateRange(AfterDate, BeforeDate, channels))
+                    messageHistory = rangeMessageEnumerator.ToArray();
 
                 var filteredHistory = Filter(messageHistory);
 
