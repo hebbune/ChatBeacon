@@ -150,5 +150,18 @@ Check("source guard: private width font and content invalidation", popout.Contai
 Check("source guard: PM width cache does not retain pruned message content", popout.Contains("WeakReference<List<Chunk>>") && popout.Contains("cached.Content.TryGetTarget"));
 Check("source guard: bounded private measurements", popout.Contains("privateWidths = new(400)") && popout.Contains("privateWidths.Clear()"));
 Check("source guard: disabled selection returns before draw work", selection.Contains("if (!enabled)") && selection.Contains("return null;"));
+string host = Read("ChatTwo/Http/HostContext.cs");
+string sse = Read("ChatTwo/Http/SSEConnection.cs");
+string server = Read("ChatTwo/Http/ServerCore.cs");
+string routes = Read("ChatTwo/Http/RouteController.cs");
+Check("source guard: SSE connection snapshots", host.Contains("lock (lifecycleGate) return eventConnections.ToArray()") && !host.Contains("public readonly List<SSEConnection>"));
+Check("source guard: SSE admission bounded", host.Contains("eventConnections.Count >= 16"));
+Check("source guard: SSE backlog bounded", sse.Contains("BoundedChannelOptions(256)") && sse.Contains("if (!outbound.Writer.TryWrite(outgoingEvent)) RequestStop()"));
+Check("source guard: SSE no idle polling", sse.Contains("outbound.Reader.ReadAllAsync(token)") && !sse.Contains("Task.Delay(10"));
+Check("source guard: SSE cleanup on failed preparation", routes.Contains("HostContext.RemoveConnection(sse)") && routes.Contains("await sse.DisposeAsync()"));
+Check("source guard: SSE final completion", sse.Contains("ctx.Response.ResponseSent = true;") && sse.Contains("completion.TrySetResult()"));
+Check("source guard: no sync bulk history wait", !server.Contains("ReadMessageList().Result"));
+Check("source guard: worker late cleanup", manager.Contains("PendingMessageThread.Join()"));
+Check("source guard: unread increment atomic", config.Contains("Interlocked.Increment(ref Unread)"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

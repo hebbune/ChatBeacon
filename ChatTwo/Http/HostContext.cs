@@ -7,17 +7,39 @@ public class HostContext
 {
     public readonly ServerCore Core;
 
-    public bool IsActive;
-    public bool IsStopping;
+    public volatile bool IsActive;
+    public volatile bool IsStopping;
+    private readonly object lifecycleGate = new();
+    private bool disposed;
 
     // Initialized at webserver start
     public WebserverLite Host = null!;
     public Processing Processing = null!;
     public RouteController RouteController = null!;
 
-    public readonly List<SSEConnection> EventConnections = [];
+    private readonly HashSet<SSEConnection> eventConnections = [];
+    private CancellationTokenSource? tokenSource;
 
-    public readonly CancellationTokenSource TokenSource = new();
+    public SSEConnection[] EventConnections
+    {
+        get { lock (lifecycleGate) return eventConnections.ToArray(); }
+    }
+
+    internal SSEConnection? CreateConnection()
+    {
+        lock (lifecycleGate)
+        {
+            if (!IsActive || disposed || tokenSource == null || eventConnections.Count >= 16) return null;
+            var connection = new SSEConnection(tokenSource.Token);
+            eventConnections.Add(connection);
+            return connection;
+        }
+    }
+
+    internal void RemoveConnection(SSEConnection connection)
+    {
+        lock (lifecycleGate) eventConnections.Remove(connection);
+    }
     public readonly string StaticDir = Path.Combine(Plugin.Interface.AssemblyLocation.DirectoryName!, "Frontend/");
 
     public HostContext(ServerCore core)
@@ -27,8 +49,12 @@ public class HostContext
 
     public bool Start()
     {
+        lock (lifecycleGate)
+        {
+        if (disposed || IsActive || IsStopping) return false;
         try
         {
+            tokenSource = new CancellationTokenSource();
             Host = new WebserverLite(new WebserverSettings("*", Plugin.Config.WebinterfacePort), DefaultRoute);
 
             Processing = new Processing(this);
@@ -53,8 +79,12 @@ public class HostContext
         catch (Exception ex)
         {
             IsActive = false;
+            try { Host?.Dispose(); } catch (Exception cleanup) { Plugin.Log.Warning(cleanup, "Webserver start cleanup failed"); }
+            tokenSource?.Dispose();
+            tokenSource = null;
             Plugin.Log.Error(ex, "Initialization of the webserver failed.");
             return false;
+        }
         }
     }
 
@@ -62,7 +92,15 @@ public class HostContext
     {
         try
         {
-            Host.Start(TokenSource.Token);
+            WebserverLite host;
+            CancellationToken token;
+            lock (lifecycleGate)
+            {
+                if (!IsActive || disposed || tokenSource == null) return;
+                host = Host;
+                token = tokenSource.Token;
+            }
+            host.Start(token);
         }
         catch (Exception ex)
         {
@@ -70,42 +108,59 @@ public class HostContext
         }
     }
 
-    public async ValueTask<bool> Stop()
-    {
-        // Is already stopped
-        if (!IsActive)
-            return true;
+    private Task<bool>? stopTask;
 
-        try
+    public ValueTask<bool> Stop()
+    {
+        lock (lifecycleGate)
         {
+            if (IsStopping && stopTask != null) return new ValueTask<bool>(stopTask);
+            if (!IsActive) return ValueTask.FromResult(true);
             IsActive = false;
             IsStopping = true;
-            Host.Stop();
-
-            // Save our session tokens
-            Core.Plugin.SaveConfig();
-
-            // We get a copy, so that the original can be cleaned up successfully
-            foreach (var eventServer in EventConnections.ToArray())
-                await eventServer.DisposeAsync();
-
-            EventConnections.Clear();
-            Host.Dispose();
-            RouteController.Dispose();
-            IsStopping = false;
-
-            return true;
+            var clients = eventConnections.ToArray();
+            eventConnections.Clear();
+            var host = Host;
+            var controller = RouteController;
+            var cancellation = tokenSource;
+            tokenSource = null;
+            stopTask = Task.Run(() => StopCore(host, controller, cancellation, clients));
+            return new ValueTask<bool>(stopTask);
         }
-        catch (Exception ex)
+    }
+
+    private async Task<bool> StopCore(WebserverLite host, RouteController controller,
+        CancellationTokenSource? cancellation, SSEConnection[] clients)
+    {
+        bool ok = true;
+        void Cleanup(Action action)
         {
-            Plugin.Log.Error(ex, "Webserver failed to stop and dispose all resources.");
-            return false;
+            try { action(); }
+            catch (Exception ex) { ok = false; Plugin.Log.Error(ex, "Webserver cleanup failed"); }
         }
+        try
+        {
+            foreach (var client in clients) client.RequestStop();
+            Cleanup(() => cancellation?.Cancel());
+            Cleanup(host.Stop);
+            await Task.WhenAll(clients.Select(client => client.DisposeAsync().AsTask())).ConfigureAwait(false);
+            Cleanup(Core.Plugin.SaveConfig);
+        }
+        catch (Exception ex) { ok = false; Plugin.Log.Error(ex, "Webserver stop failed"); }
+        finally
+        {
+            Cleanup(host.Dispose);
+            Cleanup(controller.Dispose);
+            Cleanup(() => cancellation?.Dispose());
+            lock (lifecycleGate) IsStopping = false;
+        }
+        return ok;
     }
 
     public async ValueTask DisposeAsync()
     {
-        await Stop();
+        lock (lifecycleGate) disposed = true;
+        await Stop().ConfigureAwait(false);
     }
 
     #region GeneralHandlers

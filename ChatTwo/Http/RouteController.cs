@@ -234,23 +234,27 @@ public class RouteController
 
     private async Task NewSSEConnection(HttpContextBase ctx)
     {
+        var sse = HostContext.CreateConnection();
+        if (sse == null)
+        {
+            ctx.Response.StatusCode = 503;
+            await ctx.Response.Send("Web interface unavailable or too many clients.");
+            return;
+        }
         try
         {
             Plugin.Log.Debug($"Client connected: {ctx.Guid}");
-
-            var sse = new SSEConnection(HostContext.TokenSource.Token);
             await HostContext.Core.PrepareNewClient(sse);
-            HostContext.EventConnections.Add(sse);
-
             await sse.HandleEventLoop(ctx);
-
-            // It should always be done after return
-            if (sse.Done)
-                HostContext.EventConnections.Remove(sse);
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "Failed to finish the server event function");
+        }
+        finally
+        {
+            HostContext.RemoveConnection(sse);
+            await sse.DisposeAsync();
         }
     }
     #endregion

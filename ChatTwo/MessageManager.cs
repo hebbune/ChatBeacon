@@ -126,7 +126,16 @@ public class MessageManager : IAsyncDisposable
             Store.Dispose();
         }
         else
-            Plugin.Log.Warning("ChatBeacon message writer did not finish within the shutdown timeout; leaving its connection open rather than closing it during a write.");
+        {
+            Plugin.Log.Warning("ChatBeacon message writer did not finish within the shutdown timeout; closing its resources after the writer exits.");
+            _ = Task.Run(() =>
+            {
+                PendingMessageThread.Join();
+                lock (PendingSyncLock) PendingWake.Dispose();
+                PendingThreadCancellationToken.Dispose();
+                Store.Dispose();
+            });
+        }
     }
 
     public static string DatabasePath()
@@ -357,9 +366,11 @@ public class MessageManager : IAsyncDisposable
             LiveTellPopouts.Enqueue(message);
 
         var tabs = SnapshotTabs();
-        var currentTab = Plugin.CurrentTab;
-        var currentTabId = currentTab.Identifier;
-        var currentMatches = currentTab.Matches(message);
+        // Use the same snapshot for the selected tab and distribution.
+        int selectedIndex = Plugin.LastTab;
+        var currentTab = selectedIndex >= 0 && selectedIndex < tabs.Length ? tabs[selectedIndex] : null;
+        var currentTabId = currentTab?.Identifier;
+        var currentMatches = currentTab?.Matches(message) == true;
         foreach (var tab in tabs)
         {
             var unread = !(tab.UnreadMode == UnreadMode.Unseen && currentTab != tab && currentMatches);

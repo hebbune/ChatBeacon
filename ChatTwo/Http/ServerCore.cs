@@ -24,21 +24,24 @@ public class ServerCore : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        HttpClient.Dispose();
         Plugin.Framework.Update -= FrameworkUpdate;
-        await HostContext.DisposeAsync();
+        await HostContext.DisposeAsync().ConfigureAwait(false);
+        HttpClient.Dispose();
     }
 
     private void FrameworkUpdate(IFramework _)
     {
+        if (!HostContext.IsActive) return;
+        var clients = HostContext.EventConnections;
+        if (clients.Length == 0) return;
         foreach (var (idx, tab) in Plugin.Config.Tabs.Index())
         {
             if (tab.Unread == tab.LastSendUnread)
                 continue;
 
             tab.LastSendUnread = tab.Unread;
-            foreach (var eventServer in HostContext.EventConnections)
-                eventServer.OutboundQueue.Enqueue(new ChatTabUnreadStateEvent(new ChatTabUnreadState(idx, tab.Unread)));
+            foreach (var eventServer in clients)
+                eventServer.Enqueue(new ChatTabUnreadStateEvent(new ChatTabUnreadState(idx, tab.Unread)));
         }
     }
 
@@ -51,13 +54,13 @@ public class ServerCore : IAsyncDisposable
         // Using the bulk message event to clear everything on the client side that may still exist
         await Plugin.Framework.RunOnTick(() =>
         {
-            sse.OutboundQueue.Enqueue(new BulkMessagesEvent(messages));
+            sse.Enqueue(new BulkMessagesEvent(messages));
 
-            sse.OutboundQueue.Enqueue(new SwitchChannelEvent(HostContext.Processing.GetCurrentChannel()));
-            sse.OutboundQueue.Enqueue(new ChannelListEvent(HostContext.Processing.GetValidChannels()));
+            sse.Enqueue(new SwitchChannelEvent(HostContext.Processing.GetCurrentChannel()));
+            sse.Enqueue(new ChannelListEvent(HostContext.Processing.GetValidChannels()));
 
-            sse.OutboundQueue.Enqueue(new ChatTabSwitchedEvent(HostContext.Processing.GetCurrentTab()));
-            sse.OutboundQueue.Enqueue(new ChatTabListEvent(HostContext.Processing.GetAllTabs()));
+            sse.Enqueue(new ChatTabSwitchedEvent(HostContext.Processing.GetCurrentTab()));
+            sse.Enqueue(new ChatTabListEvent(HostContext.Processing.GetAllTabs()));
         });
     }
 
@@ -72,7 +75,7 @@ public class ServerCore : IAsyncDisposable
             {
                 var bundledResponse = new NewMessageEvent(HostContext.Processing.ReadMessageContent(message));
                 foreach (var eventServer in HostContext.EventConnections)
-                    eventServer.OutboundQueue.Enqueue(bundledResponse);
+                    eventServer.Enqueue(bundledResponse);
             });
         }
         catch (Exception ex)
@@ -88,16 +91,26 @@ public class ServerCore : IAsyncDisposable
 
         try
         {
-            Plugin.Framework.RunOnTick(() =>
-            {
-                foreach (var eventServer in HostContext.EventConnections)
-                    eventServer.OutboundQueue.Enqueue(new BulkMessagesEvent(new Messages(HostContext.Processing.ReadMessageList().Result)));
-            });
+            _ = SendBulkMessageListAsync();
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "Sending channel switch over SSE failed.");
         }
+    }
+
+    private async Task SendBulkMessageListAsync()
+    {
+        try
+        {
+            var processing = HostContext.Processing;
+            var clients = HostContext.EventConnections;
+            if (clients.Length == 0) return;
+            var messages = await WebserverUtil.FrameworkWrapper(processing.ReadMessageList).ConfigureAwait(false);
+            var response = new BulkMessagesEvent(new Messages(messages));
+            foreach (var client in clients) client.Enqueue(response);
+        }
+        catch (Exception ex) { Plugin.Log.Error(ex, "Sending bulk messages over SSE failed."); }
     }
 
     public void SendChannelSwitch(Chunk[] channelName)
@@ -111,7 +124,7 @@ public class ServerCore : IAsyncDisposable
             {
                 var bundledResponse = new SwitchChannelEvent(new SwitchChannel(HostContext.Processing.ReadChannelName(channelName)));
                 foreach (var eventServer in HostContext.EventConnections)
-                    eventServer.OutboundQueue.Enqueue(bundledResponse);
+                    eventServer.Enqueue(bundledResponse);
             });
         }
         catch (Exception ex)
@@ -131,7 +144,7 @@ public class ServerCore : IAsyncDisposable
             {
                 var bundledResponse = new ChannelListEvent(HostContext.Processing.GetValidChannels());
                 foreach (var eventServer in HostContext.EventConnections)
-                    eventServer.OutboundQueue.Enqueue(bundledResponse);
+                    eventServer.Enqueue(bundledResponse);
             });
         }
         catch (Exception ex)

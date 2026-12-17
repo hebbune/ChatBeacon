@@ -545,7 +545,7 @@ public class Tab
     internal void NoteUnread()
     {
         Volatile.Write(ref BeaconLastUnreadAt, Environment.TickCount64);
-        Unread += 1;
+        Interlocked.Increment(ref Unread);
     }
 
     public void Clear()
