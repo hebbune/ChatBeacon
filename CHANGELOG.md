@@ -1,10 +1,11 @@
 # ChatBeacon changelog
 
-## 0.2.39 — Right-click context menu hotfix (testing)
+## 0.2.39 — Context menus, viewport performance and sidebar options
 - Add independent, default-off visibility toggles for Search chat and Find conversations in the left sidebar. Hidden buttons take no space; commands remain available.
-- Retain the original context menu with all actions directly available. Queue popup opening after message rendering and omit native right-click sound. Add local popup phase diagnostics for the unresolved opening hitch.
+- Retain the original context menu with all actions directly available. Queue popup opening after message rendering and omit native right-click sound. Pin root and nested context menus to their owning viewport; user testing confirmed smooth opening and interaction. Keep local popup phase and frame interval diagnostics.
+- Pin shared tooltips, emoji previews and input popups to their owning viewport. Defer position-lock configuration saves and flush pending saves on normal unload. Independent windows are unchanged; cross-monitor compatibility remains a smoke-test item.
 - Message, player and item context menus open only on right-click. Left-click navigational links retain their existing behavior. Ordinary text clicks and drag-selection do not open the copy popup or play its sound.
-- Defer rich link tooltips until after message drawing, cache the current tooltip's parsed text, and bound link highlight geometry. Hover highlighting remains immediate. Add lightweight draw-list previews (default), detailed previews and an off mode, and remove per-frame style lookups from URL warnings. Lightweight hover stutter resolved in user testing; polish the overlay with link-anchored positioning, theme accents, and cached font measurements. Updated appearance pending in-game verification.
+- Defer rich link tooltips until after message drawing, cache the current tooltip's parsed text, and bound link highlight geometry. Hover highlighting remains immediate. Add lightweight draw-list previews (default), detailed previews and an off mode, and remove per-frame style lookups from URL warnings. Lightweight hover stutter resolved in user testing; polish the overlay with link-anchored positioning, theme accents, and cached font measurements. Updated appearance verified in user testing.
 
 ## 0.2.38 — Customization and stability public beta
 - Public beta: back up settings and history before updating. Direct text selection is experimental.

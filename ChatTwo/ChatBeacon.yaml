@@ -13,7 +13,9 @@ changelog: |-
   - Defer rich link tooltips by 150 ms, reuse parsed tooltip text and isolate bounded hover highlighting to each window.
   - Default to lightweight link hover overlays without native tooltip calls, rich parsing or tooltip windows; detailed and off modes remain available.
   - Polish lightweight previews with theme accents, link-aligned placement, viewport edge handling and cached text measurements.
-  - Keep the original single context menu; defer opening until after history rendering and add local popup timing diagnostics.
+  - Keep the original context menu and all actions. Pin its popups and submenus to the parent viewport to reduce platform-window hitches; add local timing diagnostics.
+  - Pin emoji, channel and autocomplete popups and shared tooltips to their owning viewport; independent PM windows stay movable.
+  - Apply the position lock immediately and coalesce configuration saves, including a normal-unload flush.
   - Search chat and Find conversations are hidden by default; independently enable either sidebar button in Chat layout. Both commands remain available.
   - Preserve the v0.2.38 customization and stability improvements.
 accepts_feedback: false

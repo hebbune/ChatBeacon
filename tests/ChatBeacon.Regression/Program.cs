@@ -457,5 +457,47 @@ Check("source guard: sidebar conversations defaults hidden", config.Contains("pu
 Check("source guard: sidebar buttons independently gated", log.Contains("Plugin.Config.BeaconShowSidebarSearch && ImGui.Button(\"Search chat\"") && log.Contains("Plugin.Config.BeaconShowSidebarConversations && ImGui.Button(\"Find conversations\""));
 Check("source guard: both sidebar toggles exposed in settings", sidebarSettings.Contains("ref c.BeaconShowSidebarSearch") && sidebarSettings.Contains("ref c.BeaconShowSidebarConversations"));
 Check("source guard: search commands unaffected by sidebar visibility", sidebarCommands.Contains("Commands.Register(\"/cbsearch\", \"Search current chat tab.\").Execute += (_, _) => Search.Toggle();") && sidebarCommands.Contains("Commands.Register(\"/cbconversations\", \"Search saved private conversations.\").Execute += (_, _) => Archive.Toggle();"));
+// Exercise the actual diagnostic implementation with synthetic monotonic clocks.
+var popupProbe = new ChatTwo.ContextPopupProbe();
+long Clock(int milliseconds) => (long)(milliseconds * (System.Diagnostics.Stopwatch.Frequency / 1000.0));
+bool Near(double actual, double expected) => Math.Abs(actual - expected) < .01;
+void RecordProbe(bool opening, int ms, int duration, bool separate = false)
+{
+    popupProbe.RecordPopup(opening, "Message", Clock(ms), Clock(ms+1), Clock(ms+2),
+        Clock(ms+3), Clock(ms+4), Clock(ms+5), Clock(ms+duration), separate);
+}
+Check("popup probe starts empty", popupProbe.OpenCount == 0 && !popupProbe.HasNextFrame && !popupProbe.ConsumeEmptyProbe());
+popupProbe.EmptyNext = true;
+Check("popup empty test consumed once", popupProbe.ConsumeEmptyProbe() && !popupProbe.ConsumeEmptyProbe());
+popupProbe.BeginDraw(Clock(100));
+RecordProbe(true, 101, 6);
+popupProbe.EndDraw(Clock(100), Clock(108));
+Check("popup probe opening phases", popupProbe.OpenCount == 1 && Near(popupProbe.PopupMs, 6) && Near(popupProbe.OpenMs, 1) && Near(popupProbe.BeginMs, 1) && Near(popupProbe.FooterMs, 1) && Near(popupProbe.EndMs, 1));
+Check("popup probe callback duration", Near(popupProbe.CallbackMs, 8) && !popupProbe.HasNextFrame);
+popupProbe.BeginDraw(Clock(120));
+Check("popup probe next interval separates callback", popupProbe.HasNextFrame && Near(popupProbe.NextFrameIntervalMs, 20) && Near(popupProbe.OutsideCallbackMs, 12));
+popupProbe.RecordSubmenu(false);
+popupProbe.RecordSubmenu(true);
+popupProbe.RecordSubmenu(false);
+Check("popup probe records any separate submenu", popupProbe.SubmenuDraws == 3 && popupProbe.SubmenuSeparateViewport);
+RecordProbe(false, 121, 9);
+popupProbe.EndDraw(Clock(120), Clock(131));
+Check("popup probe peak draw retains opening", Near(popupProbe.PeakPopupMs, 9) && Near(popupProbe.PopupMs, 6));
+for (int sample = 2; sample <= 8; sample++)
+{
+    int time = 100 + sample * 20;
+    popupProbe.BeginDraw(Clock(time));
+    RecordProbe(false, time+1, 6);
+    popupProbe.EndDraw(Clock(time), Clock(time+8));
+}
+Check("popup probe eight interval limit", popupProbe.FollowingSamples == 8 && Near(popupProbe.PeakFollowingIntervalMs, 20));
+popupProbe.BeginDraw(Clock(340));
+Check("popup probe detects delayed interaction hitch", popupProbe.FollowingSamples == 8 && Near(popupProbe.PeakContextIntervalMs, 80) && Near(popupProbe.PeakFollowingIntervalMs, 20));
+popupProbe.EndDraw(Clock(340), Clock(341));
+popupProbe.BeginDraw(Clock(500));
+Check("popup probe stops interaction sampling on close", Near(popupProbe.PeakContextIntervalMs, 80));
+RecordProbe(true, 501, 6);
+popupProbe.EndDraw(Clock(500), Clock(508));
+Check("popup probe resets on new opening", popupProbe.OpenCount == 2 && popupProbe.SubmenuDraws == 0 && !popupProbe.SubmenuSeparateViewport && popupProbe.FollowingSamples == 0 && !popupProbe.HasNextFrame && Near(popupProbe.PeakContextIntervalMs, 0));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
