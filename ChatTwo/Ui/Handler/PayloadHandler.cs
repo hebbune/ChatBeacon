@@ -44,10 +44,13 @@ public sealed class PayloadHandler
     private string? lightweightPreviewText;
     private int lastPreviewMode = -1;
     private long nextHoverSlowLogAt;
-    private const uint PreviewBackground = 0xF5231B15;
-    private const uint PreviewBorder = 0xFF6A7784;
+    private Vector2 previewAnchorMin, previewAnchorMax;
+    private Vector2 previewLabelSize, previewHintSize;
+    private float previewMeasuredFontSize = -1f;
+    private int previewMeasuredRevision = -1;
     private const uint PreviewText = 0xFFF4F4F4;
-    private const uint PreviewWarning = 0xFF65B9FF;
+    private const uint PreviewMuted = 0xFFC2B9B1;
+    private const uint PreviewWarning = 0xFF9DCEFF;
 
     // Window-local, frame-local geometry; never carry old rectangles into a
     // different draw list. Bound the number of earlier fragments we retain.
@@ -112,6 +115,7 @@ public sealed class PayloadHandler
             cachedHover = candidate;
             hoverName = hoverDescription = null;
             lightweightPreviewText = null;
+            previewMeasuredFontSize = -1f;
         }
         // Only detailed item previews may operate the game's ItemDetail addon.
         // Close an existing native preview before drawing a different mode.
@@ -329,7 +333,13 @@ public sealed class PayloadHandler
     {
         if (RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode) != 2 &&
             payload is (StatusPayload or ItemPayload or UriPayload))
+        {
+            // Capture the actual hovered text rectangle while it is the last
+            // ImGui item. The preview is anchored to the link, not the cursor.
+            previewAnchorMin = ImGui.GetItemRectMin();
+            previewAnchorMax = ImGui.GetItemRectMax();
             hover.Observe(payload, Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
+        }
     }
 
     // A simple overlay uses the current font and draw list. It never opens
@@ -343,28 +353,57 @@ public sealed class PayloadHandler
             StatusPayload => "Status link",
             _ => "Link"
         };
-        const string warning = "External link - open only if trusted.";
+        const string warning = "Open only if trusted.";
         const string detail = "Right-click for details.";
-        string hint = payload is UriPayload ? warning : detail;
-        float pad = 8f;
-        var labelSize = ImGui.CalcTextSize(lightweightPreviewText);
-        var hintSize = ImGui.CalcTextSize(hint);
-        var size = new Vector2(MathF.Max(labelSize.X, hintSize.X) + pad * 2f,
-            labelSize.Y + hintSize.Y + pad * 2f + 3f);
+        bool external = payload is UriPayload;
+        string hint = external ? warning : detail;
+
+        // Measure only when the target or active font changes. All other
+        // hover frames use the same two strings and cached dimensions.
+        float fontSize = ImGui.GetFontSize();
+        int revision = Plugin.FontManager.FontRevision;
+        if (previewMeasuredFontSize != fontSize || previewMeasuredRevision != revision)
+        {
+            previewLabelSize = ImGui.CalcTextSize(lightweightPreviewText);
+            previewHintSize = ImGui.CalcTextSize(hint);
+            previewMeasuredFontSize = fontSize;
+            previewMeasuredRevision = revision;
+        }
+        float scale = Math.Clamp(fontSize / 18f, .8f, 1.8f);
+        float padX = 11f * scale, padY = 8f * scale;
+        float gap = 4f * scale, radius = 7f * scale;
+        var size = new Vector2(MathF.Max(previewLabelSize.X, previewHintSize.X) + padX * 2f + 5f * scale,
+            previewLabelSize.Y + previewHintSize.Y + padY * 2f + gap);
         var viewport = ImGui.GetWindowViewport();
-        var position = ImGui.GetMousePos() + new Vector2(14f, 18f);
-        position.X = Math.Clamp(position.X, viewport.Pos.X, MathF.Max(viewport.Pos.X, viewport.Pos.X + viewport.Size.X - size.X));
-        if (position.Y + size.Y > viewport.Pos.Y + viewport.Size.Y)
-            position.Y = ImGui.GetMousePos().Y - size.Y - 8f;
-        position.Y = Math.Clamp(position.Y, viewport.Pos.Y, MathF.Max(viewport.Pos.Y, viewport.Pos.Y + viewport.Size.Y - size.Y));
+        var position = RegressionPolicy.PlaceLinkPreview(previewAnchorMin, previewAnchorMax,
+            size, viewport.Pos, viewport.Size, 7f * scale, 8f * scale);
+        position = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
+
+        // Use the live ChatBeacon palette, not a Dalamud style lookup.
+        // Blend toward dark opaque colors for readable previews even with
+        // translucent chat backgrounds and bright custom themes.
+        var accent = Plugin.Config.BeaconThemeEnabled ? Plugin.Config.BeaconAccent : new Vector4(.43f, .68f, .92f, 1f);
+        accent = new Vector4(SafePreviewChannel(accent.X, .43f), SafePreviewChannel(accent.Y, .68f),
+            SafePreviewChannel(accent.Z, .92f), 1f);
+        var background = Plugin.Config.BeaconThemeEnabled ? Plugin.Config.BeaconBackground : new Vector4(.075f, .085f, .105f, 1f);
+        background = new Vector4(SafePreviewChannel(background.X, .075f), SafePreviewChannel(background.Y, .085f),
+            SafePreviewChannel(background.Z, .105f), 1f);
+        background = Vector4.Lerp(new Vector4(.055f, .065f, .085f, 1f), background, .3f);
+        var border = Vector4.Lerp(background, accent, .38f);
         var draw = ImGui.GetForegroundDrawList();
-        draw.AddRectFilled(position, position + size, PreviewBackground, 5f);
-        draw.AddRect(position, position + size, PreviewBorder, 5f);
-        var labelPos = position + new Vector2(pad, pad);
+        draw.AddRectFilled(position, position + size, ColourUtil.Vector4ToAbgr(background), radius);
+        draw.AddRect(position, position + size, ColourUtil.Vector4ToAbgr(border), radius);
+        var stripe = position + new Vector2(4f * scale, padY);
+        draw.AddRectFilled(stripe, stripe + new Vector2(2f * scale, size.Y - padY * 2f),
+            ColourUtil.Vector4ToAbgr(accent), scale);
+        var labelPos = position + new Vector2(padX + 5f * scale, padY);
         draw.AddText(labelPos, PreviewText, lightweightPreviewText);
-        draw.AddText(labelPos + new Vector2(0f, labelSize.Y + 3f),
-            payload is UriPayload ? PreviewWarning : PreviewText, hint);
+        draw.AddText(labelPos + new Vector2(0f, previewLabelSize.Y + gap),
+            external ? PreviewWarning : PreviewMuted, hint);
     }
+
+    private static float SafePreviewChannel(float value, float fallback) =>
+        float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : fallback;
 
     private void DrawHover(Payload payload)
     {

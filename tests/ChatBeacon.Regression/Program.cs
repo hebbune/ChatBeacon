@@ -407,5 +407,21 @@ Check("source guard: lightweight preview bypasses tooltip and native UI", lightw
 Check("source guard: detailed preview explicitly selected", payload.Contains("if (previewMode == 0) DrawLightweightHover(candidate);") && payload.Contains("if (Popup != null || previewMode == 2) candidate = null;"));
 Check("source guard: link preview setting copied", config.Contains("BeaconLinkPreviewMode = RegressionPolicy.NormalizeLinkPreviewMode(other.BeaconLinkPreviewMode)"));
 Check("source guard: URL hover avoids style lookup", !Slice(payload, "private void HoverUri(", "private static bool CanActivateLink(").Contains("ImGuiUtil.WarningText"));
+// The overlay position is pure math, with no Dalamud or ImGui dependencies.
+var previewOrigin = new System.Numerics.Vector2(100, 200);
+var previewViewport = new System.Numerics.Vector2(800, 600);
+var previewSize = new System.Numerics.Vector2(220, 60);
+System.Numerics.Vector2 Position(float x, float y) => RegressionPolicy.PlaceLinkPreview(
+    new(x, y), new(x + 80, y + 20), previewSize, previewOrigin, previewViewport, 7, 8);
+Check("preview aligns with link left edge below", Position(300, 300) == new System.Numerics.Vector2(300, 327));
+Check("preview flips above at bottom", Position(300, 750) == new System.Numerics.Vector2(300, 683));
+Check("preview stays within right edge", Position(850, 300) == new System.Numerics.Vector2(672, 327));
+Check("preview stays within left edge", Position(90, 300) == new System.Numerics.Vector2(108, 327));
+Check("preview respects offset viewport", Position(300, 210).Y >= 208);
+var oversizedPreview = RegressionPolicy.PlaceLinkPreview(new(30, 30), new(80, 50), new(400, 300), new(0, 0), new(100, 100), 7, 8);
+Check("preview oversized viewport clamp is safe", oversizedPreview == new System.Numerics.Vector2(8, 8));
+Check("source guard: preview uses hovered link rectangle", payload.Contains("previewAnchorMin = ImGui.GetItemRectMin()") && payload.Contains("previewAnchorMax = ImGui.GetItemRectMax()") && lightweight.Contains("RegressionPolicy.PlaceLinkPreview(") && !lightweight.Contains("ImGui.GetMousePos()"));
+Check("source guard: preview text measurements cached per font", lightweight.Contains("previewMeasuredFontSize != fontSize || previewMeasuredRevision != revision") && payload.Contains("previewMeasuredFontSize = -1f;"));
+Check("source guard: preview theme uses live palette without style lookup", lightweight.Contains("Plugin.Config.BeaconAccent") && !lightweight.Contains("StyleModel") && !lightweight.Contains("BeginTooltip"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using System.Numerics;
 using System.Globalization;
 using System.Text;
 
@@ -15,6 +16,20 @@ internal static class RegressionPolicy
         if (string.IsNullOrWhiteSpace(value)) return fallback;
         // URI hosts are ASCII (IdnHost), and a bounded label prevents huge overlays.
         return value.Length <= 64 ? value : value[..61] + "...";
+    }
+
+    // Anchor to the hovered link. Prefer below, flip above near the
+    // viewport edge, then clamp both axes (including oversized previews).
+    internal static Vector2 PlaceLinkPreview(Vector2 anchorMin, Vector2 anchorMax, Vector2 size,
+        Vector2 viewportPos, Vector2 viewportSize, float gap, float margin)
+    {
+        var min = viewportPos + new Vector2(margin);
+        var max = Vector2.Max(min, viewportPos + viewportSize - size - new Vector2(margin));
+        float y = anchorMax.Y + gap;
+        float above = anchorMin.Y - gap - size.Y;
+        if (y > max.Y && (above >= min.Y || anchorMin.Y - min.Y > viewportPos.Y + viewportSize.Y - margin - anchorMax.Y))
+            y = above;
+        return Vector2.Clamp(new Vector2(anchorMin.X, y), min, max);
     }
 
     internal const int PrivatePageSize = 200;

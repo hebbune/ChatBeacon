@@ -2,7 +2,7 @@
 
 ## 0.2.39 — Right-click context menu hotfix (testing)
 - Message, player and item context menus open only on right-click. Left-click navigational links retain their existing behavior. Ordinary text clicks and drag-selection do not open the copy popup or play its sound.
-- Defer rich link tooltips until after message drawing, cache the current tooltip's parsed text, and bound link highlight geometry. Hover highlighting remains immediate. Add lightweight draw-list previews (default), detailed previews and an off mode, and remove per-frame style lookups from URL warnings. Runtime performance verification pending.
+- Defer rich link tooltips until after message drawing, cache the current tooltip's parsed text, and bound link highlight geometry. Hover highlighting remains immediate. Add lightweight draw-list previews (default), detailed previews and an off mode, and remove per-frame style lookups from URL warnings. Lightweight hover stutter resolved in user testing; polish the overlay with link-anchored positioning, theme accents, and cached font measurements. Updated appearance pending in-game verification.
 
 ## 0.2.38 — Customization and stability public beta
 - Public beta: back up settings and history before updating. Direct text selection is experimental.
