@@ -161,7 +161,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
 
     internal string SearchKeywords => page switch
     {
-        1 => "messenger classic stacked density compact roomy sidebar timestamps labels input length unread tab pulse glow notification highlight",
+        1 => "messenger classic stacked density compact roomy sidebar top bottom position selection drag copy timestamps labels input length unread tab pulse glow notification highlight",
         2 => "quiet mute ding alert nickname keyword notification friend party tell audio chime",
         3 => "group remember repeat header size font own name world server visibility",
         4 => "hybrid party alliance shout yell say fc linkshell override inline hide own name",
@@ -196,13 +196,25 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
         if (page == 1)
         {
             ImGui.TextDisabled("Choose how chat is arranged and displayed.");
-            ImGui.Checkbox("Sidebar tabs", ref c.SidebarTabView);
-            ImGuiUtil.HelpText("Move channels to the left of chat. Drag the divider between channels and messages to resize that sidebar too.");
+            ImGui.TextUnformatted("Tab position");
+            if (ImGui.RadioButton("Left sidebar", c.SidebarTabView))
+            { c.SidebarTabView = true; c.BeaconBottomTabs = false; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Top", !c.SidebarTabView && !c.BeaconBottomTabs))
+            { c.SidebarTabView = false; c.BeaconBottomTabs = false; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Bottom", !c.SidebarTabView && c.BeaconBottomTabs))
+            { c.SidebarTabView = false; c.BeaconBottomTabs = true; }
+            ImGuiUtil.HelpText("The left sidebar includes a resizable divider and separate conversation list. Top and bottom use the existing horizontal channel tabs.");
+            ImGui.Checkbox("Direct message text selection (experimental)", ref c.BeaconDirectTextSelection);
+            ImGuiUtil.HelpText("Drag from ordinary message text and press Ctrl+C to copy part of one message, including wrapped lines. Links keep their usual click actions. Disabled in screenshot mode; the existing copy menu remains available.");
             ImGui.Checkbox("Highlight unread tabs", ref c.BeaconUnreadTabGlow);
             if (c.BeaconUnreadTabGlow)
             {
                 ImGui.Checkbox("Gently pulse on new messages", ref c.BeaconUnreadTabPulse);
-                ImGuiUtil.HelpText("Unread channels and conversations use your accent color. A slow pulse lasts four seconds after the latest unread message, then stays steady until read. Respects each tab's unread mode. Disable the pulse for a static indicator.");
+                if (c.BeaconUnreadTabPulse)
+                    ImGui.Checkbox("Keep pulsing until read", ref c.BeaconUnreadPulseUntilRead);
+                ImGuiUtil.HelpText("Unread tabs use your accent color. The slow pulse lasts four seconds by default, or continues until read if enabled. Respects each tab's unread mode. Disable the pulse for a static indicator.");
             }
             ImGui.Separator();
             ImGui.TextColored(c.BeaconAccent, "Chat layout");
