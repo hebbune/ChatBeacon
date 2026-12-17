@@ -31,6 +31,7 @@ public partial class ChatLog : Window, IChatWindow
     private readonly Stopwatch LastResize = new();
     private readonly Dictionary<Guid, (int Font, bool Worlds, bool OwnWorld)> messageFontRevisions = new();
     private readonly BeaconMessenger messenger = new();
+    private bool bottomTabChanged;
 
     // Used to detect channel changes for the webinterface
     public Chunk[] PreviousChannel = [];
@@ -505,9 +506,21 @@ public partial class ChatLog : Window, IChatWindow
         DrawScreenshotModeBanner();
 
         if (Plugin.Config.SidebarTabView)
+        {
+            bottomTabChanged = false;
             DrawTabSidebar();
+        }
+        else if (Plugin.Config.BeaconBottomTabs)
+        {
+            float height = MathF.Max(1f, GetRemainingHeightForMessageLog(true) - ImGui.GetFrameHeightWithSpacing());
+            DrawMessageLog(Plugin.CurrentTab, InputHandler.PayloadHandler, height, bottomTabChanged);
+            bottomTabChanged = DrawTabBar(drawHistory: false);
+        }
         else
+        {
+            bottomTabChanged = false;
             DrawTabBar();
+        }
 
         var activeTab = Plugin.CurrentTab;
 
@@ -815,6 +828,7 @@ public partial class ChatLog : Window, IChatWindow
         if (!child.Success)
             return;
 
+        using var selection = handler.TextSelection.Begin(tab.Identifier);
         if (Plugin.MessageManager.EnsureConversationHistory(tab) is { } historyStatus)
             ImGui.TextDisabled(historyStatus);
         using var messageFont = Plugin.FontManager.PushMessageFont(tab.BeaconConversation);
@@ -1060,25 +1074,29 @@ public partial class ChatLog : Window, IChatWindow
         float strength = .68f;
         // Slow breathing rather than a rapid strobe. Use a shared phase so
         // frequent messages extend the animation instead of constantly restarting it.
-        if (c.BeaconUnreadTabPulse && last > 0 && now - last >= 0 && now - last < 4000)
+        bool pulsing = RegressionPolicy.ShouldPulse(c.BeaconUnreadTabPulse, c.BeaconUnreadPulseUntilRead, now, last);
+        if (pulsing)
             strength = .68f + .26f * MathF.Sin((now % 1600) * (2f * MathF.PI / 1600f));
         var min = ImGui.GetItemRectMin() + new Vector2(1f);
         var max = ImGui.GetItemRectMax() - new Vector2(1f);
         if (max.X <= min.X || max.Y <= min.Y) return;
         var accent = c.BeaconAccent;
         var draw = ImGui.GetWindowDrawList();
+        if (pulsing && c.BeaconUnreadPulseUntilRead)
+            draw.AddRectFilled(min, max, ColourUtil.Vector4ToAbgr(accent with { W = strength * .20f }), 3f);
         draw.AddRectFilled(new Vector2(min.X, min.Y + 2f),
             new Vector2(MathF.Min(min.X + 3f, max.X), MathF.Max(min.Y + 2f, max.Y - 2f)),
             ColourUtil.Vector4ToAbgr(accent with { W = strength }), 1f);
         draw.AddRect(min, max, ColourUtil.Vector4ToAbgr(accent with { W = strength * .65f }), 3f);
     }
 
-    private void DrawTabBar()
+    private bool DrawTabBar(bool drawHistory = true)
     {
         using var tabBar = ImRaii.TabBar("##chat2-tabs");
         if (!tabBar.Success)
-            return;
+            return false;
 
+        bool changed = false;
         var previousTab = Plugin.CurrentTab;
         for (var tabI = 0; tabI < Plugin.Config.Tabs.Count; tabI++)
         {
@@ -1106,10 +1124,13 @@ public partial class ChatLog : Window, IChatWindow
                 TabSwitched(tab, previousTab);
 
             tab.Unread = 0;
-            DrawMessageLog(tab, InputHandler.PayloadHandler, GetRemainingHeightForMessageLog(true), hasTabSwitched);
+            changed |= hasTabSwitched;
+            if (drawHistory)
+                DrawMessageLog(tab, InputHandler.PayloadHandler, GetRemainingHeightForMessageLog(true), hasTabSwitched);
         }
 
         Plugin.WantedTab = null;
+        return changed;
     }
 
     private void DrawTabSidebar()
