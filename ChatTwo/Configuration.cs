@@ -71,8 +71,8 @@ public class Configuration : IPluginConfiguration
     public bool HideSameTimestamps;
     public bool ShowNoviceNetwork;
     public bool SidebarTabView = true;
-    public bool BeaconShowSidebarSearch = true;
-    public bool BeaconShowSidebarConversations = true;
+    public bool BeaconShowSidebarSearch = false;
+    public bool BeaconShowSidebarConversations = false;
     public bool BeaconBottomTabs;
     public bool BeaconDirectTextSelection;
     // Width in logical UI pixels; the settings splitter saves independently of form edits.

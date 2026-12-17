@@ -1,7 +1,7 @@
 # ChatBeacon changelog
 
 ## 0.2.39 — Right-click context menu hotfix (testing)
-- Add independent, default-on visibility toggles for Search chat and Find conversations in the left sidebar. Hidden buttons take no space; commands remain available.
+- Add independent, default-off visibility toggles for Search chat and Find conversations in the left sidebar. Hidden buttons take no space; commands remain available.
 - Retain the original context menu with all actions directly available. Queue popup opening after message rendering and omit native right-click sound. Add local popup phase diagnostics for the unresolved opening hitch.
 - Message, player and item context menus open only on right-click. Left-click navigational links retain their existing behavior. Ordinary text clicks and drag-selection do not open the copy popup or play its sound.
 - Defer rich link tooltips until after message drawing, cache the current tooltip's parsed text, and bound link highlight geometry. Hover highlighting remains immediate. Add lightweight draw-list previews (default), detailed previews and an off mode, and remove per-frame style lookups from URL warnings. Lightweight hover stutter resolved in user testing; polish the overlay with link-anchored positioning, theme accents, and cached font measurements. Updated appearance pending in-game verification.

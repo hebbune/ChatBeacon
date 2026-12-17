@@ -452,8 +452,8 @@ Check("source guard: auto translate popup pinned", Read("ChatTwo/Ui/Handler/Auto
 Check("source guard: draft tooltips pinned", input.Split("ImGuiUtil.PinNextWindowToCurrentViewport();").Length - 1 >= 2);
 string sidebarSettings = Read("ChatTwo/Ui/SettingsTabs/BeaconPage.cs");
 string sidebarCommands = Read("ChatTwo/Plugin.cs");
-Check("source guard: sidebar search defaults visible", config.Contains("public bool BeaconShowSidebarSearch = true;") && config.Contains("BeaconShowSidebarSearch = other.BeaconShowSidebarSearch;"));
-Check("source guard: sidebar conversations defaults visible", config.Contains("public bool BeaconShowSidebarConversations = true;") && config.Contains("BeaconShowSidebarConversations = other.BeaconShowSidebarConversations;"));
+Check("source guard: sidebar search defaults hidden", config.Contains("public bool BeaconShowSidebarSearch = false;") && config.Contains("BeaconShowSidebarSearch = other.BeaconShowSidebarSearch;"));
+Check("source guard: sidebar conversations defaults hidden", config.Contains("public bool BeaconShowSidebarConversations = false;") && config.Contains("BeaconShowSidebarConversations = other.BeaconShowSidebarConversations;"));
 Check("source guard: sidebar buttons independently gated", log.Contains("Plugin.Config.BeaconShowSidebarSearch && ImGui.Button(\"Search chat\"") && log.Contains("Plugin.Config.BeaconShowSidebarConversations && ImGui.Button(\"Find conversations\""));
 Check("source guard: both sidebar toggles exposed in settings", sidebarSettings.Contains("ref c.BeaconShowSidebarSearch") && sidebarSettings.Contains("ref c.BeaconShowSidebarConversations"));
 Check("source guard: search commands unaffected by sidebar visibility", sidebarCommands.Contains("Commands.Register(\"/cbsearch\", \"Search current chat tab.\").Execute += (_, _) => Search.Toggle();") && sidebarCommands.Contains("Commands.Register(\"/cbconversations\", \"Search saved private conversations.\").Execute += (_, _) => Archive.Toggle();"));
