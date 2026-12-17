@@ -649,11 +649,14 @@ public class Tab
             }
         }
 
-        public void AddSortPrune(IEnumerable<Message> messages, int max)
+        public void AddSortPrune(IEnumerable<Message> messages, int max, Func<bool>? stillCurrent = null)
         {
             LockSlim.Wait(-1);
             try
             {
+                // Validate after acquiring the list lock. A clear either
+                // follows this merge and removes it, or invalidates it first.
+                if (stillCurrent != null && !stillCurrent()) return;
                 foreach (var message in messages)
                     AddLocked(message);
 

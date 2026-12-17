@@ -601,7 +601,7 @@ public class MessageStore : IDisposable
                     ContentSource,
                     ExtraChatChannel
                 FROM messages
-                " + whereClause;
+                " + whereClause + " ORDER BY Date, Id;";
             cmd.CommandTimeout = 120; // this could take a while on slow computers
     
             if (receiver != null)

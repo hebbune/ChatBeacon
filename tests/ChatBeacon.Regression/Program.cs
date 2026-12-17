@@ -245,5 +245,41 @@ using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:
     DatabaseMigration.Apply(db, 2, "ALTER TABLE history ADD COLUMN NewField INTEGER;");
     Check("SQLite retry after rollback succeeds", Scalar("PRAGMA user_version") == 2 && Scalar("SELECT COUNT(*) FROM pragma_table_info('history') WHERE name='NewField'") == 1);
 }
+Check("source guard: history generation verified inside list lock", config.Contains("if (stillCurrent != null && !stillCurrent()) return;") && manager.Contains("AddSortPrune(pendingMessages, MessageDisplayLimit, StillCurrent)"));
+using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:"))
+{
+    db.Open();
+    long Scalar(string sql)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = sql;
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+    // Exercise the exact migration SQL from MessageStore on a legacy row.
+    string MigrationSql(int version)
+    {
+        string marker = $"DatabaseMigration.Apply(Connection, {version}, @\"";
+        int start = store.IndexOf(marker, StringComparison.Ordinal);
+        if (start < 0) throw new InvalidOperationException($"Missing migration {version}");
+        start += marker.Length;
+        int end = store.IndexOf("\");", start, StringComparison.Ordinal);
+        if (end < 0) throw new InvalidOperationException($"Invalid migration {version}");
+        return store[start..end];
+    }
+    DatabaseMigration.Apply(db, 0, MigrationSql(0));
+    using (var insert = db.CreateCommand())
+    {
+        insert.CommandText = "INSERT INTO messages(Id, Receiver, ContentId, Date, Code, Sender, Content, SenderSource, ContentSource, SortCode, ExtraChatChannel) VALUES (X'0102', 99, 88, 1234, 10, X'01', X'02', X'03', X'04', 10, X'00');";
+        insert.ExecuteNonQuery();
+    }
+    Check("legacy schema created with original row", Scalar("SELECT COUNT(*) FROM messages") == 1);
+    DatabaseMigration.Apply(db, 1, MigrationSql(1));
+    DatabaseMigration.Apply(db, 2, MigrationSql(2));
+    DatabaseMigration.Apply(db, 3, MigrationSql(3));
+    Check("production migration chain reaches v3", Scalar("PRAGMA user_version") == 3);
+    Check("production migration retains legacy row", Scalar("SELECT COUNT(*) FROM messages WHERE Receiver=99 AND Date=1234 AND Content=X'02' AND Deleted=false") == 1);
+    Check("production migration preserves channel", Scalar("SELECT ChatType FROM messages") == 10);
+    Check("production migration removes obsolete Code", Scalar("SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name='Code'") == 0);
+}
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

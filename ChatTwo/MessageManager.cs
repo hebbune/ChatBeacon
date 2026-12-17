@@ -241,12 +241,14 @@ public class MessageManager : IAsyncDisposable
                 if (tab.Matches(message)) pendingMessages.Add(message);
         }
 
-        // Do not apply old-character history after a logout or character switch.
-        if (PendingThreadCancellationToken.IsCancellationRequested || !Plugin.ClientState.IsLoggedIn ||
-            CurrentContentId != receiver || generation != Volatile.Read(ref historyGeneration)) return;
-        // Apply the messages to the chat log in one go.
+        // Recheck under the destination list's lock, not just before
+        // acquiring it. ClearAllTabs invalidates the generation before clearing.
+        bool StillCurrent() => !PendingThreadCancellationToken.IsCancellationRequested &&
+            Plugin.ClientState.IsLoggedIn && CurrentContentId == receiver &&
+            generation == Volatile.Read(ref historyGeneration);
+        if (!StillCurrent()) return;
         foreach (var (tab, pendingMessages) in pendingTabs)
-            tab.Messages.AddSortPrune(pendingMessages, MessageDisplayLimit);
+            tab.Messages.AddSortPrune(pendingMessages, MessageDisplayLimit, StillCurrent);
 
         if (!messages.DidError) return;
 
