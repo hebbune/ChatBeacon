@@ -275,8 +275,18 @@ public static class ImGuiUtil
         return r;
     }
 
+    // Apply only immediately before BeginPopup/BeginTooltip/BeginCombo.
+    // Never pin independently movable windows or modify global ImGui flags.
+    internal static unsafe void PinNextWindowToCurrentViewport()
+    {
+        var viewport = ImGui.GetWindowViewport().Handle;
+        if (viewport != null)
+            ImGui.SetNextWindowViewport(viewport->ID);
+    }
+
     public static void Tooltip(string tooltip)
     {
+        PinNextWindowToCurrentViewport();
         using (ImRaii.Tooltip())
         using (ImRaii.TextWrapPos(ImGui.GetFontSize() * 35.0f))
             ImGui.TextUnformatted(tooltip);

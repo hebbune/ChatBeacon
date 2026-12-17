@@ -72,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     public readonly ServerCore ServerCore;
 
     public int DeferredSaveFrames = -1;
+    private bool initialized;
 
     public DateTime GameStarted { get; }
 
@@ -188,6 +189,7 @@ public sealed class Plugin : IDalamudPlugin
             AutoTranslate.PreloadCache();
             #endif
 
+            initialized = true;
             // Automatically start the webserver if requested
             if (Config is { WebinterfaceEnabled: true, WebinterfaceAutoStart: true })
             {
@@ -217,6 +219,8 @@ public sealed class Plugin : IDalamudPlugin
         Interface.UiBuilder.Draw -= Draw;
         Interface.UiBuilder.OpenMainUi -= OpenMainUi;
         Framework.Update -= FrameworkUpdate;
+        if (initialized && DeferredSaveFrames >= 0)
+            FlushDeferredConfigSave();
         Social.Dispose();
         GameFunctions.GameFunctions.SetChatInteractable(true);
 
@@ -306,6 +310,17 @@ public sealed class Plugin : IDalamudPlugin
         Interface.SavePluginConfig(Config);
     }
 
+    private void FlushDeferredConfigSave()
+    {
+        DeferredSaveFrames = -1;
+        long start = Stopwatch.GetTimestamp();
+        try { SaveConfig(); }
+        catch (Exception ex) { Log.Error(ex, "Could not save deferred ChatBeacon configuration."); }
+        double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (elapsed >= 8)
+            Log.Warning($"ChatBeacon deferred configuration save took {elapsed:F2} ms.");
+    }
+
     public void LanguageChanged(string langCode)
     {
         var info = Config.LanguageOverride is LanguageOverride.None
@@ -329,7 +344,7 @@ public sealed class Plugin : IDalamudPlugin
         Functions.Chat.EnsureInitialChannel();
         Social.Update();
         if (DeferredSaveFrames >= 0 && DeferredSaveFrames-- == 0)
-            SaveConfig();
+            FlushDeferredConfigSave();
 
         if (!Config.HideChat)
             return;

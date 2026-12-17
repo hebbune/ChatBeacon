@@ -38,6 +38,7 @@ public class AutoCompleteHandler
         }
 
         ImGui.SetNextWindowSize(new Vector2(400, 300) * ImGuiHelpers.GlobalScale);
+        ImGuiUtil.PinNextWindowToCurrentViewport();
         using var popup = ImRaii.Popup(AutoCompleteId);
         if (!popup.Success)
         {

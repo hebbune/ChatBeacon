@@ -441,5 +441,14 @@ Check("source guard: all context submenus pinned via one helper", submenu.Contai
 Check("source guard: submenu viewport diagnostic", submenu.Contains("RecordSubmenu(") && popupDiagnostics.Contains("SubmenuSeparateViewport |= separateViewport"));
 Check("source guard: popup interaction hitch measured beyond initial eight frames", popupDiagnostics.Contains("if (contextVisibleLastDraw)") && popupDiagnostics.Contains("PeakContextIntervalMs = Math.Max"));
 Check("source guard: selection submenu text cached and privacy invalidated", payload.Contains("contextSelectionText == null || contextSelectionScreenshotMode != PlayerUtil.ScreenshotMode") && payload.Contains("contextSelectionBytes = System.Text.Encoding.UTF8.GetByteCount(contextSelectionText) + 1"));
+string sharedTooltip = Slice(hoverRenderer, "public static void Tooltip(string tooltip)", "public static SingleFontChooserDialog?");
+Check("source guard: shared tooltip pinned to current viewport", sharedTooltip.Contains("PinNextWindowToCurrentViewport();") && hoverRenderer.Contains("ImGui.SetNextWindowViewport(viewport->ID)"));
+Check("source guard: emoji picker and image preview pinned", picker.Contains("PinNextWindowToCurrentViewport();\n        using var popup = ImRaii.Popup") && picker.Contains("PinNextWindowToCurrentViewport();\n                            using var tip = ImRaii.Tooltip()"));
+Check("source guard: channel popups pinned in both chat windows", log.Contains("PinNextWindowToCurrentViewport();\n        using (var popup = ImRaii.Popup(ChatChannelPicker))") && popout.Contains("PinNextWindowToCurrentViewport();\n        using (var popup = ImRaii.Popup(ChatChannelPicker))"));
+Check("source guard: lock toggle updates live setting and defers save", log.Contains("Plugin.SettingsWindow.SyncChatMovement(!canMove);") && Slice(log, "id: \"main-chat-position-lock\"", "FontAwesomeIcon.Cog").Contains("Plugin.DeferredSaveFrames = 60;"));
+string pluginSave = Read("ChatTwo/Plugin.cs");
+Check("source guard: pending configuration flushed on unload", pluginSave.Contains("if (initialized && DeferredSaveFrames >= 0)") && pluginSave.Contains("ChatBeacon deferred configuration save took"));
+Check("source guard: auto translate popup pinned", Read("ChatTwo/Ui/Handler/AutoCompleteHandler.cs").Contains("PinNextWindowToCurrentViewport();"));
+Check("source guard: draft tooltips pinned", input.Split("ImGuiUtil.PinNextWindowToCurrentViewport();").Length - 1 >= 2);
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

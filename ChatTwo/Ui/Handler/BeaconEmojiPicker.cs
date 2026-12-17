@@ -113,6 +113,7 @@ internal sealed class BeaconEmojiPicker
             ImGui.OpenPopup("##cb-emoji-picker");
         }
 
+        ImGuiUtil.PinNextWindowToCurrentViewport();
         using var popup = ImRaii.Popup("##cb-emoji-picker");
         if (!popup.Success) { hoverCode = null; if (cachedEntries != null) ReleaseEntries(); return; }
         bool imagesEnabled = Plugin.Config.ShowEmotes;
@@ -223,6 +224,7 @@ internal sealed class BeaconEmojiPicker
                         if (hoverCode != entry.Code) { hoverCode = entry.Code; hoverSince = Environment.TickCount64; }
                         if (Environment.TickCount64 - hoverSince >= 350)
                         {
+                            ImGuiUtil.PinNextWindowToCurrentViewport();
                             using var tip = ImRaii.Tooltip();
                             ImGui.TextUnformatted(":" + entry.Shortcode + ":");
                             var image = EmoteCache.GetEmote(entry.Code);

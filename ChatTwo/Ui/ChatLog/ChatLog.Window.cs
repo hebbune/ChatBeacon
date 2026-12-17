@@ -557,6 +557,7 @@ public partial class ChatLog : Window, IChatWindow
         if (activeTab.Channel is not null && ImGui.IsItemHovered())
             ImGuiUtil.Tooltip(Language.ChatLog_SwitcherDisabled);
 
+        ImGuiUtil.PinNextWindowToCurrentViewport();
         using (var popup = ImRaii.Popup(ChatChannelPicker))
         {
             if (popup)
@@ -619,7 +620,8 @@ public partial class ChatLog : Window, IChatWindow
         {
             Plugin.Config.CanMove = !canMove;
             Plugin.SettingsWindow.SyncChatMovement(!canMove);
-            Plugin.SaveConfig();
+            // Apply the live flag immediately; coalesce disk serialization.
+            Plugin.DeferredSaveFrames = 60;
         }
         ImGui.SameLine();
         if (ImGuiUtil.IconButton(FontAwesomeIcon.Cog))

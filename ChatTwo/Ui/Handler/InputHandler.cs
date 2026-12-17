@@ -169,6 +169,7 @@ public class InputHandler
                 Plugin.Config.PreviewPosition is PreviewPosition.Tooltip && Plugin.InputPreview.IsDrawable;
             if (fullDraftTooltip && ChatInput.Length > 0 && ImGui.IsItemHovered())
             {
+                ImGuiUtil.PinNextWindowToCurrentViewport();
                 using var tooltip = ImRaii.Tooltip();
                 ImGui.TextDisabled("Full draft (not sent)");
                 using var wrap = ImRaii.TextWrapPos(ImGui.GetCursorPosX() + 420f * ImGuiHelpers.GlobalScale);
@@ -177,6 +178,7 @@ public class InputHandler
             else if (tooltipDraw && ImGui.IsItemHovered())
             {
                 ImGui.SetNextWindowSize(new Vector2(500 * ImGuiHelpers.GlobalScale, -1));
+                ImGuiUtil.PinNextWindowToCurrentViewport();
                 using var tooltip = ImRaii.Tooltip();
                 Plugin.InputPreview.DrawPreview();
             }

@@ -282,6 +282,7 @@ public class Popout : Window, IChatWindow
         if (Tab.Channel is not null && ImGui.IsItemHovered())
             ImGuiUtil.Tooltip(Language.ChatLog_SwitcherDisabled);
 
+        ImGuiUtil.PinNextWindowToCurrentViewport();
         using (var popup = ImRaii.Popup(ChatChannelPicker))
         {
             if (popup)
