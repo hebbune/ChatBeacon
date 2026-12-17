@@ -96,6 +96,9 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
             ImGui.TextUnformatted("EndPopup: " + Ms(context.EndMs));
             ImGui.TextUnformatted("Total opening: " + Ms(context.PopupMs));
             ImGui.TextUnformatted("Peak popup draw: " + Ms(context.PeakPopupMs));
+            ImGui.TextUnformatted("Peak interval while interacting: " + Ms(context.PeakContextIntervalMs));
+            ImGui.TextUnformatted($"Submenu draws: {context.SubmenuDraws} | Separate submenu viewport: " +
+                (context.SubmenuDraws == 0 ? "Not sampled" : context.SubmenuSeparateViewport ? "Yes" : "No"));
             ImGui.TextUnformatted("Entire plugin callback: " + Ms(context.CallbackMs));
             if (context.HasNextFrame)
             {

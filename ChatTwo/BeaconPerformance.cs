@@ -92,6 +92,16 @@ internal sealed class ContextPopupProbe
     internal int FollowingSamples { get; private set; }
     private const int FollowingLimit = 8;
     private bool openingThisDraw, waitingNextDraw;
+    private bool contextVisibleThisDraw, contextVisibleLastDraw;
+    private long previousContextDrawStart;
+    internal double PeakContextIntervalMs { get; private set; }
+    internal int SubmenuDraws { get; private set; }
+    internal bool SubmenuSeparateViewport { get; private set; }
+    internal void RecordSubmenu(bool separateViewport)
+    {
+        SubmenuDraws++;
+        SubmenuSeparateViewport |= separateViewport;
+    }
     private long previousFollowingStart;
     private long openingDrawStart, openingDrawEnd;
 
@@ -100,6 +110,11 @@ internal sealed class ContextPopupProbe
 
     internal void BeginDraw(long start)
     {
+        // Include the interval after each visible menu frame, not only
+        // the first eight frames after opening.
+        if (contextVisibleLastDraw)
+            PeakContextIntervalMs = Math.Max(PeakContextIntervalMs, Ms(previousContextDrawStart, start));
+        contextVisibleThisDraw = false;
         if (!waitingNextDraw) return;
         if (FollowingSamples == 0)
         {
@@ -117,6 +132,7 @@ internal sealed class ContextPopupProbe
         long afterBegin, long afterPayload, long afterFooter, long afterIntegrations, long end, bool separateViewport)
     {
         double total = Ms(start, end);
+        contextVisibleThisDraw = true;
         if (opening)
         {
             Kind = kind;
@@ -133,6 +149,11 @@ internal sealed class ContextPopupProbe
             PopupMs = PeakPopupMs = total;
             CallbackMs = NextFrameIntervalMs = OutsideCallbackMs = PeakFollowingIntervalMs = 0;
             FollowingSamples = 0;
+            PeakContextIntervalMs = 0;
+            // Submenus cannot be open on the initial root opening unless
+            // the UI already restored one. Preserve any recorded afterwards.
+            SubmenuDraws = 0;
+            SubmenuSeparateViewport = false;
         }
         else if (OpenCount > 0)
         {
@@ -143,6 +164,8 @@ internal sealed class ContextPopupProbe
 
     internal void EndDraw(long start, long end)
     {
+        contextVisibleLastDraw = contextVisibleThisDraw;
+        if (contextVisibleThisDraw) previousContextDrawStart = start;
         if (!openingThisDraw) return;
         openingThisDraw = false;
         openingDrawStart = previousFollowingStart = start;

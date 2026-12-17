@@ -31,6 +31,10 @@ public sealed class PayloadHandler
     internal readonly MessageTextSelection TextSelection = new();
     private (Chunk, Payload?)? Popup { get; set; }
     private bool contextOpenRequested, emptyContext;
+    private uint contextViewportId;
+    private string? contextSelectionText;
+    private int contextSelectionBytes;
+    private bool contextSelectionScreenshotMode;
     private Guid contextTab;
     private ulong contextFrame = ulong.MaxValue;
 
@@ -41,6 +45,7 @@ public sealed class PayloadHandler
         {
             Popup = null;
             contextOpenRequested = false;
+            contextSelectionText = null;
         }
         contextTab = tab;
         contextFrame = frame;
@@ -186,6 +191,7 @@ public sealed class PayloadHandler
             {
                 contextOpenRequested = false;
                 emptyContext = probe.ConsumeEmptyProbe();
+                contextSelectionText = null;
                 // Open under the same ID stack as BeginPopup, after the
                 // message read lock and any row draw-list channels are done.
                 ImGui.OpenPopup(PopupId);
@@ -193,6 +199,7 @@ public sealed class PayloadHandler
             afterOpen = System.Diagnostics.Stopwatch.GetTimestamp();
             // Keep the real menu in its owning chat viewport. In particular,
             // do not spawn a separate OS window when opening near a chat edge.
+            contextViewportId = parentViewport != null ? parentViewport->ID : 0;
             if (parentViewport != null)
                 ImGui.SetNextWindowViewport(parentViewport->ID);
             using (var popup = ImRaii.Popup(PopupId))
@@ -202,6 +209,7 @@ public sealed class PayloadHandler
                 if (!popup.Success)
                 {
                     Popup = null;
+                    contextSelectionText = null;
                     return;
                 }
                 visible = true;
@@ -248,6 +256,22 @@ public sealed class PayloadHandler
         }
     }
 
+    // BeginMenu creates a child popup too. Explicitly pin every submenu
+    // to the root chat viewport, not just the top-level context menu.
+    private unsafe ImRaii.MenuDisposable ContextMenu(string label)
+    {
+        if (contextViewportId != 0)
+            ImGui.SetNextWindowViewport(contextViewportId);
+        var menu = ImRaii.Menu(label);
+        if (menu.Success)
+        {
+            var viewport = ImGui.GetWindowViewport().Handle;
+            InputHandler.Plugin.Performance.Context.RecordSubmenu(
+                viewport != null && viewport->ID != contextViewportId);
+        }
+        return menu;
+    }
+
     private void Integrations(Chunk chunk, Payload? payload)
     {
         var registered = InputHandler.Plugin.Ipc.Registered;
@@ -259,7 +283,7 @@ public sealed class PayloadHandler
         var contentId = chunk.Message?.ContentId ?? 0;
         var sender = chunk.Message?.Sender.Select(c => c.Link).FirstOrDefault(p => p is PlayerPayload) as PlayerPayload;
 
-        using var menu = ImRaii.Menu(Language.Context_Integrations);
+        using var menu = ContextMenu(Language.Context_Integrations);
         if (!menu.Success)
             return;
 
@@ -295,7 +319,7 @@ public sealed class PayloadHandler
             //
             // It makes it much more convenient in the majority of cases to
             // copy the message content without having to open a submenu.
-            menu = ImRaii.Menu(Plugin.PluginName);
+            menu = ContextMenu(Plugin.PluginName);
             if (!menu.Success)
                 return;
         }
@@ -325,13 +349,18 @@ public sealed class PayloadHandler
 
             // Select any substring using native text editing shortcuts, without
             // introducing selectable widgets into every message row.
-            using (var select = ImRaii.Menu("Select message text"))
+            using (var select = ContextMenu("Select message text"))
             {
                 if (select.Success)
                 {
-                    string body = StringifyMessage(message);
-                    int bytes = System.Text.Encoding.UTF8.GetByteCount(body) + 1;
-                    ImGui.InputTextMultiline("##select-message", ref body, Math.Max(1, bytes),
+                    if (contextSelectionText == null || contextSelectionScreenshotMode != PlayerUtil.ScreenshotMode)
+                    {
+                        contextSelectionScreenshotMode = PlayerUtil.ScreenshotMode;
+                        contextSelectionText = StringifyMessage(message);
+                        contextSelectionBytes = System.Text.Encoding.UTF8.GetByteCount(contextSelectionText) + 1;
+                    }
+                    string body = contextSelectionText;
+                    ImGui.InputTextMultiline("##select-message", ref body, Math.Max(1, contextSelectionBytes),
                         new Vector2(340f * ImGuiHelpers.GlobalScale, 100f * ImGuiHelpers.GlobalScale),
                         ImGuiInputTextFlags.ReadOnly);
                     ImGui.TextDisabled("Select text, then press Ctrl+C.");
@@ -791,7 +820,7 @@ public sealed class PayloadHandler
         }
         if (!PlayerUtil.ScreenshotMode && !InputHandler.Plugin.SettingsWindow.IsOpen && world.RowId != 0 && world.Value.IsPublic)
         {
-            using var colorMenu = ImRaii.Menu("Personal chat name color");
+            using var colorMenu = ContextMenu("Personal chat name color");
             if (colorMenu.Success)
             {
                 var config = Plugin.Config;
@@ -852,7 +881,7 @@ public sealed class PayloadHandler
                     }
                     else if (!inInstance)
                     {
-                        using var menu = ImRaii.Menu(Language.Context_InviteToParty);
+                        using var menu = ContextMenu(Language.Context_InviteToParty);
                         if (menu.Success)
                         {
                             if (ImGui.Selectable(Language.Context_InviteToParty_SameWorld))
@@ -878,7 +907,7 @@ public sealed class PayloadHandler
             if (!isFriend && ImGui.Selectable(Language.Context_SendFriendRequest))
                 InputHandler.Plugin.Functions.SendFriendRequest(player.PlayerName, (ushort) world.RowId);
 
-            using (var menuBlockFunctions = ImRaii.Menu(Language.Context_BlockFunctions))
+            using (var menuBlockFunctions = ContextMenu(Language.Context_BlockFunctions))
             {
                 if (menuBlockFunctions.Success)
                 {

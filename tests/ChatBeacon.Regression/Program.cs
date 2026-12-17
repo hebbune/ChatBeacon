@@ -436,5 +436,10 @@ Check("source guard: empty popup bypasses content generation", contextDraw.Index
 Check("source guard: viewport comparison recorded", contextDraw.Contains("ImGui.GetWindowViewport().Handle != parentViewport") && popupDiagnostics.Contains("SeparateViewport = separateViewport;"));
 Check("source guard: context popup pinned to owning viewport", contextDraw.Contains("ImGui.SetNextWindowViewport(parentViewport->ID)") && contextDraw.IndexOf("ImGui.SetNextWindowViewport", StringComparison.Ordinal) < contextDraw.IndexOf("ImRaii.Popup(PopupId)", StringComparison.Ordinal));
 Check("source guard: delayed popup hitches sampled over eight draw intervals", popupDiagnostics.Contains("FollowingLimit = 8") && popupDiagnostics.Contains("PeakFollowingIntervalMs = Math.Max") && popupDiagnostics.Contains("FollowingSamples >= FollowingLimit"));
+string submenu = Slice(payload, "private unsafe ImRaii.MenuDisposable ContextMenu(", "private void Integrations(");
+Check("source guard: all context submenus pinned via one helper", submenu.Contains("ImGui.SetNextWindowViewport(contextViewportId)") && submenu.Contains("ImRaii.Menu(label)") && payload.Split("ImRaii.Menu(").Length - 1 == 1 && payload.Split("ContextMenu(").Length - 1 == 7);
+Check("source guard: submenu viewport diagnostic", submenu.Contains("RecordSubmenu(") && popupDiagnostics.Contains("SubmenuSeparateViewport |= separateViewport"));
+Check("source guard: popup interaction hitch measured beyond initial eight frames", popupDiagnostics.Contains("if (contextVisibleLastDraw)") && popupDiagnostics.Contains("PeakContextIntervalMs = Math.Max"));
+Check("source guard: selection submenu text cached and privacy invalidated", payload.Contains("contextSelectionText == null || contextSelectionScreenshotMode != PlayerUtil.ScreenshotMode") && payload.Contains("contextSelectionBytes = System.Text.Encoding.UTF8.GetByteCount(contextSelectionText) + 1"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
