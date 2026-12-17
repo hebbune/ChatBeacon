@@ -11,6 +11,7 @@ changelog: |-
   - Fix native map flag and position insertion into an already focused chat draft.
   - Prevent direct-chat replay from interfering with native text insertion.
   - Preserve existing draft text, channel selection and all prior performance optimizations.
+  - Optional persistent unread pulse, bottom tab placement and direct single-message drag selection.
 accepts_feedback: false
 tags:
   - Social
