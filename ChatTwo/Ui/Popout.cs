@@ -33,7 +33,7 @@ public class Popout : Window, IChatWindow
 
     // Cache only the scalar width, not a duplicate message string. Entries
     // are scoped to this window and bounded to two pages of history.
-    private readonly BoundedRenderCache<Guid, (List<Chunk> Content, int FontRevision, float FontSize, float Width)> privateWidths = new(400);
+    private readonly BoundedRenderCache<Guid, (WeakReference<List<Chunk>> Content, int FontRevision, float FontSize, float Width)> privateWidths = new(400);
 
     private float MeasurePrivateBody(Message message)
     {
@@ -41,13 +41,14 @@ public class Popout : Window, IChatWindow
         float fontSize = ImGui.GetFontSize();
         var content = message.Content;
         if (privateWidths.TryGet(message.Id, out var cached) &&
-            ReferenceEquals(cached.Content, content) && cached.FontRevision == revision && cached.FontSize == fontSize)
+            cached.Content.TryGetTarget(out var previousContent) && ReferenceEquals(previousContent, content) &&
+            cached.FontRevision == revision && cached.FontSize == fontSize)
             return cached.Width;
 
         var plain = string.Concat(content.Select(chunk => chunk.StringValue()));
         if (string.IsNullOrWhiteSpace(plain)) plain = " ";
         float width = ImGui.CalcTextSize(plain).X;
-        privateWidths.Store(message.Id, (content, revision, fontSize, width));
+        privateWidths.Store(message.Id, (new WeakReference<List<Chunk>>(content), revision, fontSize, width));
         return width;
     }
 
