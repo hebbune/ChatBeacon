@@ -80,6 +80,14 @@ internal sealed class ContextPopupProbe
     internal double NextFrameIntervalMs { get; private set; }
     internal double OutsideCallbackMs { get; private set; }
     internal bool HasNextFrame { get; private set; }
+    internal bool SeparateViewport { get; private set; }
+    internal bool EmptyNext { get; set; }
+    internal bool ConsumeEmptyProbe()
+    {
+        bool value = EmptyNext;
+        EmptyNext = false;
+        return value;
+    }
     private bool openingThisDraw, waitingNextDraw;
     private long openingDrawStart, openingDrawEnd;
 
@@ -96,12 +104,13 @@ internal sealed class ContextPopupProbe
     }
 
     internal void RecordPopup(bool opening, string kind, long start, long afterOpen,
-        long afterBegin, long afterPayload, long afterFooter, long afterIntegrations, long end)
+        long afterBegin, long afterPayload, long afterFooter, long afterIntegrations, long end, bool separateViewport)
     {
         double total = Ms(start, end);
         if (opening)
         {
             Kind = kind;
+            SeparateViewport = separateViewport;
             OpenCount++;
             openingThisDraw = true;
             HasNextFrame = false;
@@ -115,7 +124,10 @@ internal sealed class ContextPopupProbe
             CallbackMs = NextFrameIntervalMs = OutsideCallbackMs = 0;
         }
         else if (OpenCount > 0)
+        {
+            SeparateViewport |= separateViewport;
             PeakPopupMs = Math.Max(PeakPopupMs, total);
+        }
     }
 
     internal void EndDraw(long start, long end)

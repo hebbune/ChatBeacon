@@ -425,10 +425,14 @@ Check("source guard: preview text measurements cached per font", lightweight.Con
 Check("source guard: preview theme uses live palette without style lookup", lightweight.Contains("Plugin.Config.BeaconAccent") && !lightweight.Contains("StyleModel") && !lightweight.Contains("BeginTooltip"));
 Check("source guard: preview font revision uses plugin instance", lightweight.Contains("InputHandler.Plugin.FontManager.FontRevision") && !lightweight.Contains("int revision = Plugin.FontManager"));
 string contextRequest = Slice(payload, "private void RightClickPayload(", "internal void OpenMessageContext(");
-string contextDraw = Slice(payload, "private void DrawPopups()", "private void Integrations(");
+string contextDraw = Slice(payload, "private unsafe void DrawPopups()", "private void Integrations(");
 Check("source guard: right click queues original context without sound or popup", contextRequest.Contains("contextOpenRequested = true;") && !contextRequest.Contains("ImGui.OpenPopup") && !contextRequest.Contains("PlaySoundEffect"));
 Check("source guard: popup opens and draws under same scope", contextDraw.Contains("ImGui.OpenPopup(PopupId)") && contextDraw.Contains("ImRaii.Popup(PopupId)") && contextDraw.Contains("probe.RecordPopup("));
 Check("source guard: original context actions remain directly available", contextDraw.Contains("ContextFooter(drawn, chunk)") && contextDraw.Contains("Integrations(chunk, payload)") && !payload.Contains("More actions..."));
 Check("source guard: context lifetime reset on tab changes", log.Contains("handler.BeginContextFrame(tab.Identifier)") && popout.Contains("BeginContextFrame(Tab.Identifier)"));
+string popupDiagnostics = Read("ChatTwo/BeaconPerformance.cs");
+Check("source guard: empty diagnostic is one shot", contextDraw.Contains("emptyContext = probe.ConsumeEmptyProbe()") && popupDiagnostics.Contains("EmptyNext = false;"));
+Check("source guard: empty popup bypasses content generation", contextDraw.IndexOf("if (emptyContext)", StringComparison.Ordinal) < contextDraw.IndexOf("switch (payload)", StringComparison.Ordinal) && contextDraw.Contains("Context popup timing test"));
+Check("source guard: viewport comparison recorded", contextDraw.Contains("ImGui.GetWindowViewport().Handle != parentViewport") && popupDiagnostics.Contains("SeparateViewport = separateViewport;"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

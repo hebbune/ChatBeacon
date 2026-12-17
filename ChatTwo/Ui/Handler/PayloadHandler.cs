@@ -30,7 +30,7 @@ public sealed class PayloadHandler
     private InputHandler InputHandler { get; }
     internal readonly MessageTextSelection TextSelection = new();
     private (Chunk, Payload?)? Popup { get; set; }
-    private bool contextOpenRequested;
+    private bool contextOpenRequested, emptyContext;
     private Guid contextTab;
     private ulong contextFrame = ulong.MaxValue;
 
@@ -169,12 +169,14 @@ public sealed class PayloadHandler
         GameFunctions.GameFunctions.CloseItemTooltip();
     }
 
-    private void DrawPopups()
+    private unsafe void DrawPopups()
     {
         if (Popup == null) return;
         var (chunk, payload) = Popup.Value;
         var probe = InputHandler.Plugin.Performance.Context;
         bool opening = contextOpenRequested;
+        var parentViewport = ImGui.GetWindowViewport().Handle;
+        bool separateViewport = false;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         long afterOpen = start, afterBegin = start, afterPayload = start, afterFooter = start, afterIntegrations = start;
         bool visible = false;
@@ -183,6 +185,7 @@ public sealed class PayloadHandler
             if (opening)
             {
                 contextOpenRequested = false;
+                emptyContext = probe.ConsumeEmptyProbe();
                 // Open under the same ID stack as BeginPopup, after the
                 // message read lock and any row draw-list channels are done.
                 ImGui.OpenPopup(PopupId);
@@ -198,6 +201,13 @@ public sealed class PayloadHandler
                     return;
                 }
                 visible = true;
+                separateViewport = ImGui.GetWindowViewport().Handle != parentViewport;
+                if (emptyContext)
+                {
+                    ImGui.TextUnformatted("Context popup timing test");
+                    afterPayload = afterFooter = afterIntegrations = System.Diagnostics.Stopwatch.GetTimestamp();
+                    return;
+                }
                 using var id = ImRaii.PushId(PopupId);
                 var drawn = false;
                 switch (payload)
@@ -229,8 +239,8 @@ public sealed class PayloadHandler
         finally
         {
             if (opening || visible)
-                probe.RecordPopup(opening, payload?.GetType().Name ?? "Message", start, afterOpen,
-                    afterBegin, afterPayload, afterFooter, afterIntegrations, System.Diagnostics.Stopwatch.GetTimestamp());
+                probe.RecordPopup(opening, emptyContext ? "Empty test" : payload?.GetType().Name ?? "Message", start, afterOpen,
+                    afterBegin, afterPayload, afterFooter, afterIntegrations, System.Diagnostics.Stopwatch.GetTimestamp(), separateViewport);
         }
     }
 

@@ -79,10 +79,15 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Context popup diagnostics");
         ImGui.TextWrapped("Right-click a message with Settings closed, then return here. The latest opening is recorded automatically, including the next draw interval.");
         var context = perf.Context;
+        if (ImGui.Button(context.EmptyNext ? "Cancel empty-popup test" : "Test empty popup once"))
+            context.EmptyNext = !context.EmptyNext;
+        if (context.EmptyNext)
+            ImGui.TextWrapped("Close Settings, then right-click any message. The next context menu is a test with no actions. Dismiss it and return here; subsequent menus are normal.");
         if (context.OpenCount == 0) ImGui.TextDisabled("No context menu opened yet.");
         else
         {
             ImGui.TextUnformatted($"Last type: {context.Kind} | Openings: {context.OpenCount}");
+            ImGui.TextUnformatted("Separate ImGui viewport: " + (context.SeparateViewport ? "Yes" : "No"));
             ImGui.TextUnformatted("OpenPopup: " + Ms(context.OpenMs));
             ImGui.TextUnformatted("BeginPopup: " + Ms(context.BeginMs));
             ImGui.TextUnformatted("Payload actions: " + Ms(context.PayloadMs));
