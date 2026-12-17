@@ -30,38 +30,21 @@ public sealed class PayloadHandler
     private InputHandler InputHandler { get; }
     internal readonly MessageTextSelection TextSelection = new();
     private (Chunk, Payload?)? Popup { get; set; }
-
-    // Initial context menus use a bounded, window-local draw-list overlay.
-    // The original rich menu remains available through More actions.
-    private (Chunk Chunk, Payload? Payload)? quickContext;
-    private readonly List<(QuickAction Action, string Label)> quickActions = new(5);
-    private Vector2 quickAnchor, quickMin, quickMax;
-    private ulong quickOpenedFrame, lastContextFrame = ulong.MaxValue;
+    private bool contextOpenRequested;
     private Guid contextTab;
-    private float quickWidth, quickFontSize = -1f;
-    private enum QuickAction { CopyMessage, CopyContent, CopyLink, OpenLink, More }
-
-    internal bool QuickContextActive => quickContext.HasValue;
+    private ulong contextFrame = ulong.MaxValue;
 
     internal void BeginContextFrame(Guid tab)
     {
         ulong frame = Plugin.Interface.UiBuilder.FrameCount;
-        if (contextTab != tab || frame < lastContextFrame || frame - lastContextFrame > 1)
-            CloseQuickContext();
+        if (contextTab != tab || frame < contextFrame || frame - contextFrame > 1)
+        {
+            Popup = null;
+            contextOpenRequested = false;
+        }
         contextTab = tab;
-        lastContextFrame = frame;
+        contextFrame = frame;
     }
-
-    private void CloseQuickContext()
-    {
-        quickContext = null;
-        quickActions.Clear();
-        quickMin = quickMax = Vector2.Zero;
-        quickFontSize = -1f;
-    }
-
-    internal bool IsQuickContextUnderMouse() => QuickContextActive &&
-        RegressionPolicy.PointInPreview(ImGui.GetMousePos(), quickMin, quickMax);
 
     public bool HandleTooltips;
     public uint HoveredItem;
@@ -132,7 +115,6 @@ public sealed class PayloadHandler
 
     public void Draw()
     {
-        DrawQuickContext();
         DrawPopups();
 
         int previewMode = RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode);
@@ -142,7 +124,7 @@ public sealed class PayloadHandler
             lastPreviewMode = previewMode;
         }
         var candidate = hover.Take(Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
-        if (Popup != null || QuickContextActive || previewMode == 2) candidate = null;
+        if (Popup != null || previewMode == 2) candidate = null;
         if (!ReferenceEquals(cachedHover, candidate))
         {
             cachedHover = candidate;
@@ -189,42 +171,67 @@ public sealed class PayloadHandler
 
     private void DrawPopups()
     {
-        if (Popup == null)
-            return;
-
+        if (Popup == null) return;
         var (chunk, payload) = Popup.Value;
-
-        using var popup = ImRaii.Popup(PopupId);
-        if (!popup.Success)
+        var probe = InputHandler.Plugin.Performance.Context;
+        bool opening = contextOpenRequested;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        long afterOpen = start, afterBegin = start, afterPayload = start, afterFooter = start, afterIntegrations = start;
+        bool visible = false;
+        try
         {
-            Popup = null;
-            return;
+            if (opening)
+            {
+                contextOpenRequested = false;
+                // Open under the same ID stack as BeginPopup, after the
+                // message read lock and any row draw-list channels are done.
+                ImGui.OpenPopup(PopupId);
+            }
+            afterOpen = System.Diagnostics.Stopwatch.GetTimestamp();
+            using (var popup = ImRaii.Popup(PopupId))
+            {
+                afterBegin = System.Diagnostics.Stopwatch.GetTimestamp();
+                afterPayload = afterFooter = afterIntegrations = afterBegin;
+                if (!popup.Success)
+                {
+                    Popup = null;
+                    return;
+                }
+                visible = true;
+                using var id = ImRaii.PushId(PopupId);
+                var drawn = false;
+                switch (payload)
+                {
+                    case PlayerPayload player:
+                        DrawPlayerPopup(chunk, player);
+                        drawn = true;
+                        break;
+                    case ItemPayload item:
+                        DrawItemPopup(item);
+                        drawn = true;
+                        break;
+                    case UriPayload uri:
+                        DrawUriPopup(uri);
+                        drawn = true;
+                        break;
+                    case StatusPayload status:
+                        DrawStatusPopup(status);
+                        drawn = true;
+                        break;
+                }
+                afterPayload = System.Diagnostics.Stopwatch.GetTimestamp();
+                ContextFooter(drawn, chunk);
+                afterFooter = System.Diagnostics.Stopwatch.GetTimestamp();
+                Integrations(chunk, payload);
+                afterIntegrations = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
         }
-
-        using var id = ImRaii.PushId(PopupId);
-        var drawn = false;
-        switch (payload)
+        finally
         {
-            case PlayerPayload player:
-                DrawPlayerPopup(chunk, player);
-                drawn = true;
-                break;
-            case ItemPayload item:
-                DrawItemPopup(item);
-                drawn = true;
-                break;
-            case UriPayload uri:
-                DrawUriPopup(uri);
-                drawn = true;
-                break;
-            case StatusPayload status:
-                DrawStatusPopup(status);
-                drawn = true;
-                break;
+            if (opening || visible)
+                probe.RecordPopup(opening, payload?.GetType().Name ?? "Message", start, afterOpen,
+                    afterBegin, afterPayload, afterFooter, afterIntegrations, System.Diagnostics.Stopwatch.GetTimestamp());
         }
-
-        ContextFooter(drawn, chunk);
-        Integrations(chunk, payload);
     }
 
     private void Integrations(Chunk chunk, Payload? payload)
@@ -347,9 +354,7 @@ public sealed class PayloadHandler
         // Plain text selection must not open a popup or play its sound.
         // Left clicks activate real navigational links only.
         if (button == ImGuiMouseButton.Left && !CanActivateLink(payload)) return;
-        if (button == ImGuiMouseButton.Left && QuickContextActive) return;
         if (button != ImGuiMouseButton.Left && button != ImGuiMouseButton.Right) return;
-
         switch (button)
         {
             case ImGuiMouseButton.Left:
@@ -365,7 +370,7 @@ public sealed class PayloadHandler
 
     public void Hover(Payload payload)
     {
-        if (!QuickContextActive && RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode) != 2 &&
+        if (RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode) != 2 &&
             payload is (StatusPayload or ItemPayload or UriPayload))
         {
             // Capture the actual hovered text rectangle while it is the last
@@ -651,145 +656,18 @@ public sealed class PayloadHandler
     private void RightClickPayload(Chunk chunk, Payload? payload)
     {
         ulong frame = Plugin.Interface.UiBuilder.FrameCount;
-        if (lastContextClickFrame == frame || IsQuickContextUnderMouse()) return;
+        if (lastContextClickFrame == frame) return;
         lastContextClickFrame = frame;
-        CloseQuickContext();
-        hover.Reset();
-        quickContext = (chunk, payload);
-        quickOpenedFrame = frame;
-        quickAnchor = ImGui.GetMousePos();
-        if (chunk.Message is { } message)
-        {
-            quickActions.Add((QuickAction.CopyMessage, Language.Context_Copy));
-            if (message.Sender.Count > 0)
-                quickActions.Add((QuickAction.CopyContent, Language.Context_CopyContent));
-        }
-        if (payload is UriPayload)
-        {
-            quickActions.Add((QuickAction.CopyLink, Language.Context_CopyLink));
-            quickActions.Add((QuickAction.OpenLink, Language.Context_OpenInBrowser));
-        }
-        quickActions.Add((QuickAction.More, "More actions..."));
-    }
-
-    private void DrawQuickContext()
-    {
-        if (quickContext is not { } context) return;
-        ulong frame = Plugin.Interface.UiBuilder.FrameCount;
-        if (ImGui.IsKeyPressed(ImGuiKey.Escape, false))
-        {
-            CloseQuickContext();
-            return;
-        }
-
-        float font = ImGui.GetFontSize();
-        float scale = Math.Clamp(font / 18f, .8f, 1.8f);
-        float padding = 6f * scale, rowHeight = font + 10f * scale;
-        if (quickFontSize != font)
-        {
-            quickFontSize = font;
-            quickWidth = 150f * scale;
-            foreach (var (_, label) in quickActions)
-                quickWidth = MathF.Max(quickWidth, ImGui.CalcTextSize(label).X + 24f * scale);
-        }
-        var size = new Vector2(quickWidth + padding * 2f, quickActions.Count * rowHeight + padding * 2f);
-        var windowPos = ImGui.GetWindowPos();
-        var windowSize = ImGui.GetWindowSize();
-        var viewport = ImGui.GetWindowViewport();
-        var areaMin = Vector2.Max(windowPos, viewport.Pos);
-        var areaMax = Vector2.Min(windowPos + windowSize, viewport.Pos + viewport.Size);
-        var available = Vector2.Max(Vector2.Zero, areaMax - areaMin);
-
-        // Do not place manually hit-tested buttons over the game world. On
-        // exceptionally small chat windows retain the existing native menu.
-        if (size.X + 8f > available.X || size.Y + 8f > available.Y)
-        {
-            OpenDetailedContext(context.Chunk, context.Payload);
-            return;
-        }
-        quickMin = RegressionPolicy.PlaceLinkPreview(quickAnchor, quickAnchor, size,
-            areaMin, available, 3f * scale, 4f);
-        quickMax = quickMin + size;
-        var mouse = ImGui.GetMousePos();
-        bool inside = RegressionPolicy.PointInPreview(mouse, quickMin, quickMax);
-        bool windowHovered = ImGui.IsWindowHovered();
-        bool pressed = frame != quickOpenedFrame && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
-        if (pressed && (!inside || !windowHovered))
-        {
-            CloseQuickContext();
-            return;
-        }
-        if (frame != quickOpenedFrame && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
-        {
-            CloseQuickContext();
-            return;
-        }
-
-        var accent = Plugin.Config.BeaconThemeEnabled ? Plugin.Config.BeaconAccent : new Vector4(.43f, .68f, .92f, 1f);
-        accent = new Vector4(SafePreviewChannel(accent.X, .43f), SafePreviewChannel(accent.Y, .68f),
-            SafePreviewChannel(accent.Z, .92f), 1f);
-        var bg = new Vector4(.065f, .075f, .095f, 1f);
-        var draw = ImGui.GetForegroundDrawList();
-        draw.AddRectFilled(quickMin, quickMax, ColourUtil.Vector4ToAbgr(bg), 7f * scale);
-        draw.AddRect(quickMin, quickMax, ColourUtil.Vector4ToAbgr(Vector4.Lerp(bg, accent, .38f)), 7f * scale);
-        QuickAction? chosen = null;
-        for (int i = 0; i < quickActions.Count; i++)
-        {
-            var (action, label) = quickActions[i];
-            var min = quickMin + new Vector2(padding, padding + i * rowHeight);
-            var max = new Vector2(quickMax.X - padding, min.Y + rowHeight);
-            bool hovered = windowHovered && RegressionPolicy.PointInPreview(mouse, min, max);
-            if (hovered)
-            {
-                draw.AddRectFilled(min, max, ColourUtil.Vector4ToAbgr(Vector4.Lerp(bg, accent, .22f)), 4f * scale);
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                if (pressed) chosen = action;
-            }
-            if (action == QuickAction.More && i > 0)
-                draw.AddRectFilled(min + new Vector2(5f * scale, 0), new Vector2(max.X - 5f * scale, min.Y + 1f),
-                    ColourUtil.Vector4ToAbgr(Vector4.Lerp(bg, accent, .3f)));
-            draw.AddText(min + new Vector2(8f * scale, (rowHeight - font) * .5f),
-                action == QuickAction.More ? PreviewMuted : PreviewText, label);
-        }
-        if (chosen is not { } selected) return;
-        CloseQuickContext();
-        switch (selected)
-        {
-            case QuickAction.CopyMessage:
-                ImGui.SetClipboardText(StringifyMessage(context.Chunk.Message, true));
-                WrapperUtil.AddNotification(Language.Context_CopySuccess, NotificationType.Info);
-                break;
-            case QuickAction.CopyContent:
-                ImGui.SetClipboardText(StringifyMessage(context.Chunk.Message));
-                WrapperUtil.AddNotification(Language.Context_CopyContentSuccess, NotificationType.Info);
-                break;
-            case QuickAction.CopyLink when context.Payload is UriPayload copyUri:
-                ImGui.SetClipboardText(copyUri.Uri.ToString());
-                WrapperUtil.AddNotification(Language.Context_CopyLinkNotification, NotificationType.Info);
-                break;
-            case QuickAction.OpenLink when context.Payload is UriPayload openUri:
-                WrapperUtil.TryOpenUri(openUri.Uri);
-                break;
-            case QuickAction.More:
-                OpenDetailedContext(context.Chunk, context.Payload);
-                break;
-        }
-    }
-
-    private void OpenDetailedContext(Chunk chunk, Payload? payload)
-    {
-        CloseQuickContext();
         Popup = (chunk, payload);
-        // Open and draw the rich popup under the same ImGui ID stack,
-        // after message rows and their read lock have been processed.
-        ImGui.OpenPopup(PopupId);
+        contextOpenRequested = true;
+        hover.Reset();
     }
 
     // Called only after a right click inside a bubble. A rich chunk which
     // already handled the click keeps its original item/player/link menu.
     internal void OpenMessageContext(Message message)
     {
-        if (lastContextClickFrame == Plugin.Interface.UiBuilder.FrameCount || IsQuickContextUnderMouse()) return;
+        if (lastContextClickFrame == Plugin.Interface.UiBuilder.FrameCount) return;
         var chunk = new TextChunk(ChunkSource.Content, null, "") { Message = message };
         RightClickPayload(chunk, null);
     }

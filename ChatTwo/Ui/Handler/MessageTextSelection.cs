@@ -18,9 +18,9 @@ internal sealed class MessageTextSelection : IDisposable
     private float nearestDistance;
     private bool enabled, clicked, dragging, seen;
 
-    internal IDisposable? Begin(Guid tab, bool contextActive = false)
+    internal IDisposable? Begin(Guid tab)
     {
-        enabled = Plugin.Config.BeaconDirectTextSelection && !PlayerUtil.ScreenshotMode && !contextActive;
+        enabled = Plugin.Config.BeaconDirectTextSelection && !PlayerUtil.ScreenshotMode;
         if (!enabled)
         {
             if (messageId.HasValue) Clear();

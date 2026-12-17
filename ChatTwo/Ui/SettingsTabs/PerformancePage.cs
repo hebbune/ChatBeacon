@@ -76,6 +76,31 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
         ImGuiUtil.HelpText("CPU wall time, not GPU time or total game FPS. Includes all ChatBeacon windows and its setup/finalization. Hidden or skipped draws are not sampled. Settings itself contributes to draw time; compare captures under similar conditions.");
         ImGui.Spacing();
         ImGui.Separator();
+        ImGui.TextColored(Plugin.Config.BeaconAccent, "Context popup diagnostics");
+        ImGui.TextWrapped("Right-click a message with Settings closed, then return here. The latest opening is recorded automatically, including the next draw interval.");
+        var context = perf.Context;
+        if (context.OpenCount == 0) ImGui.TextDisabled("No context menu opened yet.");
+        else
+        {
+            ImGui.TextUnformatted($"Last type: {context.Kind} | Openings: {context.OpenCount}");
+            ImGui.TextUnformatted("OpenPopup: " + Ms(context.OpenMs));
+            ImGui.TextUnformatted("BeginPopup: " + Ms(context.BeginMs));
+            ImGui.TextUnformatted("Payload actions: " + Ms(context.PayloadMs));
+            ImGui.TextUnformatted("Message actions: " + Ms(context.FooterMs));
+            ImGui.TextUnformatted("Integrations: " + Ms(context.IntegrationsMs));
+            ImGui.TextUnformatted("EndPopup: " + Ms(context.EndMs));
+            ImGui.TextUnformatted("Total opening: " + Ms(context.PopupMs));
+            ImGui.TextUnformatted("Peak popup draw: " + Ms(context.PeakPopupMs));
+            ImGui.TextUnformatted("Entire plugin callback: " + Ms(context.CallbackMs));
+            if (context.HasNextFrame)
+            {
+                ImGui.TextUnformatted("Next draw interval: " + Ms(context.NextFrameIntervalMs));
+                ImGui.TextUnformatted("Time outside opening callback: " + Ms(context.OutsideCallbackMs));
+            }
+        }
+        ImGuiUtil.HelpText("Outside callback time includes normal game rendering, other plugins and frame pacing; it is not a direct measurement of ImGui platform-window creation. No private message text is recorded.");
+        ImGui.Spacing();
+        ImGui.Separator();
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Local resource snapshot");
         if (ImGui.Button("Refresh resource snapshot")) RefreshResources();
         if (snapshotError.Length > 0) ImGui.TextWrapped(snapshotError);

@@ -6,6 +6,7 @@ namespace ChatTwo;
 internal sealed class BeaconPerformance
 {
     internal const double CaptureSeconds = 30;
+    internal ContextPopupProbe Context { get; } = new();
     private long started;
     private long deadline;
     private long stopped;
@@ -56,5 +57,74 @@ internal sealed class BeaconPerformance
         if (totalMs >= 16.67) Over16Ms++;
         if (totalMs >= 100) Over100Ms++;
         if (Stopwatch.GetTimestamp() >= deadline) Stop();
+    }
+}
+
+
+// One bounded, local snapshot of the latest context popup opening. No
+// message contents, URLs or player names are retained. Timings are recorded
+// independently of the 30-second capture.
+internal sealed class ContextPopupProbe
+{
+    internal string Kind { get; private set; } = "";
+    internal int OpenCount { get; private set; }
+    internal double OpenMs { get; private set; }
+    internal double BeginMs { get; private set; }
+    internal double PayloadMs { get; private set; }
+    internal double FooterMs { get; private set; }
+    internal double IntegrationsMs { get; private set; }
+    internal double EndMs { get; private set; }
+    internal double PopupMs { get; private set; }
+    internal double PeakPopupMs { get; private set; }
+    internal double CallbackMs { get; private set; }
+    internal double NextFrameIntervalMs { get; private set; }
+    internal double OutsideCallbackMs { get; private set; }
+    internal bool HasNextFrame { get; private set; }
+    private bool openingThisDraw, waitingNextDraw;
+    private long openingDrawStart, openingDrawEnd;
+
+    private static double Ms(long start, long end) =>
+        end >= start ? Stopwatch.GetElapsedTime(start, end).TotalMilliseconds : 0;
+
+    internal void BeginDraw(long start)
+    {
+        if (!waitingNextDraw) return;
+        waitingNextDraw = false;
+        NextFrameIntervalMs = Ms(openingDrawStart, start);
+        OutsideCallbackMs = Ms(openingDrawEnd, start);
+        HasNextFrame = true;
+    }
+
+    internal void RecordPopup(bool opening, string kind, long start, long afterOpen,
+        long afterBegin, long afterPayload, long afterFooter, long afterIntegrations, long end)
+    {
+        double total = Ms(start, end);
+        if (opening)
+        {
+            Kind = kind;
+            OpenCount++;
+            openingThisDraw = true;
+            HasNextFrame = false;
+            OpenMs = Ms(start, afterOpen);
+            BeginMs = Ms(afterOpen, afterBegin);
+            PayloadMs = Ms(afterBegin, afterPayload);
+            FooterMs = Ms(afterPayload, afterFooter);
+            IntegrationsMs = Ms(afterFooter, afterIntegrations);
+            EndMs = Ms(afterIntegrations, end);
+            PopupMs = PeakPopupMs = total;
+            CallbackMs = NextFrameIntervalMs = OutsideCallbackMs = 0;
+        }
+        else if (OpenCount > 0)
+            PeakPopupMs = Math.Max(PeakPopupMs, total);
+    }
+
+    internal void EndDraw(long start, long end)
+    {
+        if (!openingThisDraw) return;
+        openingThisDraw = false;
+        openingDrawStart = start;
+        openingDrawEnd = end;
+        CallbackMs = Ms(start, end);
+        waitingNextDraw = true;
     }
 }

@@ -315,7 +315,7 @@ public class Popout : Window, IChatWindow
             return;
 
         InputHandler.PayloadHandler.BeginContextFrame(Tab.Identifier);
-        using var selection = InputHandler.PayloadHandler.TextSelection.Begin(Tab.Identifier, InputHandler.PayloadHandler.QuickContextActive);
+        using var selection = InputHandler.PayloadHandler.TextSelection.Begin(Tab.Identifier);
         DrawConversationHeader();
         if (Plugin.MessageManager.EnsureConversationHistory(Tab) is { } historyStatus)
             ImGui.TextDisabled(historyStatus);

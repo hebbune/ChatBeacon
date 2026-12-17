@@ -9,10 +9,6 @@ namespace ChatTwo.Util;
 internal enum DraftInsertion { Append, Duplicate, Full }
 internal static class RegressionPolicy
 {
-    internal static bool PointInPreview(Vector2 point, Vector2 min, Vector2 max) =>
-        max.X > min.X && max.Y > min.Y && point.X >= min.X && point.X < max.X &&
-        point.Y >= min.Y && point.Y < max.Y;
-
     internal static int NormalizeLinkPreviewMode(int mode) => mode is >= 0 and <= 2 ? mode : 0;
 
     internal static string PreviewLabel(string? value, string fallback)

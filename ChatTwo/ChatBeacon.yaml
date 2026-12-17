@@ -13,7 +13,7 @@ changelog: |-
   - Defer rich link tooltips by 150 ms, reuse parsed tooltip text and isolate bounded hover highlighting to each window.
   - Default to lightweight link hover overlays without native tooltip calls, rich parsing or tooltip windows; detailed and off modes remain available.
   - Polish lightweight previews with theme accents, link-aligned placement, viewport edge handling and cached text measurements.
-  - Open a lightweight quick context menu with copy and link actions; preserve the original detailed context menu under More actions. Avoid the native sound and popup path on initial right-click when there is enough space.
+  - Keep the original single context menu; defer opening until after history rendering and add local popup timing diagnostics.
   - Preserve the v0.2.38 customization and stability improvements.
 accepts_feedback: false
 tags:

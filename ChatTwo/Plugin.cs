@@ -253,6 +253,7 @@ public sealed class Plugin : IDalamudPlugin
     private void Draw()
     {
         long drawStart = Stopwatch.GetTimestamp();
+        Performance.Context.BeginDraw(drawStart);
         EmoteCache.Maintain();
         FontManager.RebuildIfRequested();
         ChatLog.BeginFrame();
@@ -287,7 +288,9 @@ public sealed class Plugin : IDalamudPlugin
         TypingIpc.Update();
 
         FileDialogManager.Draw();
-        double totalMs = Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
+        long drawEnd = Stopwatch.GetTimestamp();
+        Performance.Context.EndDraw(drawStart, drawEnd);
+        double totalMs = Stopwatch.GetElapsedTime(drawStart, drawEnd).TotalMilliseconds;
         if (Performance.IsCapturing)
             Performance.Record(drawStart, fontEnd, prepEnd, windowEnd, totalMs);
         long now = Environment.TickCount64;
