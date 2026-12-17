@@ -142,6 +142,8 @@ public class ChunkHandler
         else
         {
             ImGui.TextUnformatted(content);
+            if (handler?.TextSelection.WantsSegment(chunk) == true)
+                handler.TextSelection.Observe(chunk, content, 0);
             ImGuiUtil.PostPayload(chunk, handler);
         }
 
