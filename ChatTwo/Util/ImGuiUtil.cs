@@ -61,11 +61,19 @@ public static class ImGuiUtil
 
     public static unsafe void WrapText(string csText, Chunk chunk, PayloadHandler? handler, Vector4 defaultText, float lineWidth, float wrapRight = float.PositiveInfinity)
     {
+        byte* segmentBase = null;
+        int partOffset = 0, nextPartOffset = 0;
         void Text(byte* text, byte* textEnd)
         {
             var oldPos = ImGui.GetCursorScreenPos();
 
             ImGuiNative.TextUnformatted(text, textEnd);
+            if (handler?.TextSelection.WantsSegment(chunk) == true && segmentBase != null && textEnd > text)
+            {
+                int offset = partOffset + Encoding.UTF8.GetCharCount(new ReadOnlySpan<byte>(segmentBase, (int)(text - segmentBase)));
+                string segment = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(text, (int)(textEnd - text)));
+                handler.TextSelection.Observe(chunk, segment, offset);
+            }
             PostPayload(chunk, handler);
 
             if (!ReferenceEquals(LastLink, chunk.Link))
@@ -94,9 +102,14 @@ public static class ImGuiUtil
 
         foreach (var part in csText.Split(["\r\n", "\r", "\n"], StringSplitOptions.None))
         {
+            partOffset = nextPartOffset;
+            nextPartOffset += part.Length;
+            if (nextPartOffset < csText.Length && csText[nextPartOffset] == '\r') nextPartOffset++;
+            if (nextPartOffset < csText.Length && csText[nextPartOffset] == '\n') nextPartOffset++;
             var bytes = Encoding.UTF8.GetBytes(part);
             fixed (byte* rawText = bytes)
             {
+                segmentBase = rawText;
                 var text = rawText;
                 var textEnd = text + bytes.Length;
 
