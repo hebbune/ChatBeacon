@@ -423,5 +423,6 @@ Check("preview oversized viewport clamp is safe", oversizedPreview == new System
 Check("source guard: preview uses hovered link rectangle", payload.Contains("previewAnchorMin = ImGui.GetItemRectMin()") && payload.Contains("previewAnchorMax = ImGui.GetItemRectMax()") && lightweight.Contains("RegressionPolicy.PlaceLinkPreview(") && !lightweight.Contains("ImGui.GetMousePos()"));
 Check("source guard: preview text measurements cached per font", lightweight.Contains("previewMeasuredFontSize != fontSize || previewMeasuredRevision != revision") && payload.Contains("previewMeasuredFontSize = -1f;"));
 Check("source guard: preview theme uses live palette without style lookup", lightweight.Contains("Plugin.Config.BeaconAccent") && !lightweight.Contains("StyleModel") && !lightweight.Contains("BeginTooltip"));
+Check("source guard: preview font revision uses plugin instance", lightweight.Contains("InputHandler.Plugin.FontManager.FontRevision") && !lightweight.Contains("int revision = Plugin.FontManager"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

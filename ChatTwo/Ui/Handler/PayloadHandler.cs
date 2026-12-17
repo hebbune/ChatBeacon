@@ -361,7 +361,7 @@ public sealed class PayloadHandler
         // Measure only when the target or active font changes. All other
         // hover frames use the same two strings and cached dimensions.
         float fontSize = ImGui.GetFontSize();
-        int revision = Plugin.FontManager.FontRevision;
+        int revision = InputHandler.Plugin.FontManager.FontRevision;
         if (previewMeasuredFontSize != fontSize || previewMeasuredRevision != revision)
         {
             previewLabelSize = ImGui.CalcTextSize(lightweightPreviewText);
