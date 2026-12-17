@@ -360,5 +360,12 @@ for (int trial = 0; trial < 32; trial++)
     await foreach (var value in queue.ReadAllAsync(CancellationToken.None)) unique.Add(value);
     Check($"concurrent queue stress {trial}", accepted == size && unique.Count == size && !queue.TryWrite(-1));
 }
+string leftClick = Slice(payload, "private void LeftClickPayload(", "private void ClickLinkPayload(");
+Check("source guard: left-click never falls back to context menu", leftClick.Length > 0 && !leftClick.Contains("RightClickPayload(") && !leftClick.Contains("OpenMessageContext("));
+Check("source guard: ordinary left-click exits before popup sound", payload.Contains("if (button == ImGuiMouseButton.Left && !CanActivateLink(payload)) return;") &&
+    payload.IndexOf("if (button == ImGuiMouseButton.Left && !CanActivateLink(payload)) return;", StringComparison.Ordinal) <
+    payload.IndexOf("UIGlobals.PlaySoundEffect(PopupSfx);", payload.IndexOf("public unsafe void Click(", StringComparison.Ordinal), StringComparison.Ordinal));
+Check("source guard: map and URL left-click navigation retained", leftClick.Contains("Plugin.GameGui.OpenMapWithMapLink(map)") && leftClick.Contains("WrapperUtil.TryOpenUri(uri.Uri)") && payload.Contains("payload is MapLinkPayload or QuestPayload"));
+Check("source guard: right-click bubble menus retained", mainMessenger.Contains("ImGui.IsMouseClicked(ImGuiMouseButton.Right)") && popout.Contains("ImGui.IsMouseClicked(ImGuiMouseButton.Right)") && payload.Contains("case ImGuiMouseButton.Right:\n                RightClickPayload(chunk, payload);"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

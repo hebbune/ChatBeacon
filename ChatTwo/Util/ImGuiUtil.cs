@@ -29,7 +29,6 @@ public static class ImGuiUtil
     private static readonly ImGuiMouseButton[] Buttons =
     [
         ImGuiMouseButton.Left,
-        ImGuiMouseButton.Middle,
         ImGuiMouseButton.Right
     ];
 

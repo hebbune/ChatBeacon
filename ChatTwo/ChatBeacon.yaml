@@ -7,13 +7,10 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Public beta: back up settings and history before updating. Direct text selection is experimental.
-  - Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.
-  - Improve native map flag and position insertion while preserving active drafts.
-  - Reduce repeated emoji catalogue filtering and private message width calculations; retain bounded history rendering and emote memory budgets.
-  - Harden background message processing, web-client queues, plugin shutdown and character-session delivery.
-  - Make database migrations transactional, retain migration backups, isolate SQLite readers and serialize writers; preserve live delivery if history storage fails.
-  - Unify main and private history paging and conversation creation. Expand automated regression coverage to 313 checks.
+  - Open message context menus only on right-click, including player and item context menus.
+  - Keep left-click navigation for map, quest, URL and supported game/plugin links.
+  - Prevent ordinary left-click and drag-selection from opening the copy popup or playing its sound.
+  - Preserve the v0.2.38 customization and stability improvements.
 accepts_feedback: false
 tags:
   - Social

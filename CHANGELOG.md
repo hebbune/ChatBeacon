@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.39 — Right-click context menu hotfix (testing)
+- Message, player and item context menus open only on right-click. Left-click navigational links retain their existing behavior. Ordinary text clicks and drag-selection do not open the copy popup or play its sound.
+
 ## 0.2.38 — Customization and stability public beta
 - Public beta: back up settings and history before updating. Direct text selection is experimental.
 - Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.

@@ -215,6 +215,10 @@ public sealed class PayloadHandler
 
     public unsafe void Click(Chunk chunk, Payload? payload, ImGuiMouseButton button)
     {
+        // Plain text selection must not open a popup or play its sound.
+        // Left clicks activate real navigational links only.
+        if (button == ImGuiMouseButton.Left && !CanActivateLink(payload)) return;
+        if (button != ImGuiMouseButton.Left && button != ImGuiMouseButton.Right) return;
         if (Plugin.Config.PlaySounds)
             UIGlobals.PlaySoundEffect(PopupSfx);
 
@@ -364,6 +368,11 @@ public sealed class PayloadHandler
         ImGuiUtil.WarningText(Language.Context_URLWarning);
     }
 
+    private static bool CanActivateLink(Payload? payload) =>
+        payload is MapLinkPayload or QuestPayload or DalamudLinkPayload or DalamudPartyFinderPayload
+            or ChatTwoPartyFinderPayload or AchievementPayload or UriPayload ||
+        payload is RawPayload raw && Equals(raw, ChunkUtil.PeriodicRecruitmentLink);
+
     private void LeftClickPayload(Chunk chunk, Payload? payload)
     {
         switch (payload)
@@ -397,7 +406,7 @@ public sealed class PayloadHandler
                 WrapperUtil.TryOpenUri(uri.Uri);
                 break;
             default:
-                RightClickPayload(chunk, payload);
+                // Context menus belong exclusively to the right mouse button.
                 break;
         }
     }
