@@ -191,6 +191,10 @@ public sealed class PayloadHandler
                 ImGui.OpenPopup(PopupId);
             }
             afterOpen = System.Diagnostics.Stopwatch.GetTimestamp();
+            // Keep the real menu in its owning chat viewport. In particular,
+            // do not spawn a separate OS window when opening near a chat edge.
+            if (parentViewport != null)
+                ImGui.SetNextWindowViewport(parentViewport->ID);
             using (var popup = ImRaii.Popup(PopupId))
             {
                 afterBegin = System.Diagnostics.Stopwatch.GetTimestamp();

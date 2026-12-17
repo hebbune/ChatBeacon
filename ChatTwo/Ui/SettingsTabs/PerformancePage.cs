@@ -101,6 +101,7 @@ internal sealed class PerformancePage(Plugin plugin) : ISettingsTab
             {
                 ImGui.TextUnformatted("Next draw interval: " + Ms(context.NextFrameIntervalMs));
                 ImGui.TextUnformatted("Time outside opening callback: " + Ms(context.OutsideCallbackMs));
+                ImGui.TextUnformatted($"Peak following draw interval ({context.FollowingSamples}/8): " + Ms(context.PeakFollowingIntervalMs));
             }
         }
         ImGuiUtil.HelpText("Outside callback time includes normal game rendering, other plugins and frame pacing; it is not a direct measurement of ImGui platform-window creation. No private message text is recorded.");

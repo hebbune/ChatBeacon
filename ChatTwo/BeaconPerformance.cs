@@ -88,7 +88,11 @@ internal sealed class ContextPopupProbe
         EmptyNext = false;
         return value;
     }
+    internal double PeakFollowingIntervalMs { get; private set; }
+    internal int FollowingSamples { get; private set; }
+    private const int FollowingLimit = 8;
     private bool openingThisDraw, waitingNextDraw;
+    private long previousFollowingStart;
     private long openingDrawStart, openingDrawEnd;
 
     private static double Ms(long start, long end) =>
@@ -97,10 +101,16 @@ internal sealed class ContextPopupProbe
     internal void BeginDraw(long start)
     {
         if (!waitingNextDraw) return;
-        waitingNextDraw = false;
-        NextFrameIntervalMs = Ms(openingDrawStart, start);
-        OutsideCallbackMs = Ms(openingDrawEnd, start);
-        HasNextFrame = true;
+        if (FollowingSamples == 0)
+        {
+            NextFrameIntervalMs = Ms(openingDrawStart, start);
+            OutsideCallbackMs = Ms(openingDrawEnd, start);
+            HasNextFrame = true;
+        }
+        PeakFollowingIntervalMs = Math.Max(PeakFollowingIntervalMs, Ms(previousFollowingStart, start));
+        previousFollowingStart = start;
+        FollowingSamples++;
+        if (FollowingSamples >= FollowingLimit) waitingNextDraw = false;
     }
 
     internal void RecordPopup(bool opening, string kind, long start, long afterOpen,
@@ -121,7 +131,8 @@ internal sealed class ContextPopupProbe
             IntegrationsMs = Ms(afterFooter, afterIntegrations);
             EndMs = Ms(afterIntegrations, end);
             PopupMs = PeakPopupMs = total;
-            CallbackMs = NextFrameIntervalMs = OutsideCallbackMs = 0;
+            CallbackMs = NextFrameIntervalMs = OutsideCallbackMs = PeakFollowingIntervalMs = 0;
+            FollowingSamples = 0;
         }
         else if (OpenCount > 0)
         {
@@ -134,7 +145,7 @@ internal sealed class ContextPopupProbe
     {
         if (!openingThisDraw) return;
         openingThisDraw = false;
-        openingDrawStart = start;
+        openingDrawStart = previousFollowingStart = start;
         openingDrawEnd = end;
         CallbackMs = Ms(start, end);
         waitingNextDraw = true;

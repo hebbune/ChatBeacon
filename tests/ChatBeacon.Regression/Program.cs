@@ -434,5 +434,7 @@ string popupDiagnostics = Read("ChatTwo/BeaconPerformance.cs");
 Check("source guard: empty diagnostic is one shot", contextDraw.Contains("emptyContext = probe.ConsumeEmptyProbe()") && popupDiagnostics.Contains("EmptyNext = false;"));
 Check("source guard: empty popup bypasses content generation", contextDraw.IndexOf("if (emptyContext)", StringComparison.Ordinal) < contextDraw.IndexOf("switch (payload)", StringComparison.Ordinal) && contextDraw.Contains("Context popup timing test"));
 Check("source guard: viewport comparison recorded", contextDraw.Contains("ImGui.GetWindowViewport().Handle != parentViewport") && popupDiagnostics.Contains("SeparateViewport = separateViewport;"));
+Check("source guard: context popup pinned to owning viewport", contextDraw.Contains("ImGui.SetNextWindowViewport(parentViewport->ID)") && contextDraw.IndexOf("ImGui.SetNextWindowViewport", StringComparison.Ordinal) < contextDraw.IndexOf("ImRaii.Popup(PopupId)", StringComparison.Ordinal));
+Check("source guard: delayed popup hitches sampled over eight draw intervals", popupDiagnostics.Contains("FollowingLimit = 8") && popupDiagnostics.Contains("PeakFollowingIntervalMs = Math.Max") && popupDiagnostics.Contains("FollowingSamples >= FollowingLimit"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
