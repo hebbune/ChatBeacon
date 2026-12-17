@@ -69,6 +69,8 @@ public class Configuration : IPluginConfiguration
     public bool HideSameTimestamps;
     public bool ShowNoviceNetwork;
     public bool SidebarTabView = true;
+    public bool BeaconBottomTabs;
+    public bool BeaconDirectTextSelection;
     // Width in logical UI pixels; the settings splitter saves independently of form edits.
     public float BeaconSettingsSidebarWidth = 225f;
     public bool BeaconThemeEnabled = true;
@@ -117,6 +119,7 @@ public class Configuration : IPluginConfiguration
     public float BeaconGlowStrength = .55f;
     public bool BeaconUnreadTabGlow = true;
     public bool BeaconUnreadTabPulse = true;
+    public bool BeaconUnreadPulseUntilRead;
     public System.Numerics.Vector4 BeaconPrivateColor = new(.075f,.085f,.105f,1f);
     public bool BeaconSeparatePrivateColor = false;
     public bool BeaconConversationList = true;
@@ -290,6 +293,7 @@ public class Configuration : IPluginConfiguration
         BeaconGlowStrength = other.BeaconGlowStrength;
         BeaconUnreadTabGlow = other.BeaconUnreadTabGlow;
         BeaconUnreadTabPulse = other.BeaconUnreadTabPulse;
+        BeaconUnreadPulseUntilRead = other.BeaconUnreadPulseUntilRead;
         BeaconPrivateColor = other.BeaconPrivateColor;
         BeaconSeparatePrivateColor = other.BeaconSeparatePrivateColor;
         BeaconConversationList = other.BeaconConversationList;
@@ -348,6 +352,8 @@ public class Configuration : IPluginConfiguration
         HideSameTimestamps = other.HideSameTimestamps;
         ShowNoviceNetwork = other.ShowNoviceNetwork;
         SidebarTabView = other.SidebarTabView;
+        BeaconBottomTabs = !other.SidebarTabView && other.BeaconBottomTabs;
+        BeaconDirectTextSelection = other.BeaconDirectTextSelection;
         PrintChangelog = other.PrintChangelog;
         OnlyPreviewIf = other.OnlyPreviewIf;
         PreviewMinimum = other.PreviewMinimum;
