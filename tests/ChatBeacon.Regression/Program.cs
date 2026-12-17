@@ -87,7 +87,7 @@ Check("source guard: active input insertion", input.Contains("CallbackAlways && 
 Check("source guard: no auto send on location", log.Contains("InputHandler.InsertNativeLocation(nativeText)"));
 Check("source guard: idle worker", manager.Contains("WaitHandle.WaitAny(wakeHandles)") && !manager.Contains("Thread.Sleep(1)"));
 Check("source guard: wake incoming messages", manager.Contains("if (queued) PendingWake.Set()"));
-Check("source guard: PM policy connected", popout.Contains("RegressionPolicy.PageStart(first, end)") && popout.Contains("i < end; i++"));
+Check("source guard: PM policy connected", popout.Contains("RegressionPolicy.ResolveHistoryPage(") && popout.Contains("i < end; i++"));
 Check("source guard: texture budget connected", emote.Contains("RegressionPolicy.CanReserveTexture(current, bytes, TextureBudget)") && emote.Contains("128L * 1024 * 1024"));
 Check("source guard: bounded emote concurrency", emote.Contains("SemaphoreSlim DecodeSlots = new(2, 2)"));
 Check("source guard: encoded memory cleared", emote.Contains("RawData = [];"));
@@ -281,5 +281,39 @@ using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:
     Check("production migration preserves channel", Scalar("SELECT ChatType FROM messages") == 10);
     Check("production migration removes obsolete Code", Scalar("SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name='Code'") == 0);
 }
+// Pinned-page behavior must match in the main window and private windows.
+var historyIds = Enumerable.Range(1, 500).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+var latest = RegressionPolicy.ResolveHistoryPage(historyIds, 10000, null, 0, static id => id);
+Check("shared page latest", latest == (0, 300, 500, (Guid?)null, 499));
+var pinnedPage = RegressionPolicy.ResolveHistoryPage(historyIds, 10000, historyIds[299], 299, static id => id);
+Check("shared page pinned", pinnedPage.Start == 100 && pinnedPage.End == 300 && pinnedPage.Pin == historyIds[299]);
+var appended = historyIds.Append(Guid.NewGuid()).ToArray();
+Check("shared page remains pinned after live arrival", RegressionPolicy.ResolveHistoryPage(appended, 10000, pinnedPage.Pin, pinnedPage.Hint, static id => id) == pinnedPage);
+var pruned = historyIds.Skip(4).ToArray();
+var movedPin = RegressionPolicy.ResolveHistoryPage(pruned, 10000, pinnedPage.Pin, pinnedPage.Hint, static id => id);
+Check("shared page finds near shifted pin", movedPin.End == 296 && movedPin.Pin == pinnedPage.Pin);
+var heavilyPruned = historyIds.Skip(100).ToArray();
+var farPin = RegressionPolicy.ResolveHistoryPage(heavilyPruned, 10000, pinnedPage.Pin, pinnedPage.Hint, static id => id);
+Check("shared page finds far shifted pin", farPin.End == 200 && farPin.Pin == pinnedPage.Pin);
+var missingPin = RegressionPolicy.ResolveHistoryPage(historyIds, 10000, Guid.Empty, 200, static id => id);
+Check("shared page missing pin falls back to oldest retained page", missingPin.Start == 0 && missingPin.End == 200 && missingPin.Pin == historyIds[199]);
+var limited = RegressionPolicy.ResolveHistoryPage(historyIds, 50, pinnedPage.Pin, pinnedPage.Hint, static id => id);
+Check("shared page reduced limit excludes old pin", limited.First == 450 && limited.Start == 450 && limited.End == 500 && limited.Pin == null);
+var emptyPage = RegressionPolicy.ResolveHistoryPage(Array.Empty<Guid>(), 10000, Guid.Empty, 500, static id => id);
+Check("shared page empty after clear", emptyPage.Start == 0 && emptyPage.End == 0 && emptyPage.Pin == null);
+Check("shared page last pin returns live mode", RegressionPolicy.ResolveHistoryPage(historyIds, 10000, historyIds[^1], 499, static id => id).Pin == null);
+Check("shared scroll older wheel", RegressionPolicy.HistoryScrollIntent(true, false, false, true, true, true, false, 1, false, false, false) == (true, false));
+Check("shared scroll newer wheel", RegressionPolicy.HistoryScrollIntent(true, false, false, true, true, false, true, -1, false, false, false) == (false, true));
+Check("shared scroll drag to edge", RegressionPolicy.HistoryScrollIntent(true, false, false, true, true, true, false, 0, true, true, false) == (true, false));
+Check("shared scroll no transition on resize", RegressionPolicy.HistoryScrollIntent(true, false, false, true, true, true, true, 0, false, true, true) == (false, false));
+Check("shared scroll no transition on first draw", RegressionPolicy.HistoryScrollIntent(false, false, false, true, true, true, true, 1, true, true, true) == (false, false));
+Check("shared scroll no transition restoring", RegressionPolicy.HistoryScrollIntent(true, true, false, true, true, true, true, 1, true, true, true) == (false, false));
+Check("shared scroll no transition settling", RegressionPolicy.HistoryScrollIntent(true, false, true, true, true, true, true, -1, true, true, true) == (false, false));
+Check("shared scroll cannot pass oldest bound", RegressionPolicy.HistoryScrollIntent(true, false, false, false, true, true, false, 1, false, false, false) == (false, false));
+Check("shared scroll cannot pass newest bound", RegressionPolicy.HistoryScrollIntent(true, false, false, true, false, false, true, -1, false, false, false) == (false, false));
+string mainMessenger = Read("ChatTwo/Ui/BeaconMessenger.cs");
+Check("source guard: both renderers share paging and scroll intent", mainMessenger.Contains("RegressionPolicy.ResolveHistoryPage(") && popout.Contains("RegressionPolicy.ResolveHistoryPage(") && mainMessenger.Contains("RegressionPolicy.HistoryScrollIntent(") && popout.Contains("RegressionPolicy.HistoryScrollIntent("));
+Check("source guard: all conversation entry points share defaults", manager.Split("conversation = CreateConversation(").Length - 1 == 3 && manager.Split("conversation = TabsUtil.VanillaTellExclusive").Length - 1 == 1);
+Check("source guard: all conversation lookups use same identity rules", manager.Split("var conversation = FindConversation(").Length - 1 == 3);
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

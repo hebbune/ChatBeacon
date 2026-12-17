@@ -13,8 +13,6 @@ namespace ChatTwo.Ui;
 /// <summary>Optional, paged bubble layout for ordinary channels and conversations.</summary>
 internal sealed class BeaconMessenger
 {
-    private const int PageSize = 200;
-    private const int PageStep = 100;
     private const float EdgeTolerance = 6f;
     private sealed class HistoryPage
     {
@@ -116,40 +114,15 @@ internal sealed class BeaconMessenger
         {
             using var messages = tab.Messages.GetReadOnly(3);
             int count = messages.Count;
-            int first = Math.Max(0, count - Math.Clamp(c.MaxLinesToRender, 1, 10000));
-            int end = count;
-            if (page.EndId is Guid pinned)
-            {
-                int found = -1;
-                // Usually unchanged, or shifted by one when the oldest row is
-                // pruned. Only search the retained range when the hint is stale.
-                int hint = Math.Clamp(page.EndHint, first, count);
-                for (int delta = 0; delta <= 8 && found < 0; delta++)
-                {
-                    int left = hint - delta, right = hint + delta;
-                    if (left >= first && left < count && messages[left].Id == pinned) found = left;
-                    else if (right >= first && right < count && messages[right].Id == pinned) found = right;
-                }
-                if (found < 0)
-                    for (int i = first; i < count; i++)
-                        if (messages[i].Id == pinned) { found = i; break; }
-                end = found >= 0 ? found + 1 : Math.Min(count, first + PageSize);
-                if (end >= count) page.EndId = null;
-                else
-                {
-                    page.EndHint = end - 1;
-                    page.EndId = messages[end - 1].Id;
-                }
-            }
-            int start = Math.Max(first, end - PageSize);
+            var (first, start, end, pin, hint) = RegressionPolicy.ResolveHistoryPage(
+                messages, c.MaxLinesToRender, page.EndId, page.EndHint, static message => message.Id);
+            page.EndId = pin;
+            page.EndHint = hint;
             bool canOlder = start > first;
             bool canNewer = end < count;
-            // Edge transitions require user scroll intent, never merely a
-            // newly opened or resized pane having a zero scroll range.
-            bool changeOlder = page.Initialized && !restoring && !page.Settling && canOlder && atTop &&
-                (wheel > 0f || (hovered && movedToTop && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
-            bool changeNewer = !changeOlder && page.Initialized && !restoring && !page.Settling && canNewer && atBottom &&
-                (wheel < 0f || (hovered && movedToBottom && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            var (changeOlder, changeNewer) = RegressionPolicy.HistoryScrollIntent(
+                page.Initialized, restoring, page.Settling, canOlder, canNewer, atTop, atBottom,
+                wheel, hovered && ImGui.IsMouseDown(ImGuiMouseButton.Left), movedToTop, movedToBottom);
             bool anchorFound = false;
             float anchorScroll = 0f;
             float firstRowY = ImGui.GetCursorPosY(), lastRowY = firstRowY;
@@ -281,9 +254,7 @@ internal sealed class BeaconMessenger
             {
                 // Half-page overlap keeps the boundary row inside both pages.
                 // Move only after drawing the old page and record its offset.
-                int nextEnd = changeOlder
-                    ? Math.Max(first + PageSize, end - PageStep)
-                    : Math.Min(count, end + PageStep);
+                int nextEnd = RegressionPolicy.NextPageEnd(first, end, count, changeOlder);
                 int anchorIndex = changeOlder ? start : end - 1;
                 page.AnchorId = messages[anchorIndex].Id;
                 page.AnchorOffset = (changeOlder ? firstRowY : lastRowY) - scroll;

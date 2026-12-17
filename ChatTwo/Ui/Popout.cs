@@ -24,7 +24,6 @@ public class Popout : Window, IChatWindow
     private long timestampTooltipResumeAt;
     // Match the main Messenger history window: bounded draw work, not a
     // history retention limit. A message ID pins older pages across arrivals.
-    private const int PrivatePageSize = RegressionPolicy.PrivatePageSize;
     private const float PrivateEdgeTolerance = 6f;
     private Guid? privateEndId, privateAnchorId;
     private int privateEndHint;
@@ -334,33 +333,17 @@ public class Popout : Window, IChatWindow
         {
             using var messages = Tab.Messages.GetReadOnly(3);
             int count = messages.Count;
-            int first = RegressionPolicy.HistoryFirst(count, Plugin.Config.MaxLinesToRender);
-            int end = count;
-            if (privateEndId is Guid pinned)
-            {
-                int found = -1;
-                int hint = Math.Clamp(privateEndHint, first, count);
-                for (int delta = 0; delta <= 8 && found < 0; delta++)
-                {
-                    int left = hint - delta, right = hint + delta;
-                    if (left >= first && left < count && messages[left].Id == pinned) found = left;
-                    else if (right >= first && right < count && messages[right].Id == pinned) found = right;
-                }
-                if (found < 0)
-                    for (int i = first; i < count; i++)
-                        if (messages[i].Id == pinned) { found = i; break; }
-                end = found >= 0 ? found + 1 : Math.Min(count, first + PrivatePageSize);
-                privateEndId = end < count ? messages[end - 1].Id : null;
-                privateEndHint = end - 1;
-            }
-            int startLine = RegressionPolicy.PageStart(first, end);
+            var (first, startLine, end, pin, hint) = RegressionPolicy.ResolveHistoryPage(
+                messages, Plugin.Config.MaxLinesToRender, privateEndId, privateEndHint, static message => message.Id);
+            privateEndId = pin;
+            privateEndHint = hint;
             bool restoring = privateAnchorId.HasValue;
             bool movedToTop = privateLastScroll > PrivateEdgeTolerance && atTop;
             bool movedToBottom = privateLastScroll < privateLastMax - PrivateEdgeTolerance && atBottom;
-            bool older = privateInitialized && !restoring && !privateSettling && startLine > first && atTop &&
-                (wheel > 0f || (hovered && movedToTop && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
-            bool newer = !older && privateInitialized && !restoring && !privateSettling && end < count && atBottom &&
-                (wheel < 0f || (hovered && movedToBottom && ImGui.IsMouseDown(ImGuiMouseButton.Left)));
+            var (older, newer) = RegressionPolicy.HistoryScrollIntent(
+                privateInitialized, restoring, privateSettling, startLine > first, end < count,
+                atTop, atBottom, wheel, hovered && ImGui.IsMouseDown(ImGuiMouseButton.Left),
+                movedToTop, movedToBottom);
             // Explicit controls also work with no scroll range or a touchpad.
             // Keep them separate from the measured message anchor coordinates.
             if (startLine > first && ImGui.SmallButton("Earlier messages##private-history"))

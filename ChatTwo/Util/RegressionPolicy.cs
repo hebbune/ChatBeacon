@@ -27,6 +27,45 @@ internal static class RegressionPolicy
         older ? Math.Min(count, Math.Max(first + PrivatePageSize, end - PrivatePageStep)) :
             Math.Min(count, end + PrivatePageStep);
 
+    // Resolve the same pinned page in both chat renderers without copying
+    // messages or allocating per-row state. The hint is only an optimization:
+    // pruning, incoming messages and history merges may move the pinned ID.
+    internal static (int First, int Start, int End, Guid? Pin, int Hint) ResolveHistoryPage<T>(
+        IReadOnlyList<T> rows, int limit, Guid? pin, int hint, Func<T, Guid> id)
+    {
+        int count = rows.Count;
+        int first = HistoryFirst(count, limit);
+        int end = count;
+        if (pin is Guid pinned)
+        {
+            int found = -1;
+            hint = Math.Clamp(hint, first, count);
+            for (int delta = 0; delta <= 8 && found < 0; delta++)
+            {
+                int left = hint - delta, right = hint + delta;
+                if (left >= first && left < count && id(rows[left]) == pinned) found = left;
+                else if (right >= first && right < count && id(rows[right]) == pinned) found = right;
+            }
+            if (found < 0)
+                for (int i = first; i < count; i++)
+                    if (id(rows[i]) == pinned) { found = i; break; }
+            end = found >= 0 ? found + 1 : Math.Min(count, first + PrivatePageSize);
+        }
+
+        return (first, PageStart(first, end), end, end < count ? id(rows[end - 1]) : null, end - 1);
+    }
+
+    // A layout change or zero scroll range alone must never turn a page.
+    internal static (bool Older, bool Newer) HistoryScrollIntent(bool initialized, bool restoring, bool settling,
+        bool canOlder, bool canNewer, bool atTop, bool atBottom, float wheel, bool draggingScrollbar,
+        bool movedToTop, bool movedToBottom)
+    {
+        bool ready = initialized && !restoring && !settling;
+        bool older = ready && canOlder && atTop && (wheel > 0f || (draggingScrollbar && movedToTop));
+        bool newer = !older && ready && canNewer && atBottom && (wheel < 0f || (draggingScrollbar && movedToBottom));
+        return (older, newer);
+    }
+
     internal static bool ShouldPulse(bool enabled, bool untilRead, long now, long last) =>
         enabled && last > 0 && now >= last && (untilRead || now - last < 4000);
 

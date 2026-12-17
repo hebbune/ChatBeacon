@@ -454,6 +454,28 @@ public class MessageManager : IAsyncDisposable
         conversationLoads.Remove(tab);
     }
 
+    private static Tab? FindConversation(IEnumerable<Tab> tabs, string name, uint world) =>
+        tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
+            t.TellTarget.World == world && string.Equals(t.TellTarget.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    // All entry points use the same defaults. The caller still owns the
+    // automatic/open/docked decision, settings synchronization and reveal.
+    private Tab CreateConversation(string name, uint world, string worldName, bool popOut)
+    {
+        var conversation = TabsUtil.VanillaTellExclusive;
+        conversation.Name = name + " @ " + worldName;
+        conversation.BeaconConversation = true;
+        conversation.AllSenderMessages = false;
+        conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(name, world, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
+        conversation.SupportsInput = true;
+        conversation.UnhideOnActivity = true;
+        conversation.IndependentHide = true;
+        conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
+        conversation.HideInBattle = Plugin.Config.HideInBattle;
+        conversation.PopOut = popOut;
+        return conversation;
+    }
+
     // Called only on the UI thread after an explicit archive selection.
     internal string OpenArchivedConversation(ulong receiver, string name, uint worldId, Message[] history)
     {
@@ -466,23 +488,12 @@ public class MessageManager : IAsyncDisposable
         lock (AutoTellTabLock)
         {
             var tabs = Plugin.Config.Tabs;
-            var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
-                t.TellTarget.World == worldId && string.Equals(t.TellTarget.Name, name, StringComparison.OrdinalIgnoreCase));
+            var conversation = FindConversation(tabs, name, worldId);
             if (conversation == null)
             {
                 if (tabs.Count(t => t.BeaconConversation) >= 200)
                     return "Conversation list is full. Remove an old conversation tab first; saved history stays in the database.";
-                conversation = TabsUtil.VanillaTellExclusive;
-                conversation.Name = name + " @ " + world.Name.ExtractText();
-                conversation.BeaconConversation = true;
-                conversation.AllSenderMessages = false;
-                conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(name, worldId, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
-                conversation.SupportsInput = true;
-                conversation.UnhideOnActivity = true;
-                conversation.IndependentHide = true;
-                conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
-                conversation.HideInBattle = Plugin.Config.HideInBattle;
-                conversation.PopOut = false;
+                conversation = CreateConversation(name, worldId, world.Name.ExtractText(), popOut: false);
                 tabs.Add(conversation);
                 Plugin.SettingsWindow.SyncLiveTabWindow(conversation, created: true);
             }
@@ -523,9 +534,7 @@ public class MessageManager : IAsyncDisposable
         lock (AutoTellTabLock)
         {
             var tabs = Plugin.Config.Tabs;
-            var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
-                t.TellTarget.World == request.World &&
-                string.Equals(t.TellTarget.Name, request.Name, StringComparison.OrdinalIgnoreCase));
+            var conversation = FindConversation(tabs, request.Name, request.World);
             bool created = conversation == null;
             if (conversation == null)
             {
@@ -534,16 +543,7 @@ public class MessageManager : IAsyncDisposable
                     WrapperUtil.AddNotification("Conversation list is full. Remove an old conversation tab first; saved history is retained.", NotificationType.Error);
                     return;
                 }
-                conversation = TabsUtil.VanillaTellExclusive;
-                conversation.Name = request.Name + " @ " + world.Name.ExtractText();
-                conversation.BeaconConversation = true;
-                conversation.AllSenderMessages = false;
-                conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(request.Name, request.World, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
-                conversation.SupportsInput = true;
-                conversation.UnhideOnActivity = true;
-                conversation.IndependentHide = true;
-                conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
-                conversation.HideInBattle = Plugin.Config.HideInBattle;
+                conversation = CreateConversation(request.Name, request.World, world.Name.ExtractText(), popOut: false);
                 tabs.Add(conversation);
             }
 
@@ -614,25 +614,14 @@ public class MessageManager : IAsyncDisposable
             lock (AutoTellTabLock)
             {
                 var tabs = Plugin.Config.Tabs;
-                var conversation = tabs.FirstOrDefault(t => t.BeaconConversation && t.TellTarget.IsSet() &&
-                    t.TellTarget.World == sender.World.RowId && string.Equals(t.TellTarget.Name, sender.PlayerName, StringComparison.OrdinalIgnoreCase));
+                var conversation = FindConversation(tabs, sender.PlayerName, sender.World.RowId);
                 int limit = Math.Clamp(Plugin.Config.BeaconMaxTellPopouts, 1, 20);
                 bool autoOpen = outgoing ? Plugin.Config.BeaconAutoOutgoingTellPopouts : Plugin.Config.BeaconAutoTellPopouts;
                 bool room = autoOpen && tabs.Count(t => t.BeaconConversation && t.PopOut) < limit;
                 if (conversation is null)
                 {
                     if ((!room && !Plugin.Config.BeaconConversationList) || tabs.Count(t => t.BeaconConversation) >= 200) continue; // Normal chat/history retain every tell.
-                    conversation = TabsUtil.VanillaTellExclusive;
-                    conversation.Name = sender.PlayerName + " @ " + world.Name.ExtractText();
-                    conversation.BeaconConversation = true;
-                    conversation.AllSenderMessages = false;
-                    conversation.TellTarget = new ChatTwo.GameFunctions.Types.TellTarget(sender.PlayerName, sender.World.RowId, 0, ChatTwo.GameFunctions.Types.TellReason.Direct);
-                    conversation.SupportsInput = true;
-                    conversation.UnhideOnActivity = true;
-                    conversation.IndependentHide = true;
-                    conversation.HideDuringCutscenes = Plugin.Config.HideDuringCutscenes;
-                    conversation.HideInBattle = Plugin.Config.HideInBattle;
-                    conversation.PopOut = room;
+                    conversation = CreateConversation(sender.PlayerName, sender.World.RowId, world.Name.ExtractText(), popOut: room);
                     conversation.BeaconAutoRevealPending = room;
                     Plugin.Log.Debug("ChatBeacon: New live tell conversation created; outgoing: {Outgoing}; automatic window requested: {Room}", outgoing, room);
                     tabs.Add(conversation);
