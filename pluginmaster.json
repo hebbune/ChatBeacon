@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.37.0",
+        "AssemblyVersion":  "0.2.38.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Untested in game: public beta for early feedback. Back up settings and history before updating.\n- Bound private Messenger rendering to 200 rows per page; scroll to older or newer history with overlapping pages, or jump directly to the latest messages.\n- Wake the message worker on incoming messages instead of polling every millisecond.\n- Reduce repeated sidebar name checks and mention keyword allocations.\n- Fix manual, archived and automatic conversation window actions while Settings is open; synchronize live window state without replacing unrelated edits.\n- No changes to the database format, message retention, emote quality or existing UI settings.",
+        "Changelog":  "- Public beta: back up settings and history before updating. Direct text selection is experimental.\n- Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.\n- Improve native map flag and position insertion while preserving active drafts.\n- Reduce repeated emoji catalogue filtering and private message width calculations; retain bounded history rendering and emote memory budgets.\n- Harden background message processing, web-client queues, plugin shutdown and character-session delivery.\n- Make database migrations transactional, retain migration backups, isolate SQLite readers and serialize writers; preserve live delivery if history storage fails.\n- Unify main and private history paging and conversation creation. Expand automated regression coverage to 313 checks.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.37.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.37.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.37.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.37.0/ChatBeacon.zip",
-        "LastUpdate":  "1797343844"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.38.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
+        "LastUpdate":  "1797477154"
     }
 ]
