@@ -161,7 +161,7 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
 
     internal string SearchKeywords => page switch
     {
-        1 => "messenger classic stacked density compact roomy sidebar top bottom position selection drag copy link tooltip preview hover performance timestamps labels input length unread tab pulse glow notification highlight",
+        1 => "messenger classic stacked density compact roomy sidebar search chat find conversations buttons hide top bottom position selection drag copy link tooltip preview hover performance timestamps labels input length unread tab pulse glow notification highlight",
         2 => "quiet mute ding alert nickname keyword notification friend party tell audio chime",
         3 => "group remember repeat header size font own name world server visibility",
         4 => "hybrid party alliance shout yell say fc linkshell override inline hide own name",
@@ -206,6 +206,10 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             if (ImGui.RadioButton("Bottom", !c.SidebarTabView && c.BeaconBottomTabs))
             { c.SidebarTabView = false; c.BeaconBottomTabs = true; }
             ImGuiUtil.HelpText("The left sidebar includes a resizable divider and separate conversation list. Top and bottom use the existing horizontal channel tabs.");
+            ImGui.TextUnformatted("Sidebar buttons");
+            ImGui.Checkbox("Show Search chat", ref c.BeaconShowSidebarSearch);
+            ImGui.Checkbox("Show Find conversations", ref c.BeaconShowSidebarConversations);
+            ImGuiUtil.HelpText("Applies to the left sidebar only. Hidden buttons take up no space. You can still use /cbsearch and /cbconversations. Save to apply.");
             ImGui.Checkbox("Direct message text selection (experimental)", ref c.BeaconDirectTextSelection);
             ImGuiUtil.HelpText("Drag from ordinary message text and press Ctrl+C to copy part of one message, including wrapped lines. Links keep their usual click actions. Disabled in screenshot mode; the existing copy menu remains available.");
             ImGui.TextUnformatted("Link hover previews");

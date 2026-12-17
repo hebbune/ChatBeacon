@@ -1171,8 +1171,10 @@ public partial class ChatLog : Window, IChatWindow
             if (child)
             {
                 ImGui.TextColored(Plugin.Config.BeaconAccent, "CHANNELS");
-                if (ImGui.Button("Search chat", new Vector2(-1, 0))) Plugin.Search.Toggle();
-                if (ImGui.Button("Find conversations", new Vector2(-1, 0))) Plugin.Archive.Toggle();
+                if (Plugin.Config.BeaconShowSidebarSearch && ImGui.Button("Search chat", new Vector2(-1, 0)))
+                    Plugin.Search.Toggle();
+                if (Plugin.Config.BeaconShowSidebarConversations && ImGui.Button("Find conversations", new Vector2(-1, 0)))
+                    Plugin.Archive.Toggle();
                 ImGui.Separator();
                 var previousTab = Plugin.CurrentTab;
                 var separate = Plugin.Config.BeaconConversationList;
