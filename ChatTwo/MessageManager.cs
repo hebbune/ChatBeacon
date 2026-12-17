@@ -41,6 +41,7 @@ public class MessageManager : IAsyncDisposable
     private readonly AutoResetEvent PendingWake = new(false);
     private bool acceptingMessages = true;
     private int historyGeneration;
+    private int sessionGeneration;
     // The worker publishes live tells only; history loading never opens windows.
     private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
     // Explicit menu actions are consumed before windows draw, even if auto pop-outs are disabled.
@@ -146,6 +147,7 @@ public class MessageManager : IAsyncDisposable
     private void Logout(int logoutType, int logoutCode)
     {
         restoreHistoryPending = false;
+        Interlocked.Increment(ref sessionGeneration);
         Interlocked.Increment(ref historyGeneration);
         DrainPendingSync();
         LastContentId = 0;
@@ -289,6 +291,7 @@ public class MessageManager : IAsyncDisposable
         var pendingMessage = new PendingMessage
         {
             Receiver = CurrentContentId,
+            SessionGeneration = Volatile.Read(ref sessionGeneration),
             ReceivedAt = DateTimeOffset.UtcNow,
             ContentId = 0,
             AccountId = 0,
@@ -365,7 +368,10 @@ public class MessageManager : IAsyncDisposable
             }
         }
 
-        if (persistOnly || PendingThreadCancellationToken.IsCancellationRequested || pendingMessage.Receiver != CurrentContentId) return;
+        bool StillCurrent() => !PendingThreadCancellationToken.IsCancellationRequested &&
+            RegressionPolicy.IsLiveSession(pendingMessage.Receiver, CurrentContentId, pendingMessage.SessionGeneration,
+                Volatile.Read(ref sessionGeneration), Plugin.ClientState.IsLoggedIn);
+        if (persistOnly || !StillCurrent()) return;
 
         // Publish the live conversation event independently of the selected tab,
         // unread filtering and optional web-interface delivery. The UI drain
@@ -388,9 +394,10 @@ public class MessageManager : IAsyncDisposable
 
             if (tab.Matches(message))
             {
-                tab.AddMessage(message, tab.BeaconConversation ? chatCode.Type == ChatType.TellIncoming : unread);
+                bool added = tab.TryAddLiveMessage(message,
+                    tab.BeaconConversation ? chatCode.Type == ChatType.TellIncoming : unread, StillCurrent);
 
-                if (tab.Identifier == currentTabId)
+                if (added && tab.Identifier == currentTabId && StillCurrent())
                     Plugin.ServerCore.SendNewMessage(message);
             }
         }
@@ -725,6 +732,7 @@ public class MessageManager : IAsyncDisposable
     {
         public ulong Receiver; // Capture at receipt, not later on the background writer.
         public DateTimeOffset ReceivedAt;
+        public int SessionGeneration;
         public ulong ContentId; // 0 if unknown
         public ulong AccountId; // 0 if unknown
         public XivChatType LogKind;

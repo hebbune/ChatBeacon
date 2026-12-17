@@ -531,15 +531,18 @@ public class Tab
         return message.Matches(SelectedChannels, ExtraChatAll, ExtraChatChannels);
     }
 
-    public void AddMessage(Message message, bool unread = true)
-    {
-        if (!Messages.TryAddPrune(message, MessageManager.MessageDisplayLimit)) return;
-        if (!unread)
-            return;
+    public void AddMessage(Message message, bool unread = true) => TryAddLiveMessage(message, unread);
 
+    internal bool TryAddLiveMessage(Message message, bool unread, Func<bool>? stillCurrent = null)
+    {
+        if (!Messages.TryAddPrune(message, MessageManager.MessageDisplayLimit, stillCurrent)) return false;
+        if (!unread) return true;
+
+        if (stillCurrent != null && !stillCurrent()) return false;
         NoteUnread();
         if (message.Matches(Plugin.Config.InactivityHideChannelsV2, Plugin.Config.InactivityHideExtraChatAll, Plugin.Config.InactivityHideExtraChatChannels))
             LastActivity = Environment.TickCount64;
+        return true;
     }
 
     internal void NoteUnread()
@@ -624,11 +627,12 @@ public class Tab
 
         public void AddPrune(Message message, int max) => TryAddPrune(message, max);
 
-        public bool TryAddPrune(Message message, int max)
+        public bool TryAddPrune(Message message, int max, Func<bool>? stillCurrent = null)
         {
             LockSlim.Wait(-1);
             try
             {
+                if (stillCurrent != null && !stillCurrent()) return false;
                 if (TrackedMessageIds.Contains(message.Id)) return false;
                 // Live arrivals can race history loads. Keep chronological
                 // order without sorting the entire list for ordinary arrivals.

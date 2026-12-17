@@ -315,5 +315,50 @@ string mainMessenger = Read("ChatTwo/Ui/BeaconMessenger.cs");
 Check("source guard: both renderers share paging and scroll intent", mainMessenger.Contains("RegressionPolicy.ResolveHistoryPage(") && popout.Contains("RegressionPolicy.ResolveHistoryPage(") && mainMessenger.Contains("RegressionPolicy.HistoryScrollIntent(") && popout.Contains("RegressionPolicy.HistoryScrollIntent("));
 Check("source guard: all conversation entry points share defaults", manager.Split("conversation = CreateConversation(").Length - 1 == 3 && manager.Split("conversation = TabsUtil.VanillaTellExclusive").Length - 1 == 1);
 Check("source guard: all conversation lookups use same identity rules", manager.Split("var conversation = FindConversation(").Length - 1 == 3);
+Check("session live same character and generation", RegressionPolicy.IsLiveSession(42, 42, 5, 5, true));
+Check("session old character rejected", !RegressionPolicy.IsLiveSession(42, 43, 5, 5, true));
+Check("session same character after relog rejected", !RegressionPolicy.IsLiveSession(42, 42, 5, 6, true));
+Check("session logout rejects late delivery", !RegressionPolicy.IsLiveSession(42, 42, 5, 5, false));
+Check("session unknown receiver rejected", !RegressionPolicy.IsLiveSession(0, 0, 5, 5, true));
+Check("source guard: live message admission checked under lock", config.Contains("if (stillCurrent != null && !stillCurrent()) return false;") && manager.Contains("TryAddLiveMessage(message,") && manager.Contains("SessionGeneration = Volatile.Read(ref sessionGeneration)"));
+Check("source guard: duplicate live rows do not broadcast again", manager.Contains("if (added && tab.Identifier == currentTabId && StillCurrent())"));
+Check("source guard: layout change preserves selected channel", log.Contains("layout != lastTabLayout") && log.Contains("Plugin.WantedTab = Plugin.LastTab"));
+string unicode = "A😀e\u0301👩‍💻Z";
+int[] boundaries = System.Globalization.StringInfo.ParseCombiningCharacters(unicode);
+for (int i = -1; i <= unicode.Length + 1; i++)
+{
+    int boundary = RegressionPolicy.TextElementBoundary(unicode, i);
+    Check($"Unicode selection boundary {i}", boundary >= 0 && boundary <= Math.Clamp(i, 0, unicode.Length) &&
+        (boundary == unicode.Length || boundaries.Contains(boundary)));
+}
+Check("source guard: clipboard selection respects full message graphemes", selection.Contains("RegressionPolicy.TextElementBoundary(body, nearest)") && selection.Contains("RegressionPolicy.TextElementBoundary(body, start + chunkOffset"));
+var random = new Random(20261217);
+for (int trial = 0; trial < 64; trial++)
+{
+    int n = random.Next(0, 1200);
+    int limit = random.Next(1, 1200);
+    var ids = Enumerable.Range(1, n).Select(i => new Guid(i, 0, 0, new byte[8])).ToList();
+    Guid? pin = n == 0 || trial % 3 == 0 ? null : ids[random.Next(n)];
+    int hint = random.Next(-20, n + 20);
+    if (trial % 4 == 0 && ids.Count > 0) ids.RemoveRange(0, random.Next(ids.Count + 1));
+    var page = RegressionPolicy.ResolveHistoryPage(ids, limit, pin, hint, static id => id);
+    int first = Math.Max(0, ids.Count - Math.Clamp(limit, 1, 10000));
+    int index = pin.HasValue ? ids.IndexOf(pin.Value) : -1;
+    int expectedEnd = !pin.HasValue ? ids.Count : index >= first ? index + 1 : Math.Min(ids.Count, first + 200);
+    Check($"paging stress {trial}", page.First == first && page.End == expectedEnd &&
+        page.Start == Math.Max(first, expectedEnd - 200) && page.Hint == expectedEnd - 1 &&
+        page.Pin == (expectedEnd < ids.Count ? ids[expectedEnd - 1] : (Guid?)null));
+}
+for (int trial = 0; trial < 32; trial++)
+{
+    int size = random.Next(1, 128);
+    var queue = new BoundedEventQueue<int>(size);
+    int accepted = 0;
+    Parallel.For(0, size * 3, i => { if (queue.TryWrite(i)) Interlocked.Increment(ref accepted); });
+    queue.Complete();
+    var unique = new HashSet<int>();
+    await foreach (var value in queue.ReadAllAsync(CancellationToken.None)) unique.Add(value);
+    Check($"concurrent queue stress {trial}", accepted == size && unique.Count == size && !queue.TryWrite(-1));
+}
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using System.Globalization;
 using System.Text;
 
 namespace ChatTwo.Util;
@@ -85,6 +86,18 @@ internal static class RegressionPolicy
     }
 
     internal static int PruneCount(int count, int max) => Math.Max(0, count - Math.Max(0, max));
+
+    internal static bool IsLiveSession(ulong receiver, ulong current, int captured, int generation, bool loggedIn) =>
+        loggedIn && receiver != 0 && receiver == current && captured == generation;
+
+    internal static int TextElementBoundary(string text, int offset)
+    {
+        offset = Math.Clamp(offset, 0, text.Length);
+        if (offset == 0 || offset == text.Length) return offset;
+        int[] starts = StringInfo.ParseCombiningCharacters(text);
+        int index = Array.BinarySearch(starts, offset);
+        return index >= 0 ? starts[index] : starts[Math.Max(0, ~index - 1)];
+    }
 
     internal static bool CanReserveTexture(long current, long bytes, long budget) =>
         current >= 0 && current <= budget && bytes > 0 && bytes <= budget - current;

@@ -32,6 +32,7 @@ public partial class ChatLog : Window, IChatWindow
     private readonly Dictionary<Guid, (int Font, bool Worlds, bool OwnWorld)> messageFontRevisions = new();
     private readonly BeaconMessenger messenger = new();
     private bool bottomTabChanged;
+    private int lastTabLayout = -1;
 
     // Used to detect channel changes for the webinterface
     public Chunk[] PreviousChannel = [];
@@ -504,6 +505,18 @@ public partial class ChatLog : Window, IChatWindow
         // Draw before sizing either chat layout, so the remaining history
         // height automatically accounts for the single-line privacy banner.
         DrawScreenshotModeBanner();
+
+        int layout = Plugin.Config.SidebarTabView ? 0 : Plugin.Config.BeaconBottomTabs ? 2 : 1;
+        if (layout != lastTabLayout)
+        {
+            // Each horizontal tab bar has independent ImGui selection state.
+            // Restore the current channel unless an explicit switch is queued.
+            if (layout != 0 && Plugin.WantedTab == null &&
+                Plugin.LastTab >= 0 && Plugin.LastTab < Plugin.Config.Tabs.Count &&
+                !Plugin.Config.Tabs[Plugin.LastTab].PopOut)
+                Plugin.WantedTab = Plugin.LastTab;
+            lastTabLayout = layout;
+        }
 
         if (Plugin.Config.SidebarTabView)
         {

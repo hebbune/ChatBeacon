@@ -68,7 +68,7 @@ internal sealed class MessageTextSelection : IDisposable
             body = builder.ToString();
             if (!offsets.TryGetValue(chunk, out int start)) { Clear(); return; }
             messageId = message.Id;
-            anchor = endpoint = start + chunkOffset + Hit(segment, mouse.X - min.X);
+            anchor = endpoint = RegressionPolicy.TextElementBoundary(body, start + chunkOffset + Hit(segment, mouse.X - min.X));
             dragging = true;
             clicked = false;
             nearest = endpoint;
@@ -124,7 +124,7 @@ internal sealed class MessageTextSelection : IDisposable
         if (PlayerUtil.ScreenshotMode || !Plugin.Config.BeaconDirectTextSelection) { Clear(); enabled = false; return; }
         if (dragging)
         {
-            if (seen && float.IsFinite(nearestDistance)) endpoint = Math.Clamp(nearest, 0, body.Length);
+            if (seen && float.IsFinite(nearestDistance)) endpoint = RegressionPolicy.TextElementBoundary(body, nearest);
             if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) dragging = false;
         }
         if (!seen && messageId.HasValue) Clear();
