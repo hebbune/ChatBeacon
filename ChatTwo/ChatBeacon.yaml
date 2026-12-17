@@ -7,11 +7,13 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
-  - Untested in game: public beta for early feedback. Back up settings and history before updating.
-  - Fix native map flag and position insertion into an already focused chat draft.
-  - Prevent direct-chat replay from interfering with native text insertion.
-  - Preserve existing draft text, channel selection and all prior performance optimizations.
-  - Optional persistent unread pulse, bottom tab placement and direct single-message drag selection.
+  - Public beta: back up settings and history before updating. Direct text selection is experimental.
+  - Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.
+  - Improve native map flag and position insertion while preserving active drafts.
+  - Reduce repeated emoji catalogue filtering and private message width calculations; retain bounded history rendering and emote memory budgets.
+  - Harden background message processing, web-client queues, plugin shutdown and character-session delivery.
+  - Make database migrations transactional, retain migration backups, isolate SQLite readers and serialize writers; preserve live delivery if history storage fails.
+  - Unify main and private history paging and conversation creation. Expand automated regression coverage to 313 checks.
 accepts_feedback: false
 tags:
   - Social

@@ -1,5 +1,14 @@
 # ChatBeacon changelog
 
+## 0.2.38 — Customization and stability public beta
+- Public beta: back up settings and history before updating. Direct text selection is experimental.
+- Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.
+- Improve native map flag and position insertion while preserving active drafts.
+- Reduce repeated emoji catalogue filtering and private message width calculations; retain bounded history rendering and emote memory budgets.
+- Harden background message processing, web-client queues, plugin shutdown and character-session delivery.
+- Make database migrations transactional, retain migration backups, isolate SQLite readers and serialize writers; preserve live delivery if history storage fails.
+- Unify main and private history paging and conversation creation. Expand automated regression coverage to 313 checks.
+
 ## 0.2.35 — Unread tab highlights (development candidate)
 - Highlight unread channels and private conversations in horizontal and sidebar layouts with the existing accent color. Optional slow pulse for four seconds after the most recent unread message, followed by a steady indicator until read. Respects existing unread modes and focused conversation behavior. No changes to chat rendering, history or scroll geometry. Both highlight and pulse are configurable. Pending compilation and runtime testing.
 
