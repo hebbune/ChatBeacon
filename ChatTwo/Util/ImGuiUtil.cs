@@ -32,30 +32,22 @@ public static class ImGuiUtil
         ImGuiMouseButton.Right
     ];
 
-    private static Payload? Hovered;
-    private static Payload? LastLink;
-    private static readonly List<(Vector2, Vector2)> PayloadBounds = [];
-
-    public static void PostPayload(Chunk chunk, PayloadHandler? handler)
+    public static bool PostPayload(Chunk chunk, PayloadHandler? handler)
     {
+        // Noninteractive chunks (including tooltip contents) must not mutate
+        // message interaction state or replace the hovered chat item.
+        if (handler == null) return false;
         var payload = chunk.Link;
-        if (payload != null && ImGui.IsItemHovered())
+        bool hovered = payload != null && ImGui.IsItemHovered();
+        if (hovered)
         {
-            Hovered = payload;
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            handler?.Hover(payload);
+            handler.Hover(payload!);
         }
-        else if (!ReferenceEquals(Hovered, payload))
-        {
-            Hovered = null;
-        }
-
-        if (handler == null)
-            return;
-
         foreach (var button in Buttons)
             if (ImGui.IsItemClicked(button))
                 handler.Click(chunk, payload, button);
+        return hovered;
     }
 
     public static unsafe void WrapText(string csText, Chunk chunk, PayloadHandler? handler, Vector4 defaultText, float lineWidth, float wrapRight = float.PositiveInfinity)
@@ -64,8 +56,6 @@ public static class ImGuiUtil
         int partOffset = 0, nextPartOffset = 0;
         void Text(byte* text, byte* textEnd)
         {
-            var oldPos = ImGui.GetCursorScreenPos();
-
             ImGuiNative.TextUnformatted(text, textEnd);
             if (handler?.TextSelection.WantsSegment(chunk) == true && segmentBase != null && textEnd > text)
             {
@@ -73,27 +63,8 @@ public static class ImGuiUtil
                 string segment = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(text, (int)(textEnd - text)));
                 handler.TextSelection.Observe(chunk, segment, offset);
             }
-            PostPayload(chunk, handler);
-
-            if (!ReferenceEquals(LastLink, chunk.Link))
-                PayloadBounds.Clear();
-
-            LastLink = chunk.Link;
-
-            if (Hovered != null && ReferenceEquals(Hovered, chunk.Link))
-            {
-                defaultText.W = 0.25f;
-                var actualCol = ColourUtil.Vector4ToAbgr(defaultText);
-                ImGui.GetWindowDrawList().AddRectFilled(oldPos, oldPos + ImGui.GetItemRectSize(), actualCol);
-
-                foreach (var (start, size) in PayloadBounds)
-                    ImGui.GetWindowDrawList().AddRectFilled(start, start + size, actualCol);
-
-                PayloadBounds.Clear();
-            }
-
-            if (Hovered == null && chunk.Link != null)
-                PayloadBounds.Add((oldPos, ImGui.GetItemRectSize()));
+            bool hovered = PostPayload(chunk, handler);
+            handler?.HighlightLink(chunk, hovered, defaultText);
         }
 
         if (csText.Length == 0)

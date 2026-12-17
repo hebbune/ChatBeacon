@@ -139,3 +139,30 @@ internal sealed class BoundedEventQueue<T>
     internal void Complete() => channel.Writer.TryComplete();
     internal IAsyncEnumerable<T> ReadAllAsync(CancellationToken token) => channel.Reader.ReadAllAsync(token);
 }
+
+
+// Only one candidate can request rich tooltip work per UI frame.
+internal sealed class HoverDwell<T>(long delayMs) where T : class
+{
+    private T? target;
+    private ulong lastFrame, consumedFrame = ulong.MaxValue;
+    private long since;
+    internal void Observe(T value, ulong frame, long now)
+    {
+        if (!ReferenceEquals(target, value) || frame < lastFrame || frame - lastFrame > 1 || now < since)
+            since = now;
+        target = value;
+        lastFrame = frame;
+    }
+    internal T? Take(ulong frame, long now)
+    {
+        if (target == null || frame != lastFrame)
+        {
+            target = null;
+            return null;
+        }
+        if (consumedFrame == frame || now < since || now - since < delayMs) return null;
+        consumedFrame = frame;
+        return target;
+    }
+}

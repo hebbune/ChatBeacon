@@ -38,6 +38,49 @@ public sealed class PayloadHandler
 
     private const uint PopupSfx = 1;
     private ulong lastContextClickFrame = ulong.MaxValue;
+    private readonly HoverDwell<Payload> hover = new(150);
+    private Payload? cachedHover;
+    private List<Chunk>? hoverName, hoverDescription;
+
+    // Window-local, frame-local geometry; never carry old rectangles into a
+    // different draw list. Bound the number of earlier fragments we retain.
+    private ulong highlightFrame = ulong.MaxValue;
+    private Payload? highlightLink;
+    private Message? highlightMessage;
+    private bool highlightActive;
+    private readonly List<(Vector2 Min, Vector2 Max)> highlightBounds = new(16);
+
+    internal void HighlightLink(Chunk chunk, bool hovered, Vector4 color)
+    {
+        var link = chunk.Link;
+        if (link == null && highlightLink == null) return;
+        ulong frame = Plugin.Interface.UiBuilder.FrameCount;
+        if (highlightFrame != frame || !ReferenceEquals(highlightLink, link) ||
+            !ReferenceEquals(highlightMessage, chunk.Message))
+        {
+            highlightFrame = frame;
+            highlightLink = link;
+            highlightMessage = link == null ? null : chunk.Message;
+            highlightActive = false;
+            highlightBounds.Clear();
+        }
+        if (link == null || !ImGui.IsItemVisible()) return;
+        var min = ImGui.GetItemRectMin();
+        var max = ImGui.GetItemRectMax();
+        if (hovered || highlightActive)
+        {
+            color.W = .25f;
+            var tint = ColourUtil.Vector4ToAbgr(color);
+            var draw = ImGui.GetWindowDrawList();
+            draw.AddRectFilled(min, max, tint);
+            foreach (var (start, end) in highlightBounds)
+                draw.AddRectFilled(start, end, tint);
+            highlightBounds.Clear();
+            highlightActive = true;
+        }
+        else if (highlightBounds.Count < 64)
+            highlightBounds.Add((min, max));
+    }
 
     public PayloadHandler(InputHandler inputHandler)
     {
@@ -48,6 +91,20 @@ public sealed class PayloadHandler
     public void Draw()
     {
         DrawPopups();
+
+        var candidate = hover.Take(Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
+        if (Popup != null) candidate = null;
+        if (!ReferenceEquals(cachedHover, candidate))
+        {
+            cachedHover = candidate;
+            hoverName = hoverDescription = null;
+        }
+        if (candidate != null) DrawHover(candidate);
+        // Release row references at the end of this draw, even while idle.
+        highlightLink = null;
+        highlightMessage = null;
+        highlightActive = false;
+        highlightBounds.Clear();
 
         if (HandleTooltips && ++HoverCounter - LastHoverCounter > 1)
         {
@@ -235,6 +292,12 @@ public sealed class PayloadHandler
 
     public void Hover(Payload payload)
     {
+        if (payload is StatusPayload or ItemPayload or UriPayload)
+            hover.Observe(payload, Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
+    }
+
+    private void DrawHover(Payload payload)
+    {
         var hoverSize = 350f * ImGuiHelpers.GlobalScale;
 
         switch (payload)
@@ -299,27 +362,28 @@ public sealed class PayloadHandler
         if (Plugin.TextureProvider.GetFromGameIcon(status.Status.Value.Icon).GetWrapOrDefault() is { } icon)
             InlineIcon(icon);
 
-        var builder = new SeStringBuilder();
-        var nameValue = status.Status.Value.Name.ToString();
-        switch (status.Status.Value.StatusCategory)
+        if (hoverName == null)
         {
-            case 1:
-                builder.AddUiForeground($"{SeIconChar.Buff.ToIconString()}{nameValue}", 517);
-                break;
-            case 2:
-                builder.AddUiForeground($"{SeIconChar.Debuff.ToIconString()}{nameValue}", 518);
-                break;
-            default:
-                builder.AddUiForeground(nameValue, 1);
-                break;
+            var builder = new SeStringBuilder();
+            var nameValue = status.Status.Value.Name.ToString();
+            switch (status.Status.Value.StatusCategory)
+            {
+                case 1:
+                    builder.AddUiForeground($"{SeIconChar.Buff.ToIconString()}{nameValue}", 517);
+                    break;
+                case 2:
+                    builder.AddUiForeground($"{SeIconChar.Debuff.ToIconString()}{nameValue}", 518);
+                    break;
+                default:
+                    builder.AddUiForeground(nameValue, 1);
+                    break;
+            }
+            hoverName = ChunkUtil.ToChunks(builder.BuiltString, ChunkSource.None, null).ToList();
         }
-
-        var name = ChunkUtil.ToChunks(builder.BuiltString, ChunkSource.None, null);
-        InputHandler.ChunkHandler.DrawChunks(name.ToList());
+        hoverDescription ??= ChunkUtil.ToChunks(status.Status.Value.Description.ToDalamudString(), ChunkSource.None, null).ToList();
+        InputHandler.ChunkHandler.DrawChunks(hoverName);
         ImGui.Separator();
-
-        var desc = ChunkUtil.ToChunks(status.Status.Value.Description.ToDalamudString(), ChunkSource.None, null);
-        InputHandler.ChunkHandler.DrawChunks(desc.ToList());
+        InputHandler.ChunkHandler.DrawChunks(hoverDescription);
     }
 
     private void HoverItem(ItemPayload item)
@@ -336,12 +400,11 @@ public sealed class PayloadHandler
         if (Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(resolvedItem.Icon, item.IsHQ)).GetWrapOrDefault() is { } icon)
             InlineIcon(icon);
 
-        var name = ChunkUtil.ToChunks(resolvedItem.Name.ToDalamudString(), ChunkSource.None, null);
-        InputHandler.ChunkHandler.DrawChunks(name.ToList());
+        hoverName ??= ChunkUtil.ToChunks(resolvedItem.Name.ToDalamudString(), ChunkSource.None, null).ToList();
+        hoverDescription ??= ChunkUtil.ToChunks(resolvedItem.Description.ToDalamudString(), ChunkSource.None, null).ToList();
+        InputHandler.ChunkHandler.DrawChunks(hoverName);
         ImGui.Separator();
-
-        var desc = ChunkUtil.ToChunks(resolvedItem.Description.ToDalamudString(), ChunkSource.None, null);
-        InputHandler.ChunkHandler.DrawChunks(desc.ToList());
+        InputHandler.ChunkHandler.DrawChunks(hoverDescription);
     }
 
     private void HoverEventItem(ItemPayload payload)
@@ -352,14 +415,15 @@ public sealed class PayloadHandler
         if (Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(itemRow.Icon)).GetWrapOrDefault() is { } icon)
             InlineIcon(icon);
 
-        var name = ChunkUtil.ToChunks(itemRow.Name.ToDalamudString(), ChunkSource.None, null);
-        InputHandler.ChunkHandler.DrawChunks(name.ToList());
+        hoverName ??= ChunkUtil.ToChunks(itemRow.Name.ToDalamudString(), ChunkSource.None, null).ToList();
+        InputHandler.ChunkHandler.DrawChunks(hoverName);
         ImGui.Separator();
 
         if (!Sheets.EventItemHelpSheet.TryGetRow(payload.RawItemId, out var itemHelpRow))
             return;
 
-        InputHandler.ChunkHandler.DrawChunks(ChunkUtil.ToChunks(itemHelpRow.Description.ToDalamudString(), ChunkSource.None, null).ToList());
+        hoverDescription ??= ChunkUtil.ToChunks(itemHelpRow.Description.ToDalamudString(), ChunkSource.None, null).ToList();
+        InputHandler.ChunkHandler.DrawChunks(hoverDescription);
     }
 
     private void HoverUri(UriPayload uri)

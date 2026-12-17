@@ -10,6 +10,7 @@ changelog: |-
   - Open message context menus only on right-click, including player and item context menus.
   - Keep left-click navigation for map, quest, URL and supported game/plugin links.
   - Prevent ordinary left-click and drag-selection from opening the copy popup or playing its sound.
+  - Defer rich link tooltips by 150 ms, reuse parsed tooltip text and isolate bounded hover highlighting to each window.
   - Preserve the v0.2.38 customization and stability improvements.
 accepts_feedback: false
 tags:
