@@ -130,16 +130,16 @@ public class MessageStore : IDisposable
         Plugin = plugin;
         DbPath = dbPath;
         Connection = Connect();
-        Migrate();
+        try { Migrate(); }
+        catch { Connection.Dispose(); throw; }
     }
 
     public void Dispose()
     {
         Connection.Close();
         Connection.Dispose();
-        // Closing the connection doesn't immediately release the file.
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
+        // Pooling is disabled; disposal releases the owned SQLite connection.
+        // Never force a process-wide garbage collection inside the game.
     }
 
     private SqliteConnection Connect()
@@ -160,6 +160,38 @@ public class MessageStore : IDisposable
         if (DalamudUtil.IsWine())
             conn.Execute(@"PRAGMA cache_size = 32768;");
         return conn;
+    }
+
+    private SqliteConnection OpenReader()
+    {
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = DbPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+            DefaultTimeout = 5,
+        };
+        var connection = new SqliteConnection(builder.ToString());
+        try { connection.Open(); return connection; }
+        catch { connection.Dispose(); throw; }
+    }
+
+    private MessageEnumerator OpenQuery(Action<SqliteCommand> configure)
+    {
+        var connection = OpenReader();
+        SqliteCommand? command = null;
+        try
+        {
+            command = connection.CreateCommand();
+            configure(command);
+            return new MessageEnumerator(command.ExecuteReader(), command, connection);
+        }
+        catch
+        {
+            command?.Dispose();
+            connection.Dispose();
+            throw;
+        }
     }
 
     private void Migrate()
@@ -258,7 +290,18 @@ public class MessageStore : IDisposable
             // Only backup if this is the first time
             if (Plugin.Config.MigrationStatus == MigrationStatus.Started)
             {
-                File.Copy(DbPath, $"{DbPath}-migration-bak");
+                // SQLite backup includes committed WAL content, unlike File.Copy.
+                string backupPath = $"{DbPath}-migration-bak";
+                if (File.Exists(backupPath))
+                    throw new IOException("Migration backup already exists; refusing to overwrite it.");
+                using (var backup = new SqliteConnection(new SqliteConnectionStringBuilder
+                {
+                    DataSource = backupPath, Pooling = false, Mode = SqliteOpenMode.ReadWriteCreate
+                }.ToString()))
+                {
+                    backup.Open();
+                    Connection.BackupDatabase(backup);
+                }
 
                 Plugin.Config.MigrationStatus = MigrationStatus.Copied;
                 Plugin.SaveConfig();
@@ -300,18 +343,15 @@ public class MessageStore : IDisposable
                 new Notification
                 {
                     Title = Language.Database_Migration_Error_Title,
-                    Content = Language.Database_Migration_Error_Desc,
+                    Content = "ChatBeacon could not migrate its history. The original database and any backup were retained. Back up the files before attempting recovery.",
                     Type = NotificationType.Error,
                     Minimized = false,
                     UserDismissable = true,
                     InitialDuration = TimeSpan.FromSeconds(100000),
                 });
 
-            Connection.Close();
-            Connection.Dispose();
-
-            File.Delete(DbPath);
-
+            // Preserve the original DB and its WAL on migration failure.
+            // A failed migration must never silently become an empty history.
             Plugin.Config.MigrationStatus = MigrationStatus.Failed;
             Plugin.SaveConfig();
 
@@ -359,7 +399,8 @@ public class MessageStore : IDisposable
 
     public int MessageCount()
     {
-        using var cmd = Connection.CreateCommand();
+        using var connection = OpenReader();
+        using var cmd = connection.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM messages;";
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
@@ -444,42 +485,42 @@ public class MessageStore : IDisposable
 
         var whereClause = "WHERE " + string.Join(" AND ", whereClauses);
 
-        var cmd = Connection.CreateCommand();
-        // Select last N messages by date DESC, but reverse the order to get
-        // them in ascending order.
-        cmd.CommandText = @"
-            SELECT *
-            FROM (
-                SELECT
-                    Id,
-                    Receiver,
-                    ContentId,
-                    Date,
-                    ChatType,
-                    SourceKind,
-                    TargetKind,
-                    Sender,
-                    Content,
-                    SenderSource,
-                    ContentSource,
-                    ExtraChatChannel
-                FROM messages
-                " + whereClause + @"
-                ORDER BY Date DESC
-                LIMIT $Count
-            )
-            ORDER BY Date ASC;
-        ";
-        cmd.CommandTimeout = 120; // this could take a while on slow computers
-
-        if (receiver != null)
-            cmd.Parameters.AddWithValue("$Receiver", receiver);
-        if (since != null)
-            cmd.Parameters.AddWithValue("$Since", since.Value.ToUnixTimeMilliseconds());
-
-        cmd.Parameters.AddWithValue("$Count", count);
-
-        return new MessageEnumerator(cmd.ExecuteReader());
+        return OpenQuery(cmd =>
+        {
+            // Select last N messages by date DESC, but reverse the order to get
+            // them in ascending order.
+            cmd.CommandText = @"
+                SELECT *
+                FROM (
+                    SELECT
+                        Id,
+                        Receiver,
+                        ContentId,
+                        Date,
+                        ChatType,
+                        SourceKind,
+                        TargetKind,
+                        Sender,
+                        Content,
+                        SenderSource,
+                        ContentSource,
+                        ExtraChatChannel
+                    FROM messages
+                    " + whereClause + @"
+                    ORDER BY Date DESC
+                    LIMIT $Count
+                )
+                ORDER BY Date ASC;
+            ";
+            cmd.CommandTimeout = 120; // this could take a while on slow computers
+    
+            if (receiver != null)
+                cmd.Parameters.AddWithValue("$Receiver", receiver);
+            if (since != null)
+                cmd.Parameters.AddWithValue("$Since", since.Value.ToUnixTimeMilliseconds());
+    
+            cmd.Parameters.AddWithValue("$Count", count);
+        });
     }
 
     /// <summary>
@@ -504,7 +545,8 @@ public class MessageStore : IDisposable
 
         var whereClause = "WHERE " + string.Join(" AND ", whereClauses);
 
-        using var cmd = Connection.CreateCommand();
+        using var connection = OpenReader();
+        using var cmd = connection.CreateCommand();
         // Select last N messages by date DESC, but reverse the order to get
         // them in ascending order.
         cmd.CommandText = @"
@@ -533,34 +575,34 @@ public class MessageStore : IDisposable
 
         var whereClause = $"WHERE {string.Join(" AND ", whereClauses)}";
 
-        var cmd = Connection.CreateCommand();
-        // Select last N messages by date DESC, but reverse the order to get
-        // them in ascending order.
-        cmd.CommandText = @"
-            SELECT
-                Id,
-                Receiver,
-                ContentId,
-                Date,
-                ChatType,
-                SourceKind,
-                TargetKind,
-                Sender,
-                Content,
-                SenderSource,
-                ContentSource,
-                ExtraChatChannel
-            FROM messages
-            " + whereClause;
-        cmd.CommandTimeout = 120; // this could take a while on slow computers
-
-        if (receiver != null)
-            cmd.Parameters.AddWithValue("$Receiver", receiver);
-
-        cmd.Parameters.AddWithValue("$After", ((DateTimeOffset) after).ToUnixTimeMilliseconds());
-        cmd.Parameters.AddWithValue("$Before", ((DateTimeOffset) before).ToUnixTimeMilliseconds());
-
-        return new MessageEnumerator(cmd.ExecuteReader());
+        return OpenQuery(cmd =>
+        {
+            // Select last N messages by date DESC, but reverse the order to get
+            // them in ascending order.
+            cmd.CommandText = @"
+                SELECT
+                    Id,
+                    Receiver,
+                    ContentId,
+                    Date,
+                    ChatType,
+                    SourceKind,
+                    TargetKind,
+                    Sender,
+                    Content,
+                    SenderSource,
+                    ContentSource,
+                    ExtraChatChannel
+                FROM messages
+                " + whereClause;
+            cmd.CommandTimeout = 120; // this could take a while on slow computers
+    
+            if (receiver != null)
+                cmd.Parameters.AddWithValue("$Receiver", receiver);
+    
+            cmd.Parameters.AddWithValue("$After", ((DateTimeOffset) after).ToUnixTimeMilliseconds());
+            cmd.Parameters.AddWithValue("$Before", ((DateTimeOffset) before).ToUnixTimeMilliseconds());
+        });
     }
 
     public MessageEnumerator GetPagedDateRange(DateTime after, DateTime before, IEnumerable<byte> channels, ulong? receiver = null, int page = 0)
@@ -574,43 +616,43 @@ public class MessageStore : IDisposable
 
         var whereClause = $"WHERE {string.Join(" AND ", whereClauses)}";
 
-        var cmd = Connection.CreateCommand();
-        // Select last N messages by date DESC, but reverse the order to get
-        // them in ascending order.
-        cmd.CommandText = @"
-            SELECT
-                Id,
-                Receiver,
-                ContentId,
-                Date,
-                ChatType,
-                SourceKind,
-                TargetKind,
-                Sender,
-                Content,
-                SenderSource,
-                ContentSource,
-                ExtraChatChannel
-            FROM messages
-            " + whereClause + @"
-            ORDER BY Date
-            LIMIT $Offset, $OffsetCount;
-        ";
-        cmd.CommandTimeout = 120; // this could take a while on slow computers
-
-        if (receiver != null)
-            cmd.Parameters.AddWithValue("$Receiver", receiver);
-
-        cmd.Parameters.AddWithValue("$After", ((DateTimeOffset) after).ToUnixTimeMilliseconds());
-        cmd.Parameters.AddWithValue("$Before", ((DateTimeOffset) before).ToUnixTimeMilliseconds());
-        cmd.Parameters.AddWithValue("$Offset", DbViewer.RowPerPage * page);
-        cmd.Parameters.AddWithValue("$OffsetCount", DbViewer.RowPerPage);
-
-        return new MessageEnumerator(cmd.ExecuteReader());
+        return OpenQuery(cmd =>
+        {
+            // Select last N messages by date DESC, but reverse the order to get
+            // them in ascending order.
+            cmd.CommandText = @"
+                SELECT
+                    Id,
+                    Receiver,
+                    ContentId,
+                    Date,
+                    ChatType,
+                    SourceKind,
+                    TargetKind,
+                    Sender,
+                    Content,
+                    SenderSource,
+                    ContentSource,
+                    ExtraChatChannel
+                FROM messages
+                " + whereClause + @"
+                ORDER BY Date
+                LIMIT $Offset, $OffsetCount;
+            ";
+            cmd.CommandTimeout = 120; // this could take a while on slow computers
+    
+            if (receiver != null)
+                cmd.Parameters.AddWithValue("$Receiver", receiver);
+    
+            cmd.Parameters.AddWithValue("$After", ((DateTimeOffset) after).ToUnixTimeMilliseconds());
+            cmd.Parameters.AddWithValue("$Before", ((DateTimeOffset) before).ToUnixTimeMilliseconds());
+            cmd.Parameters.AddWithValue("$Offset", DbViewer.RowPerPage * page);
+            cmd.Parameters.AddWithValue("$OffsetCount", DbViewer.RowPerPage);
+        });
     }
 }
 
-public class MessageEnumerator(DbDataReader reader) : IEnumerable<Message>, IDisposable, IAsyncDisposable
+public class MessageEnumerator(DbDataReader reader, DbCommand? command = null, DbConnection? connection = null) : IEnumerable<Message>, IDisposable, IAsyncDisposable
 {
     private const int MaxErrorLogs = 10;
 
@@ -671,10 +713,20 @@ public class MessageEnumerator(DbDataReader reader) : IEnumerable<Message>, IDis
 
     public void Dispose()
     {
-        reader.Dispose();
+        try { reader.Dispose(); }
+        finally
+        {
+            try { command?.Dispose(); }
+            finally { connection?.Dispose(); }
+        }
     }
     public async ValueTask DisposeAsync()
     {
-        await reader.DisposeAsync();
+        try { await reader.DisposeAsync(); }
+        finally
+        {
+            try { if (command != null) await command.DisposeAsync(); }
+            finally { if (connection != null) await connection.DisposeAsync(); }
+        }
     }
 }

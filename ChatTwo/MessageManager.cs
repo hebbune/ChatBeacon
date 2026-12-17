@@ -39,6 +39,7 @@ public class MessageManager : IAsyncDisposable
     private volatile bool restoreHistoryPending = true;
     private ConcurrentQueue<PendingMessage> PendingAsync { get; } = [];
     private readonly AutoResetEvent PendingWake = new(false);
+    private bool acceptingMessages = true;
     // The worker publishes live tells only; history loading never opens windows.
     private readonly ConcurrentQueue<Message> LiveTellPopouts = new();
     // Explicit menu actions are consumed before windows draw, even if auto pop-outs are disabled.
@@ -74,34 +75,18 @@ public class MessageManager : IAsyncDisposable
     {
         Plugin = plugin;
 
-        try
-        {
-            Store = new MessageStore(plugin, DatabasePath());
-        }
-        catch(Exception ex)
-        {
-            // migration failed, so we create a new database
-            if (Plugin.Config.MigrationStatus == MigrationStatus.Failed)
-            {
-                Plugin.Log.Warning("Migration failed, attempting fresh database");
-                Store = new MessageStore(plugin, DatabasePath());
+        // Fail closed rather than opening a fresh database after a migration error.
+        Store = new MessageStore(plugin, DatabasePath());
 
-                Plugin.Config.MigrationStatus = MigrationStatus.Finished;
-                Plugin.SaveConfig();
-            }
-            else
-            {
-                // Something else went wrong, rethrow
-                Plugin.Log.Error(ex, "Failed to open database");
-                throw;
-            }
-        }
-
-        PendingMessageThread = new Thread(() => ProcessPendingMessages(PendingThreadCancellationToken.Token));
-        PendingMessageThread.Start();
+        PendingMessageThread = new Thread(() => ProcessPendingMessages(PendingThreadCancellationToken.Token))
+        {
+            IsBackground = true,
+            Name = "ChatBeacon message writer"
+        };
 
         ContentIdResolverHook = Plugin.GameInteropProvider.HookFromAddress<RaptureLogModule.Delegates.AddMsgSourceEntry>(RaptureLogModule.MemberFunctionPointers.AddMsgSourceEntry, ContentIdResolver);
         ContentIdResolverHook.Enable();
+        PendingMessageThread.Start();
 
         Plugin.ChatGui.ChatMessageUnhandled += ChatMessage;
         Plugin.Framework.Update += OnFrameworkUpdate;
@@ -115,8 +100,12 @@ public class MessageManager : IAsyncDisposable
         Plugin.Framework.Update -= OnFrameworkUpdate;
         Plugin.ChatGui.ChatMessageUnhandled -= ChatMessage;
 
-        // The game may not run another framework tick during unload.
-        DrainPendingSync();
+        // Stop accepting new callbacks before draining the last batch.
+        lock (PendingSyncLock)
+        {
+            acceptingMessages = false;
+            DrainPendingSync();
+        }
         await PendingThreadCancellationToken.CancelAsync();
         var timeout = 10_000; // 10s
         while (timeout > 0)
@@ -219,7 +208,7 @@ public class MessageManager : IAsyncDisposable
     public void FilterAllTabs(bool onLogin = false, ulong? receiverId = null)
     {
         var receiver = receiverId ?? CurrentContentId;
-        if (receiver == 0) return;
+        if (receiver == 0 || PendingThreadCancellationToken.IsCancellationRequested) return;
         DateTimeOffset? since = null;
         if (!Plugin.Config.FilterIncludePreviousSessions || (onLogin && !Plugin.Config.LoadPreviousSession))
             since = Plugin.GameStarted;
@@ -230,11 +219,14 @@ public class MessageManager : IAsyncDisposable
         // temporary list, and apply them all at once after filtering.
         var pendingTabs = SnapshotTabs().Select(tab => (tab, new List<Message>())).ToList();
         foreach (var message in messages)
-            foreach (var (_, pendingMessages) in pendingTabs.Where(ptab => ptab.Item1.Matches(message)))
-                pendingMessages.Add(message);
+        {
+            if (PendingThreadCancellationToken.IsCancellationRequested) return;
+            foreach (var (tab, pendingMessages) in pendingTabs)
+                if (tab.Matches(message)) pendingMessages.Add(message);
+        }
 
         // Do not apply old-character history after a logout or character switch.
-        if (!Plugin.ClientState.IsLoggedIn || CurrentContentId != receiver) return;
+        if (PendingThreadCancellationToken.IsCancellationRequested || !Plugin.ClientState.IsLoggedIn || CurrentContentId != receiver) return;
         // Apply the messages to the chat log in one go.
         foreach (var (tab, pendingMessages) in pendingTabs)
             tab.Messages.AddSortPrune(pendingMessages, MessageDisplayLimit);
@@ -292,7 +284,10 @@ public class MessageManager : IAsyncDisposable
         // We delay messages to be handed off to the async processing thread
         // in the next tick, otherwise we can't get the content ID from the hook
         // below.
-        lock (PendingSyncLock) PendingSync.Enqueue(pendingMessage);
+        lock (PendingSyncLock)
+        {
+            if (acceptingMessages) PendingSync.Enqueue(pendingMessage);
+        }
     }
 
     // This hook is called immediately after receiving a message with the

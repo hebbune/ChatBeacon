@@ -129,17 +129,19 @@ public static class EmoteCache
 
     public static async Task LoadData()
     {
-        if (State is not LoadingState.Unloaded)
-            return;
-
-        State = LoadingState.Loading;
+        lock (ImageGate)
+        {
+            if (stopping || State is not LoadingState.Unloaded) return;
+            State = LoadingState.Loading;
+        }
         try
         {
             // The bundled/local catalogue must remain available when the
             // optional global network request fails.
             try
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Shutdown.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
                 using var global = await ServerCore.HttpClient.GetAsync(GlobalEmotes, timeout.Token);
                 global.EnsureSuccessStatusCode();
                 var globalList = await global.Content.ReadAsStringAsync(timeout.Token);
@@ -153,7 +155,8 @@ public static class EmoteCache
             // fetched here, never the images; preserve the local catalogue on failure.
             try
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Shutdown.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
                 using var top = await ServerCore.HttpClient.GetAsync(BetterTTV + "/emotes/shared/top?limit=100", timeout.Token);
                 top.EnsureSuccessStatusCode();
                 using var data = JsonDocument.Parse(await top.Content.ReadAsStringAsync(timeout.Token));
@@ -172,7 +175,8 @@ public static class EmoteCache
             }
             catch (Exception ex) { Plugin.Log.Debug("BetterTTV top catalogue unavailable: " + ex.GetType().Name); }
 
-            var jsonString = await File.ReadAllTextAsync(Path.Combine(Plugin.Interface.AssemblyLocation.Directory!.FullName, "SharedEmoteList.json"));
+            Shutdown.Token.ThrowIfCancellationRequested();
+            var jsonString = await File.ReadAllTextAsync(Path.Combine(Plugin.Interface.AssemblyLocation.Directory!.FullName, "SharedEmoteList.json"), Shutdown.Token);
 
             foreach (var emote in JsonSerializer.Deserialize<Emote[]>(jsonString)!)
                 if (!NotWorking.Contains(emote.Code) && !MissingAssetIds.Contains(emote.Id))
@@ -435,11 +439,25 @@ public static class EmoteCache
             }
             SortedCodeArray = Cache.Keys.Order().ToArray();
             Plugin.Log.Debug($"Loaded {SortedCodeArray.Length} BetterTTV emote codes.");
-            State = LoadingState.Done;
+            lock (ImageGate)
+            {
+                if (!stopping) State = LoadingState.Done;
+            }
         }
+        catch (OperationCanceledException) when (Shutdown.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "BetterTTV cache wasn't initialized");
+            lock (ImageGate)
+            {
+                if (!stopping)
+                {
+                    Cache.Clear();
+                    CaseInsensitiveCache.Clear();
+                    SortedCodeArray = [];
+                    State = LoadingState.Unloaded;
+                }
+            }
         }
     }
 
@@ -623,8 +641,20 @@ public static class EmoteCache
                 }
                 RawData = output.ToArray();
 
-                await using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                await stream.WriteAsync(RawData.AsMemory(), Shutdown.Token);
+                // A cancelled download must not leave a truncated final cache file.
+                string tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    await File.WriteAllBytesAsync(tempPath, RawData, Shutdown.Token);
+                    Shutdown.Token.ThrowIfCancellationRequested();
+                    File.Move(tempPath, filePath, overwrite: true);
+                }
+                finally
+                {
+                    try { File.Delete(tempPath); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
             }
 
             return RawData;

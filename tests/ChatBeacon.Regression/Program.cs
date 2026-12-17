@@ -109,5 +109,13 @@ Check("source guard: bottom placement retained", config.Contains("BeaconBottomTa
 Check("source guard: selection in both logs", log.Contains("handler.TextSelection.Begin(tab.Identifier)") && popout.Contains("TextSelection.Begin(Tab.Identifier)"));
 string selection = Read("ChatTwo/Ui/Handler/MessageTextSelection.cs");
 Check("source guard: privacy selection disabled", selection.Contains("!PlayerUtil.ScreenshotMode") && selection.Contains("if (PlayerUtil.ScreenshotMode ||"));
+string store = Read("ChatTwo/MessageStore.cs");
+Check("source guard: migration preserves original", !store.Contains("File.Delete(DbPath)") && !manager.Contains("attempting fresh database"));
+Check("source guard: WAL-aware backup", store.Contains("Connection.BackupDatabase(backup)"));
+Check("source guard: independent SQLite readers", store.Contains("Mode = SqliteOpenMode.ReadOnly") && store.Contains("new MessageEnumerator(command.ExecuteReader(), command, connection)"));
+Check("source guard: no forced GC on DB dispose", !store.Contains("GC.Collect()") && !store.Contains("GC.WaitForPendingFinalizers()"));
+Check("source guard: writer shutdown closes admission", manager.Contains("acceptingMessages = false") && manager.Contains("if (acceptingMessages) PendingSync.Enqueue"));
+Check("source guard: emote catalogue admission", emote.Contains("if (stopping || State is not LoadingState.Unloaded) return;"));
+Check("source guard: atomic emote cache writes", emote.Contains("File.Move(tempPath, filePath, overwrite: true)") && emote.Contains("File.Delete(tempPath)"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
