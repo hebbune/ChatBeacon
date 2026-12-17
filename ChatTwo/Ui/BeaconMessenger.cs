@@ -57,7 +57,7 @@ internal sealed class BeaconMessenger
     {
         var day = localTime.Date == DateTime.Today ? "Today" :
             localTime.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : localTime.ToString("d");
-        var time = localTime.ToString("t", Plugin.Config.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
+        var time = localTime.ToString("t", Plugin.Config.Use24HourClock ? CultureInfo.GetCultureInfo("de-DE") : null);
         var label = includeDate ? (includeTime ? day + "  ·  " + time : day) : time;
         var startX = ImGui.GetCursorPosX();
         float avail = ImGui.GetContentRegionAvail().X;
@@ -191,7 +191,7 @@ internal sealed class BeaconMessenger
                 if (timestampBreak)
                 {
                     incomingRun = outgoingRun = default;
-                    var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.CreateSpecificCulture("de-DE") : null);
+                    var stamp = time.ToString("t", c.Use24HourClock ? CultureInfo.GetCultureInfo("de-DE") : null);
                     bool showDate = newDay || !lastTime.HasValue;
                     if (compact && c.BeaconInlineMessengerTimes)
                     {

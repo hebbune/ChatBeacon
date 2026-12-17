@@ -31,6 +31,26 @@ public class Popout : Window, IChatWindow
     private float privateAnchorOffset, privateLastScroll, privateLastMax;
     private bool privateInitialized, privateSettling;
 
+    // Cache only the scalar width, not a duplicate message string. Entries
+    // are scoped to this window and bounded to two pages of history.
+    private readonly BoundedRenderCache<Guid, (List<Chunk> Content, int FontRevision, float FontSize, float Width)> privateWidths = new(400);
+
+    private float MeasurePrivateBody(Message message)
+    {
+        int revision = Plugin.FontManager.FontRevision;
+        float fontSize = ImGui.GetFontSize();
+        var content = message.Content;
+        if (privateWidths.TryGet(message.Id, out var cached) &&
+            ReferenceEquals(cached.Content, content) && cached.FontRevision == revision && cached.FontSize == fontSize)
+            return cached.Width;
+
+        var plain = string.Concat(content.Select(chunk => chunk.StringValue()));
+        if (string.IsNullOrWhiteSpace(plain)) plain = " ";
+        float width = ImGui.CalcTextSize(plain).X;
+        privateWidths.Store(message.Id, (content, revision, fontSize, width));
+        return width;
+    }
+
     internal bool DrewInputInFrame(long frame) => lastInputFrame == frame;
     internal bool CanResumeInput(long frame) =>
         Tab.BeaconConversation && Tab.PopOut && Tab.SupportsInput && !Tab.InputDisabled &&
@@ -462,11 +482,10 @@ public class Popout : Window, IChatWindow
         float avail = ImGui.GetContentRegionAvail().X;
         if (avail < 12f) return;
         float padX = MathF.Min(9f, avail * .12f), padY = 5f;
-        var plain = string.Concat(message.Content.Select(chunk => chunk.StringValue()));
-        if (string.IsNullOrWhiteSpace(plain)) plain = " ";
+        float bodyWidth = MeasurePrivateBody(message);
         float maxWidth = MathF.Min(avail, MathF.Max(48f, avail * .82f));
         float minWidth = MathF.Min(maxWidth, 48f);
-        float width = Math.Clamp(ImGui.CalcTextSize(plain).X + padX * 2 + 6f, minWidth, maxWidth);
+        float width = Math.Clamp(bodyWidth + padX * 2 + 6f, minWidth, maxWidth);
         float offset = outgoing ? avail - width : 0f;
         var row = ImGui.GetCursorScreenPos();
         var top = row + new Vector2(offset, 0);
@@ -526,6 +545,7 @@ public class Popout : Window, IChatWindow
 
     public override void OnClose()
     {
+        privateWidths.Clear();
         Plugin.ChatLog.ForgetPopout(Tab.Identifier);
         Plugin.WindowSystem.RemoveWindow(this);
 

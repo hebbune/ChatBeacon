@@ -18,10 +18,15 @@ internal sealed class MessageTextSelection : IDisposable
     private float nearestDistance;
     private bool enabled, clicked, dragging, seen;
 
-    internal IDisposable Begin(Guid tab)
+    internal IDisposable? Begin(Guid tab)
     {
         enabled = Plugin.Config.BeaconDirectTextSelection && !PlayerUtil.ScreenshotMode;
-        if (!enabled || tabId != tab) Clear();
+        if (!enabled)
+        {
+            if (messageId.HasValue) Clear();
+            return null;
+        }
+        if (tabId != tab) Clear();
         tabId = tab;
         clicked = enabled && ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
         if (clicked) Clear();
@@ -122,7 +127,7 @@ internal sealed class MessageTextSelection : IDisposable
             if (seen && float.IsFinite(nearestDistance)) endpoint = Math.Clamp(nearest, 0, body.Length);
             if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) dragging = false;
         }
-        if (!seen) Clear();
+        if (!seen && messageId.HasValue) Clear();
         if (messageId.HasValue && anchor != endpoint && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) &&
             !ImGui.IsAnyItemActive() && ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.C, false))
         {

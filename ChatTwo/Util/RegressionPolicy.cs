@@ -32,6 +32,29 @@ internal static class RegressionPolicy
     internal static (int Start, int End) SelectionIntersection(int anchor, int endpoint, int segmentStart, int segmentEnd) =>
         (Math.Max(Math.Min(anchor, endpoint), segmentStart), Math.Min(Math.Max(anchor, endpoint), segmentEnd));
 
+    internal static bool PickerInputsMatch(bool previousRegular, bool regular, string previousFilter, string filter,
+        string[]? previousCatalogue, string[]? catalogue, HashSet<string>? previousBlocked, HashSet<string> blocked) =>
+        previousRegular == regular && string.Equals(previousFilter, filter, StringComparison.OrdinalIgnoreCase) &&
+        ReferenceEquals(previousCatalogue, catalogue) && previousBlocked != null &&
+        ReferenceEquals(previousBlocked.Comparer, blocked.Comparer) && previousBlocked.SetEquals(blocked);
+
     internal static bool CanReserveTexture(long current, long bytes, long budget) =>
         current >= 0 && current <= budget && bytes > 0 && bytes <= budget - current;
+}
+
+
+// A small frame-locality cache: a full cache discards old entries rather than
+// pinning arbitrary chat history for the lifetime of a plugin instance.
+internal sealed class BoundedRenderCache<TKey, TValue>(int capacity) where TKey : notnull
+{
+    private readonly Dictionary<TKey, TValue> entries = new();
+    internal int Count => entries.Count;
+    internal bool TryGet(TKey key, out TValue value) => entries.TryGetValue(key, out value!);
+    internal void Store(TKey key, TValue value)
+    {
+        if (capacity <= 0) return;
+        if (entries.Count >= capacity && !entries.ContainsKey(key)) entries.Clear();
+        entries[key] = value;
+    }
+    internal void Clear() => entries.Clear();
 }

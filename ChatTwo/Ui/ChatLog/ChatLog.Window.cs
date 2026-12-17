@@ -894,6 +894,8 @@ public partial class ChatLog : Window, IChatWindow
 
             var revision = (Plugin.FontManager.FontRevision, Plugin.Config.BeaconConversationWorlds, Plugin.Config.BeaconOwnWorld);
             var reset = !messageFontRevisions.TryGetValue(tab.Identifier, out var previousRevision) || previousRevision != revision;
+            if (!messageFontRevisions.ContainsKey(tab.Identifier) && messageFontRevisions.Count >= 512)
+                messageFontRevisions.Clear();
             messageFontRevisions[tab.Identifier] = revision;
             if (LastResize is { IsRunning: true, Elapsed.TotalSeconds: > 0.25 })
             {
@@ -1000,7 +1002,7 @@ public partial class ChatLog : Window, IChatWindow
                 if (tab.DisplayTimestamp)
                 {
                     var localTime = message.Date.ToLocalTime();
-                    var timestamp = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.CreateSpecificCulture("de-DE"));
+                    var timestamp = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.GetCultureInfo("de-DE"));
                     if (isTable)
                     {
                         if (!Plugin.Config.HideSameTimestamps || timestamp != lastTimestamp)

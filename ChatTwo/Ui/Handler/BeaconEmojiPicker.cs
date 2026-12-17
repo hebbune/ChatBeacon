@@ -22,6 +22,47 @@ internal sealed class BeaconEmojiPicker
     private long hoverSince;
     private string notice = "";
 
+    // Rebuild only when the effective query, category, catalogue or blocklist
+    // changes. Drop the snapshot when the popup closes; no hidden picker work.
+    private (string Shortcode, string Code)[]? cachedEntries;
+    private string cachedFilter = "";
+    private bool cachedRegular;
+    private string[]? cachedCatalogue;
+    private HashSet<string>? cachedBlocked;
+
+    private void ReleaseEntries()
+    {
+        cachedEntries = null;
+        cachedCatalogue = null;
+        cachedBlocked = null;
+        cachedFilter = "";
+    }
+
+    private (string Shortcode, string Code)[] GetEntries(bool regular, string filter)
+    {
+        var catalogue = regular ? null : EmoteCache.SortedCodeArray;
+        var blocked = Plugin.Config.BlockedEmotes;
+        if (cachedEntries != null &&
+            RegressionPolicy.PickerInputsMatch(cachedRegular, regular, cachedFilter, filter,
+                cachedCatalogue, catalogue, cachedBlocked, blocked))
+            return cachedEntries;
+
+        var entries = (regular
+            ? Priority.Where(BeaconEmoji.Regular.ContainsKey).Concat(BeaconEmoji.Regular.Keys).Distinct(StringComparer.Ordinal)
+                .Select(k => (Shortcode: k, Code: BeaconEmoji.Prefix + k))
+            : catalogue!.Where(BeaconEmoji.IsSafeCode)
+                .Select(k => (Shortcode: BeaconEmoji.BttvShortcode(k), Code: k)))
+            .Where(e => !blocked.Contains(e.Code) && !blocked.Contains(e.Shortcode) &&
+                e.Shortcode.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        cachedRegular = regular;
+        cachedFilter = filter;
+        cachedCatalogue = catalogue;
+        cachedBlocked = new HashSet<string>(blocked, blocked.Comparer);
+        cachedEntries = entries;
+        return entries;
+    }
+
     // Put the most useful hearts and reactions on page one, without changing shortcodes.
     private static readonly string[] Priority =
     [
@@ -73,7 +114,7 @@ internal sealed class BeaconEmojiPicker
         }
 
         using var popup = ImRaii.Popup("##cb-emoji-picker");
-        if (!popup.Success) { hoverCode = null; return; }
+        if (!popup.Success) { hoverCode = null; if (cachedEntries != null) ReleaseEntries(); return; }
         bool imagesEnabled = Plugin.Config.ShowEmotes;
         if (!imagesEnabled) SelectCategory(Category.GameSymbols);
         ImGui.TextColored(Plugin.Config.BeaconAccent, "Express yourself!");
@@ -98,6 +139,7 @@ internal sealed class BeaconEmojiPicker
 
         if (category == Category.GameSymbols)
         {
+            if (cachedEntries != null) ReleaseEntries();
             var symbols = GameSymbols.Where(s => s.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 (filter.Length > 0 && s.Symbol.Contains(filter, StringComparison.Ordinal))).ToArray();
             if (symbols.Length == 0) ImGui.TextDisabled("No matching symbols.");
@@ -120,15 +162,7 @@ internal sealed class BeaconEmojiPicker
         }
 
         bool regular = category == Category.Emoji;
-        var blocked = Plugin.Config.BlockedEmotes;
-        var entries = (regular
-            ? Priority.Where(BeaconEmoji.Regular.ContainsKey).Concat(BeaconEmoji.Regular.Keys).Distinct(StringComparer.Ordinal)
-                .Select(k => (Shortcode: k, Code: BeaconEmoji.Prefix + k))
-            : EmoteCache.SortedCodeArray.Where(BeaconEmoji.IsSafeCode)
-                .Select(k => (Shortcode: BeaconEmoji.BttvShortcode(k), Code: k)))
-            .Where(e => !blocked.Contains(e.Code) && !blocked.Contains(e.Shortcode) &&
-                e.Shortcode.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        var entries = GetEntries(regular, filter);
 
         if (!regular && EmoteCache.State != EmoteCache.LoadingState.Done)
             WrappedMuted("BetterTTV catalogue is loading or unavailable.");
