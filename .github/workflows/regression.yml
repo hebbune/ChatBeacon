@@ -1,0 +1,24 @@
+name: ChatBeacon regression
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and run shared C# policy regressions and source guards
+        run: dotnet run --project tests/ChatBeacon.Regression/ChatBeacon.Regression.csproj -c Release -- .
+      - name: Parse publishing scripts
+        shell: powershell
+        run: |
+          foreach ($file in @('PACKAGE-RELEASE.ps1', 'PUBLISH.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) { $errors | Format-List; throw "Invalid PowerShell: $file" }
+            Write-Host "PASS PowerShell parser: $file"
+          }

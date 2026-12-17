@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ChatTwo.Http;
+using ChatTwo.Util;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
@@ -72,7 +73,7 @@ public static class EmoteCache
         do
         {
             current = Interlocked.Read(ref reservedTextureBytes);
-            if (bytes <= 0 || bytes > TextureBudget - current) return false;
+            if (!RegressionPolicy.CanReserveTexture(current, bytes, TextureBudget)) return false;
         } while (Interlocked.CompareExchange(ref reservedTextureBytes, current + bytes, current) != current);
         return true;
     }

@@ -24,8 +24,7 @@ public class Popout : Window, IChatWindow
     private long timestampTooltipResumeAt;
     // Match the main Messenger history window: bounded draw work, not a
     // history retention limit. A message ID pins older pages across arrivals.
-    private const int PrivatePageSize = 200;
-    private const int PrivatePageStep = 100;
+    private const int PrivatePageSize = RegressionPolicy.PrivatePageSize;
     private const float PrivateEdgeTolerance = 6f;
     private Guid? privateEndId, privateAnchorId;
     private int privateEndHint;
@@ -313,7 +312,7 @@ public class Popout : Window, IChatWindow
         {
             using var messages = Tab.Messages.GetReadOnly(3);
             int count = messages.Count;
-            int first = Math.Max(0, count - Math.Clamp(Plugin.Config.MaxLinesToRender, 1, 10000));
+            int first = RegressionPolicy.HistoryFirst(count, Plugin.Config.MaxLinesToRender);
             int end = count;
             if (privateEndId is Guid pinned)
             {
@@ -332,7 +331,7 @@ public class Popout : Window, IChatWindow
                 privateEndId = end < count ? messages[end - 1].Id : null;
                 privateEndHint = end - 1;
             }
-            int startLine = Math.Max(first, end - PrivatePageSize);
+            int startLine = RegressionPolicy.PageStart(first, end);
             bool restoring = privateAnchorId.HasValue;
             bool movedToTop = privateLastScroll > PrivateEdgeTolerance && atTop;
             bool movedToBottom = privateLastScroll < privateLastMax - PrivateEdgeTolerance && atBottom;
@@ -402,8 +401,7 @@ public class Popout : Window, IChatWindow
             }
             else if (older || newer)
             {
-                int nextEnd = older ? Math.Max(first + PrivatePageSize, end - PrivatePageStep) :
-                    Math.Min(count, end + PrivatePageStep);
+                int nextEnd = RegressionPolicy.NextPageEnd(first, end, count, older);
                 privateAnchorId = messages[older ? startLine : end - 1].Id;
                 privateAnchorOffset = (older ? firstRowY : lastRowY) - scroll;
                 privateEndId = nextEnd < count ? messages[nextEnd - 1].Id : null;

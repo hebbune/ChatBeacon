@@ -58,8 +58,9 @@ public class InputHandler
             return;
         }
 
-        if (ChatInput.Contains(text, StringComparison.Ordinal)) return;
-        if (Encoding.UTF8.GetByteCount(ChatInput) + Encoding.UTF8.GetByteCount(text) >= DraftBufferSize)
+        var decision = RegressionPolicy.LocationInsertion(ChatInput, text, DraftBufferSize);
+        if (decision == DraftInsertion.Duplicate) return;
+        if (decision == DraftInsertion.Full)
         {
             Plugin.ChatGui.PrintError("ChatBeacon: Not enough room in the draft for the location link.");
             return;
@@ -390,8 +391,9 @@ public class InputHandler
             while (pendingNativeLocations.TryDequeue(out var insertion))
             {
                 var current = MemoryHelper.ReadString((nint)data.Buf, data.BufTextLen);
-                if (current.Contains(insertion, StringComparison.Ordinal)) continue;
-                if (data.BufTextLen + Encoding.UTF8.GetByteCount(insertion) >= DraftBufferSize)
+                var decision = RegressionPolicy.LocationInsertion(current, insertion, DraftBufferSize);
+                if (decision == DraftInsertion.Duplicate) continue;
+                if (decision == DraftInsertion.Full || data.BufTextLen + Encoding.UTF8.GetByteCount(insertion) >= DraftBufferSize)
                 {
                     Plugin.ChatGui.PrintError("ChatBeacon: Not enough room in the draft for the location link.");
                     continue;

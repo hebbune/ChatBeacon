@@ -1,0 +1,97 @@
+using ChatTwo.Util;
+
+int passed = 0, failed = 0;
+void Check(string name, bool ok)
+{
+    if (ok) { passed++; Console.WriteLine("PASS " + name); }
+    else { failed++; Console.Error.WriteLine("FAIL " + name); }
+}
+const int capacity = 500;
+Check("empty draft flag", RegressionPolicy.LocationInsertion("", "<flag>", capacity) == DraftInsertion.Append);
+Check("existing draft flag", RegressionPolicy.LocationInsertion("Meet here ", "<flag>", capacity) == DraftInsertion.Append);
+Check("position", RegressionPolicy.LocationInsertion("", "<pos>", capacity) == DraftInsertion.Append);
+Check("duplicate flag", RegressionPolicy.LocationInsertion("Here <flag>", "<flag>", capacity) == DraftInsertion.Duplicate);
+Check("different placeholder", RegressionPolicy.LocationInsertion("<pos>", "<flag>", capacity) == DraftInsertion.Append);
+Check("empty insertion", RegressionPolicy.LocationInsertion("hello", "", capacity) == DraftInsertion.Duplicate);
+Check("exact 499 bytes", RegressionPolicy.LocationInsertion(new string('a', 493), "<flag>", capacity) == DraftInsertion.Append);
+Check("reject 500 bytes", RegressionPolicy.LocationInsertion(new string('a', 494), "<flag>", capacity) == DraftInsertion.Full);
+Check("UTF8 multibyte capacity", RegressionPolicy.LocationInsertion(new string('界', 165), "<flag>", capacity) == DraftInsertion.Full);
+Check("UTF8 valid insertion", RegressionPolicy.LocationInsertion(new string('界', 164), "<flag>", capacity) == DraftInsertion.Append);
+Check("PM empty", RegressionPolicy.PageStart(0, 0) == 0);
+Check("PM short", RegressionPolicy.PageStart(0, 18) == 0);
+Check("PM exactly one page", RegressionPolicy.PageStart(0, 200) == 0);
+Check("PM long", RegressionPolicy.PageStart(0, 10000) == 9800);
+Check("PM configured limit", RegressionPolicy.HistoryFirst(10000, 50) == 9950);
+Check("PM older overlap", RegressionPolicy.NextPageEnd(0, 10000, 10000, true) == 9900);
+Check("PM newer overlap", RegressionPolicy.NextPageEnd(0, 9900, 10000, false) == 10000);
+Check("PM oldest bound", RegressionPolicy.NextPageEnd(0, 250, 10000, true) == 200);
+Check("PM newest bound", RegressionPolicy.NextPageEnd(0, 9990, 10000, false) == 10000);
+Check("PM configured lower bound", RegressionPolicy.PageStart(9950, 10000) == 9950);
+foreach (var count in new[] { 0, 1, 199, 200, 201, 250, 1000, 10000 })
+foreach (var limit in new[] { 1, 50, 200, 201, 10000 })
+{
+    int first = RegressionPolicy.HistoryFirst(count, limit), end = count;
+    bool ok = true;
+    while (true)
+    {
+        int start = RegressionPolicy.PageStart(first, end);
+        if (start < first || end > count || end - start > 200 || start > end) { ok = false; break; }
+        if (start == first) break;
+        int next = RegressionPolicy.NextPageEnd(first, end, count, true);
+        if (next >= end || next <= start) { ok = false; break; }
+        end = next;
+    }
+    while (ok && end < count)
+    {
+        int next = RegressionPolicy.NextPageEnd(first, end, count, false);
+        if (next <= end || RegressionPolicy.PageStart(first, next) > end) { ok = false; break; }
+        end = next;
+    }
+    Check($"PM round trip count={count} limit={limit}", ok && end == count);
+}
+const long budget = 128L * 1024 * 1024;
+Check("texture exact budget", RegressionPolicy.CanReserveTexture(0, budget, budget));
+Check("texture reject over budget", !RegressionPolicy.CanReserveTexture(0, budget + 1, budget));
+Check("texture reject when full", !RegressionPolicy.CanReserveTexture(budget, 1, budget));
+Check("texture reject zero", !RegressionPolicy.CanReserveTexture(0, 0, budget));
+Check("texture reject negative", !RegressionPolicy.CanReserveTexture(0, -1, budget));
+Check("texture no overflow", !RegressionPolicy.CanReserveTexture(1, long.MaxValue, budget));
+Check("texture released capacity", RegressionPolicy.CanReserveTexture(budget - 4096, 4096, budget));
+
+string root = args.Length == 1 ? args[0] : Directory.GetCurrentDirectory();
+string Read(string path) => File.ReadAllText(Path.Combine(root, path));
+string log = Read("ChatTwo/Ui/ChatLog/ChatLog.Window.cs");
+string manager = Read("ChatTwo/MessageManager.cs");
+string settings = Read("ChatTwo/Ui/Settings.cs");
+string payload = Read("ChatTwo/Ui/Handler/PayloadHandler.cs");
+string input = Read("ChatTwo/Ui/Handler/InputHandler.cs");
+string native = Read("ChatTwo/GameFunctions/Chat.cs");
+string popout = Read("ChatTwo/Ui/Popout.cs");
+string emote = Read("ChatTwo/EmoteCache.cs");
+string package = Read("PACKAGE-RELEASE.ps1");
+string Slice(string s, string start, string end)
+{
+    int i = s.IndexOf(start, StringComparison.Ordinal);
+    int j = i < 0 ? -1 : s.IndexOf(end, i + start.Length, StringComparison.Ordinal);
+    return i < 0 || j < 0 ? "" : s[i..j];
+}
+string apply = Slice(log, "private void ApplyTabWindowChoice()", "internal void AddPopOutsToDraw()");
+Check("source guard: manual popout settings", apply.Length > 0 && !apply.Contains("SettingsWindow.IsOpen") && apply.Contains("SyncLiveTabWindow"));
+string manual = Slice(manager, "private void DrainManualTell()", "internal void DrainTellPopouts()");
+Check("source guard: manual Tell settings", manual.Length > 0 && !manual.Contains("SettingsWindow.IsOpen") && manual.Contains("SyncLiveTabWindow"));
+Check("source guard: archived Tell settings", !manager.Contains("Close settings before opening a conversation"));
+Check("source guard: settings editor sync", settings.Contains("editable.PopOut = live.PopOut") && settings.Contains("if (created) Mutable.Tabs.Add(live.Clone())"));
+Check("source guard: popup entry", payload.Contains("ImGui.Selectable(\"Open tell conversation\")") && !payload.Contains("!InputHandler.Plugin.SettingsWindow.IsOpen && !Sheets.IsInForay()"));
+Check("source guard: location direct chat", native.Contains("string.IsNullOrEmpty(addIfNotPresent) && Plugin.Functions.KeybindManager.DirectChat"));
+Check("source guard: active input insertion", input.Contains("CallbackAlways && pendingNativeLocations.Count != 0") && input.Contains("data.InsertChars(data.BufTextLen, insertion)"));
+Check("source guard: no auto send on location", log.Contains("InputHandler.InsertNativeLocation(nativeText)"));
+Check("source guard: idle worker", manager.Contains("WaitHandle.WaitAny(wakeHandles)") && !manager.Contains("Thread.Sleep(1)"));
+Check("source guard: wake incoming messages", manager.Contains("if (queued) PendingWake.Set()"));
+Check("source guard: PM policy connected", popout.Contains("RegressionPolicy.PageStart(first, end)") && popout.Contains("i < end; i++"));
+Check("source guard: texture budget connected", emote.Contains("RegressionPolicy.CanReserveTexture(current, bytes, TextureBudget)") && emote.Contains("128L * 1024 * 1024"));
+Check("source guard: bounded emote concurrency", emote.Contains("SemaphoreSlim DecodeSlots = new(2, 2)"));
+Check("source guard: encoded memory cleared", emote.Contains("RawData = [];"));
+Check("source guard: nested ZIP excluded", package.Contains("ChatBeacon/latest.zip") && package.Contains("Remove-Item -LiteralPath $nestedZip"));
+Check("source guard: native dependencies preserved", package.Contains("libSkiaSharp.dll") && package.Contains("e_sqlite3.dll"));
+Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
+return failed == 0 ? 0 : 1;
