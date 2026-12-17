@@ -1092,7 +1092,7 @@ public partial class ChatLog : Window, IChatWindow
 
     private bool DrawTabBar(bool drawHistory = true)
     {
-        using var tabBar = ImRaii.TabBar("##chat2-tabs");
+        using var tabBar = ImRaii.TabBar(drawHistory ? "##chat2-tabs" : "##chat2-tabs-bottom");
         if (!tabBar.Success)
             return false;
 
