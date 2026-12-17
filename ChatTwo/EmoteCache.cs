@@ -570,8 +570,8 @@ public static class EmoteCache
         protected void DenyBudget()
         {
             RetryAfter = Environment.TickCount64 + 15000;
-            Failed = true;
             BudgetDenied = true;
+            Failed = true;
         }
 
         protected void CheckAlive()
@@ -597,12 +597,25 @@ public static class EmoteCache
             catch (OperationCanceledException) { return []; }
         }
 
-        public virtual void Draw(Vector2 size)
+        // Chat rows register exactly one layout item of the same size
+        // whether a texture is ready or not. Animation changes pixels only.
+        protected static void SubmitTexture(IDalamudTextureWrap? texture, Vector2 size, bool stableSlot)
+        {
+            if (!stableSlot)
+            {
+                if (texture != null) ImGui.Image(texture.Handle, size);
+                return;
+            }
+            ImGui.Dummy(size);
+            if (texture != null && ImGui.IsItemVisible())
+                ImGui.GetWindowDrawList().AddImage(texture.Handle, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
+
+        public virtual void Draw(Vector2 size, bool stableSlot = false)
         {
             lock (Lifetime)
             {
-                if (Disposed || !IsLoaded || Texture == null) return;
-                ImGui.Image(Texture.Handle, size);
+                SubmitTexture(!Disposed && IsLoaded ? Texture : null, size, stableSlot);
             }
         }
 
@@ -774,35 +787,39 @@ public static class EmoteCache
         private List<(IDalamudTextureWrap Texture, float Delay)> Frames = [];
         private float FrameTimer;
         private int CurrentFrame;
-        private ulong GlobalFrameCount;
+        private ulong GlobalFrameCount = ulong.MaxValue;
+        private int DisplayFrame;
 
-        public override void Draw(Vector2 size)
+        public override void Draw(Vector2 size, bool stableSlot = false)
         {
             lock (Lifetime)
             {
-            if (Disposed || !IsLoaded || Frames.Count == 0)
-                return;
+                if (Disposed || !IsLoaded || Frames.Count == 0)
+                {
+                    SubmitTexture(null, size, stableSlot);
+                    return;
+                }
 
-            if (CurrentFrame >= Frames.Count)
-            {
-                CurrentFrame = 0;
-                FrameTimer = -1f;
-            }
+                ulong frameCount = Plugin.Interface.UiBuilder.FrameCount;
+                if (GlobalFrameCount != frameCount)
+                {
+                    GlobalFrameCount = frameCount;
+                    if (CurrentFrame >= Frames.Count)
+                    {
+                        CurrentFrame = 0;
+                        FrameTimer = -1f;
+                    }
+                    // All instances of an emote in this UI frame use the
+                    // same texture, even across the main chat and PMs.
+                    DisplayFrame = CurrentFrame;
+                    if (FrameTimer <= 0f)
+                        FrameTimer = Frames[DisplayFrame].Delay;
+                    FrameTimer -= ImGui.GetIO().DeltaTime;
+                    if (FrameTimer <= 0f)
+                        CurrentFrame++;
+                }
 
-            var frame = Frames[CurrentFrame];
-            if (FrameTimer <= 0.0f)
-                FrameTimer = frame.Delay;
-
-            ImGui.Image(frame.Texture.Handle, size);
-
-            if (GlobalFrameCount == Plugin.Interface.UiBuilder.FrameCount)
-                return;
-
-            GlobalFrameCount = Plugin.Interface.UiBuilder.FrameCount;
-
-            FrameTimer -= ImGui.GetIO().DeltaTime;
-            if (FrameTimer <= 0f)
-                CurrentFrame++;
+                SubmitTexture(Frames[DisplayFrame].Texture, size, stableSlot);
             }
         }
 

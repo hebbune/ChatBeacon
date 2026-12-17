@@ -7,6 +7,8 @@ description: |-
   Disable Chat 2 before loading this fork.
 repo_url: https://github.com/hebbune/ChatBeacon
 changelog: |-
+  - Stabilize animated emote layout with a fixed-size chat item for loaded and pending textures. Keep repeated instances on the same animation frame.
+  - Keep the original v0.2.39 context menu, viewport and sidebar improvements.
   - Open message context menus only on right-click, including player and item context menus.
   - Keep left-click navigation for map, quest, URL and supported game/plugin links.
   - Prevent ordinary left-click and drag-selection from opening the copy popup or playing its sound.

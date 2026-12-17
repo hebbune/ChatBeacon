@@ -499,5 +499,14 @@ Check("popup probe stops interaction sampling on close", Near(popupProbe.PeakCon
 RecordProbe(true, 501, 6);
 popupProbe.EndDraw(Clock(500), Clock(508));
 Check("popup probe resets on new opening", popupProbe.OpenCount == 2 && popupProbe.SubmenuDraws == 0 && !popupProbe.SubmenuSeparateViewport && popupProbe.FollowingSamples == 0 && !popupProbe.HasNextFrame && Near(popupProbe.PeakContextIntervalMs, 0));
+string gifChunks = Read("ChatTwo/Ui/Handler/ChunkHandler.cs");
+string gifPreview = Read("ChatTwo/Ui/InputPreview.cs");
+string stableSlot = Slice(emote, "protected static void SubmitTexture(", "public virtual void Draw(");
+string gifDraw = Slice(emote, "public sealed class ImGuiGif", "public override void InnerDispose()");
+Check("source guard: stable emote item registered before drawing pixels", stableSlot.Contains("ImGui.Dummy(size);") && stableSlot.Contains("AddImage(texture.Handle, ImGui.GetItemRectMin(), ImGui.GetItemRectMax())"));
+Check("source guard: fixed chat emote slot for static and animated images", gifChunks.Contains("image.Draw(emoteSize, stableSlot: true)") && gifPreview.Contains("image.Draw(emoteSize, stableSlot: true)"));
+Check("source guard: temporary budget denial preserves slot", gifChunks.Contains("!image.Failed || image.BudgetDenied") && gifPreview.Contains("!image.Failed || image.BudgetDenied"));
+Check("source guard: gif slot still registered if texture unavailable", gifDraw.Contains("SubmitTexture(null, size, stableSlot);") && gifDraw.Contains("SubmitTexture(Frames[DisplayFrame].Texture, size, stableSlot)"));
+Check("source guard: repeated gif instances use same frame", gifDraw.Contains("if (GlobalFrameCount != frameCount)") && gifDraw.Contains("DisplayFrame = CurrentFrame;") && gifDraw.Contains("Frames[DisplayFrame].Texture"));
 Console.WriteLine($"Regression summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

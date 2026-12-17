@@ -88,12 +88,9 @@ public class ChunkHandler
 
             // We only draw a dummy if it is still loading, in the case it failed we draw the actual name
             var image = EmoteCache.GetEmote(emotePayload.Code);
-            if (image is { Failed: false })
+            if (image != null && (!image.Failed || image.BudgetDenied))
             {
-                if (image.IsLoaded)
-                    image.Draw(emoteSize);
-                else
-                    ImGui.Dummy(emoteSize);
+                image.Draw(emoteSize, stableSlot: true);
 
                 if (handler != null && ImGui.IsItemClicked(ImGuiMouseButton.Right))
                     handler.Click(chunk, null, ImGuiMouseButton.Right);

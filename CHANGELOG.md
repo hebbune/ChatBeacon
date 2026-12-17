@@ -1,5 +1,8 @@
 # ChatBeacon changelog
 
+## 0.2.40 — Animated emote layout hotfix (testing)
+- Reserve an identical chat item for an emote whether its texture is loaded, loading or temporarily denied by the texture budget. Draw image pixels directly in that slot and use one GIF frame per UI frame across repeated instances. Permanent failures still fall back to text. Pending in-game reproduction and verification.
+
 ## 0.2.39 — Context menus, viewport performance and sidebar options
 - Add independent, default-off visibility toggles for Search chat and Find conversations in the left sidebar. Hidden buttons take no space; commands remain available.
 - Retain the original context menu with all actions directly available. Queue popup opening after message rendering and omit native right-click sound. Pin root and nested context menus to their owning viewport; user testing confirmed smooth opening and interaction. Keep local popup phase and frame interval diagnostics.
