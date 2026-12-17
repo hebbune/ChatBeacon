@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.38.0",
+        "AssemblyVersion":  "0.2.39.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -14,14 +14,14 @@
                      "UI",
                      "Chat"
                  ],
-        "Changelog":  "- Public beta: back up settings and history before updating. Direct text selection is experimental.\n- Add optional persistent unread pulses, left/top/bottom tab placement and direct single-message drag selection with Ctrl+C.\n- Improve native map flag and position insertion while preserving active drafts.\n- Reduce repeated emoji catalogue filtering and private message width calculations; retain bounded history rendering and emote memory budgets.\n- Harden background message processing, web-client queues, plugin shutdown and character-session delivery.\n- Make database migrations transactional, retain migration backups, isolate SQLite readers and serialize writers; preserve live delivery if history storage fails.\n- Unify main and private history paging and conversation creation. Expand automated regression coverage to 313 checks.",
+        "Changelog":  "- Open message context menus only on right-click, including player and item context menus.\n- Keep left-click navigation for map, quest, URL and supported game/plugin links.\n- Prevent ordinary left-click and drag-selection from opening the copy popup or playing its sound.\n- Defer rich link tooltips by 150 ms, reuse parsed tooltip text and isolate bounded hover highlighting to each window.\n- Default to lightweight link hover overlays without native tooltip calls, rich parsing or tooltip windows; detailed and off modes remain available.\n- Polish lightweight previews with theme accents, link-aligned placement, viewport edge handling and cached text measurements.\n- Keep the original context menu and all actions. Pin its popups and submenus to the parent viewport to reduce platform-window hitches; add local timing diagnostics.\n- Pin emoji, channel and autocomplete popups and shared tooltips to their owning viewport; independent PM windows stay movable.\n- Apply the position lock immediately and coalesce configuration saves, including a normal-unload flush.\n- Search chat and Find conversations are hidden by default; independently enable either sidebar button in Chat layout. Both commands remain available.\n- Preserve the v0.2.38 customization and stability improvements.",
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.38.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.38.0/ChatBeacon.zip",
-        "LastUpdate":  "1797477154"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.39.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.39.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.39.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.39.0/ChatBeacon.zip",
+        "LastUpdate":  "1797521595"
     }
 ]
