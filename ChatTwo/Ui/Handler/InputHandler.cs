@@ -35,6 +35,40 @@ public class InputHandler
 
     public string ChatInput = string.Empty;
 
+    // An active ImGui input owns its edit buffer; writing ChatInput directly
+    // can be overwritten on the next callback. Consume native map insertions
+    // once inside that buffer, while keeping inactive-draft insertion immediate.
+    private readonly Queue<string> pendingNativeLocations = new();
+
+    internal void ClearNativeLocationInsertions() => pendingNativeLocations.Clear();
+
+    internal void InsertNativeLocation(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        if (InputFocused || pendingNativeLocations.Count != 0)
+        {
+            if (pendingNativeLocations.Contains(text)) return;
+            if (pendingNativeLocations.Count >= 8)
+            {
+                Plugin.ChatGui.PrintError("ChatBeacon: Too many pending location insertions.");
+                return;
+            }
+            pendingNativeLocations.Enqueue(text);
+            Activate = true;
+            return;
+        }
+
+        if (ChatInput.Contains(text, StringComparison.Ordinal)) return;
+        if (Encoding.UTF8.GetByteCount(ChatInput) + Encoding.UTF8.GetByteCount(text) >= DraftBufferSize)
+        {
+            Plugin.ChatGui.PrintError("ChatBeacon: Not enough room in the draft for the location link.");
+            return;
+        }
+        ChatInput += text;
+        ActivatePos = Encoding.UTF8.GetByteCount(ChatInput);
+        Activate = true;
+    }
+
     public bool FocusedPreview;
     public bool Activate;
     public bool InputFocused;
@@ -349,6 +383,24 @@ public class InputHandler
         {
             data.CursorPos = Plugin.InputPreview.SelectedCursorPos;
             Plugin.InputPreview.SelectedCursorPos = -1;
+        }
+
+        if (data.EventFlag == ImGuiInputTextFlags.CallbackAlways && pendingNativeLocations.Count != 0)
+        {
+            while (pendingNativeLocations.TryDequeue(out var insertion))
+            {
+                var current = MemoryHelper.ReadString((nint)data.Buf, data.BufTextLen);
+                if (current.Contains(insertion, StringComparison.Ordinal)) continue;
+                if (data.BufTextLen + Encoding.UTF8.GetByteCount(insertion) >= DraftBufferSize)
+                {
+                    Plugin.ChatGui.PrintError("ChatBeacon: Not enough room in the draft for the location link.");
+                    continue;
+                }
+                data.InsertChars(data.BufTextLen, insertion);
+                data.CursorPos = data.BufTextLen;
+                data.SelectionStart = data.SelectionEnd = data.CursorPos;
+                ActivatePos = data.CursorPos;
+            }
         }
 
         CursorPos = data.CursorPos;

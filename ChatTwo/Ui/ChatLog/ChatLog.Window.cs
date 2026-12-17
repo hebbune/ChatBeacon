@@ -139,6 +139,7 @@ public partial class ChatLog : Window, IChatWindow
     private void Logout(int _, int __)
     {
         PreferMainInput();
+        InputHandler.ClearNativeLocationInsertions();
         Plugin.MessageManager.ClearAllTabs();
     }
 
@@ -167,13 +168,24 @@ public partial class ChatLog : Window, IChatWindow
             return;
         }
 
-        if (args.AddIfNotPresent != null && !InputHandler.ChatInput.Contains(args.AddIfNotPresent))
+        if (args.AddIfNotPresent is { } nativeText)
         {
-            // Replace the full chat input if it's a command
-            if (args.AddIfNotPresent.StartsWith('/'))
-                InputHandler.ChatInput = args.AddIfNotPresent;
-            else
-                InputHandler.ChatInput += args.AddIfNotPresent;
+            if (!nativeText.StartsWith('/') &&
+                (nativeText.Contains("<flag>", StringComparison.OrdinalIgnoreCase) ||
+                 nativeText.Contains("<pos>", StringComparison.OrdinalIgnoreCase)))
+            {
+                // Native map insertion belongs to the main draft; do not send
+                // it automatically or redirect it to a remembered private window.
+                InputHandler.InsertNativeLocation(nativeText);
+            }
+            else if (!InputHandler.ChatInput.Contains(nativeText))
+            {
+                // Preserve the original behavior for other native activations.
+                if (nativeText.StartsWith('/'))
+                    InputHandler.ChatInput = nativeText;
+                else
+                    InputHandler.ChatInput += nativeText;
+            }
         }
 
         if (args.Input != null)

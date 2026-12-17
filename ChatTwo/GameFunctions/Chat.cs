@@ -183,7 +183,19 @@ public sealed unsafe class Chat : IDisposable
         if (Plugin.InKeyboundBrawler)
             return ChatLogRefreshHook!.Original(log, eventId, value);
 
-        if (Plugin.Functions.KeybindManager.DirectChat && LastTypedCharacter != null)
+        string? addIfNotPresent = null;
+
+        var str = value + 2;
+        if (str != null && ((int) str->Type & 0xF) == (int) ValueType.String && str->String.HasValue)
+        {
+            var add = str->String.ToString();
+            if (add.Length > 0)
+                addIfNotPresent = add;
+        }
+
+        // A native insertion (map flag, position, item link, etc.) already
+        // carries its own text. Do not replay an unrelated LastTypedCharacter.
+        if (string.IsNullOrEmpty(addIfNotPresent) && Plugin.Functions.KeybindManager.DirectChat && LastTypedCharacter != null)
         {
             // FIXME: this whole system sucks
             // FIXME v2: I hate everything about this, but it works
@@ -211,21 +223,11 @@ public sealed unsafe class Chat : IDisposable
             });
         }
 
-        string? addIfNotPresent = null;
-
-        var str = value + 2;
-        if (str != null && ((int) str->Type & 0xF) == (int) ValueType.String && str->String.HasValue)
-        {
-            var add = str->String.ToString();
-            if (add.Length > 0)
-                addIfNotPresent = add;
-        }
-
         try
         {
             // We already called this function once, so we skip the duplicated call
             // Also return the original value here so that vanilla chat receives all information
-            if (Plugin.ChatLog.TellSpecial)
+            if (Plugin.ChatLog.TellSpecial && Sheets.IsInForay())
             {
                 Plugin.Log.Information("Return early to prevent duplicated call...");
                 return ChatLogRefreshHook!.Original(log, eventId, value);
