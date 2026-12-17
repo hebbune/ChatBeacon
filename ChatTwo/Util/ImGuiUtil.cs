@@ -37,6 +37,7 @@ public static class ImGuiUtil
         // Noninteractive chunks (including tooltip contents) must not mutate
         // message interaction state or replace the hovered chat item.
         if (handler == null) return false;
+        if (handler.IsQuickContextUnderMouse()) return false;
         var payload = chunk.Link;
         bool hovered = payload != null && ImGui.IsItemHovered();
         if (hovered)

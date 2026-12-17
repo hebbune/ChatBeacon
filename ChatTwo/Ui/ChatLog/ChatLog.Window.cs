@@ -841,7 +841,8 @@ public partial class ChatLog : Window, IChatWindow
         if (!child.Success)
             return;
 
-        using var selection = handler.TextSelection.Begin(tab.Identifier);
+        handler.BeginContextFrame(tab.Identifier);
+        using var selection = handler.TextSelection.Begin(tab.Identifier, handler.QuickContextActive);
         if (Plugin.MessageManager.EnsureConversationHistory(tab) is { } historyStatus)
             ImGui.TextDisabled(historyStatus);
         using var messageFont = Plugin.FontManager.PushMessageFont(tab.BeaconConversation);
