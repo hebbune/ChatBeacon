@@ -64,6 +64,8 @@ public class Configuration : IPluginConfiguration
     public bool ShowHideButton = true;
     public bool BeaconShowMessageLength = true;
     public bool NativeItemTooltips = true;
+    // 0 = lightweight overlay, 1 = detailed/native, 2 = disabled.
+    public int BeaconLinkPreviewMode;
     public bool PrettierTimestamps = true;
     public bool MoreCompactPretty;
     public bool HideSameTimestamps;
@@ -347,6 +349,7 @@ public class Configuration : IPluginConfiguration
         ShowHideButton = other.ShowHideButton;
         BeaconShowMessageLength = other.BeaconShowMessageLength;
         NativeItemTooltips = other.NativeItemTooltips;
+        BeaconLinkPreviewMode = RegressionPolicy.NormalizeLinkPreviewMode(other.BeaconLinkPreviewMode);
         PrettierTimestamps = other.PrettierTimestamps;
         MoreCompactPretty = other.MoreCompactPretty;
         HideSameTimestamps = other.HideSameTimestamps;

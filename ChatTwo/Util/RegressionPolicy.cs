@@ -8,6 +8,15 @@ namespace ChatTwo.Util;
 internal enum DraftInsertion { Append, Duplicate, Full }
 internal static class RegressionPolicy
 {
+    internal static int NormalizeLinkPreviewMode(int mode) => mode is >= 0 and <= 2 ? mode : 0;
+
+    internal static string PreviewLabel(string? value, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        // URI hosts are ASCII (IdnHost), and a bounded label prevents huge overlays.
+        return value.Length <= 64 ? value : value[..61] + "...";
+    }
+
     internal const int PrivatePageSize = 200;
     internal const int PrivatePageStep = 100;
 
@@ -147,6 +156,13 @@ internal sealed class HoverDwell<T>(long delayMs) where T : class
     private T? target;
     private ulong lastFrame, consumedFrame = ulong.MaxValue;
     private long since;
+    internal void Reset()
+    {
+        target = null;
+        consumedFrame = ulong.MaxValue;
+        lastFrame = 0;
+        since = 0;
+    }
     internal void Observe(T value, ulong frame, long now)
     {
         if (!ReferenceEquals(target, value) || frame < lastFrame || frame - lastFrame > 1 || now < since)

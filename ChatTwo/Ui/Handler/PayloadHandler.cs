@@ -41,6 +41,13 @@ public sealed class PayloadHandler
     private readonly HoverDwell<Payload> hover = new(150);
     private Payload? cachedHover;
     private List<Chunk>? hoverName, hoverDescription;
+    private string? lightweightPreviewText;
+    private int lastPreviewMode = -1;
+    private long nextHoverSlowLogAt;
+    private const uint PreviewBackground = 0xF5231B15;
+    private const uint PreviewBorder = 0xFF6A7784;
+    private const uint PreviewText = 0xFFF4F4F4;
+    private const uint PreviewWarning = 0xFF65B9FF;
 
     // Window-local, frame-local geometry; never carry old rectangles into a
     // different draw list. Bound the number of earlier fragments we retain.
@@ -92,14 +99,38 @@ public sealed class PayloadHandler
     {
         DrawPopups();
 
+        int previewMode = RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode);
+        if (previewMode != lastPreviewMode)
+        {
+            hover.Reset();
+            lastPreviewMode = previewMode;
+        }
         var candidate = hover.Take(Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
-        if (Popup != null) candidate = null;
+        if (Popup != null || previewMode == 2) candidate = null;
         if (!ReferenceEquals(cachedHover, candidate))
         {
             cachedHover = candidate;
             hoverName = hoverDescription = null;
+            lightweightPreviewText = null;
         }
-        if (candidate != null) DrawHover(candidate);
+        // Only detailed item previews may operate the game's ItemDetail addon.
+        // Close an existing native preview before drawing a different mode.
+        if (HandleTooltips && (previewMode != 1 || !Plugin.Config.NativeItemTooltips ||
+            candidate is not ItemPayload))
+            CloseNativePreview();
+        if (candidate != null)
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (previewMode == 0) DrawLightweightHover(candidate);
+            else DrawHover(candidate);
+            double elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            long now = Environment.TickCount64;
+            if (elapsed >= 3 && now >= nextHoverSlowLogAt)
+            {
+                nextHoverSlowLogAt = now + 5000;
+                Plugin.Log.Warning($"ChatBeacon link preview took {elapsed:F2} ms (mode={previewMode}, kind={candidate.GetType().Name}).");
+            }
+        }
         // Release row references at the end of this draw, even while idle.
         highlightLink = null;
         highlightMessage = null;
@@ -107,12 +138,16 @@ public sealed class PayloadHandler
         highlightBounds.Clear();
 
         if (HandleTooltips && ++HoverCounter - LastHoverCounter > 1)
-        {
-            GameFunctions.GameFunctions.CloseItemTooltip();
-            HoveredItem = 0;
-            HoverCounter = LastHoverCounter = 0;
-            HandleTooltips = false;
-        }
+            CloseNativePreview();
+    }
+
+    private void CloseNativePreview()
+    {
+        if (!HandleTooltips) return;
+        HandleTooltips = false;
+        HoveredItem = 0;
+        HoverCounter = LastHoverCounter = 0;
+        GameFunctions.GameFunctions.CloseItemTooltip();
     }
 
     private void DrawPopups()
@@ -292,8 +327,43 @@ public sealed class PayloadHandler
 
     public void Hover(Payload payload)
     {
-        if (payload is StatusPayload or ItemPayload or UriPayload)
+        if (RegressionPolicy.NormalizeLinkPreviewMode(Plugin.Config.BeaconLinkPreviewMode) != 2 &&
+            payload is (StatusPayload or ItemPayload or UriPayload))
             hover.Observe(payload, Plugin.Interface.UiBuilder.FrameCount, Environment.TickCount64);
+    }
+
+    // A simple overlay uses the current font and draw list. It never opens
+    // an ImGui tooltip window, requests a texture, or invokes native UI.
+    private void DrawLightweightHover(Payload payload)
+    {
+        lightweightPreviewText ??= payload switch
+        {
+            UriPayload uri => RegressionPolicy.PreviewLabel(uri.Uri.IdnHost, "External link"),
+            ItemPayload => "Item link",
+            StatusPayload => "Status link",
+            _ => "Link"
+        };
+        const string warning = "External link - open only if trusted.";
+        const string detail = "Right-click for details.";
+        string hint = payload is UriPayload ? warning : detail;
+        float pad = 8f;
+        var labelSize = ImGui.CalcTextSize(lightweightPreviewText);
+        var hintSize = ImGui.CalcTextSize(hint);
+        var size = new Vector2(MathF.Max(labelSize.X, hintSize.X) + pad * 2f,
+            labelSize.Y + hintSize.Y + pad * 2f + 3f);
+        var viewport = ImGui.GetWindowViewport();
+        var position = ImGui.GetMousePos() + new Vector2(14f, 18f);
+        position.X = Math.Clamp(position.X, viewport.Pos.X, MathF.Max(viewport.Pos.X, viewport.Pos.X + viewport.Size.X - size.X));
+        if (position.Y + size.Y > viewport.Pos.Y + viewport.Size.Y)
+            position.Y = ImGui.GetMousePos().Y - size.Y - 8f;
+        position.Y = Math.Clamp(position.Y, viewport.Pos.Y, MathF.Max(viewport.Pos.Y, viewport.Pos.Y + viewport.Size.Y - size.Y));
+        var draw = ImGui.GetForegroundDrawList();
+        draw.AddRectFilled(position, position + size, PreviewBackground, 5f);
+        draw.AddRect(position, position + size, PreviewBorder, 5f);
+        var labelPos = position + new Vector2(pad, pad);
+        draw.AddText(labelPos, PreviewText, lightweightPreviewText);
+        draw.AddText(labelPos + new Vector2(0f, labelSize.Y + 3f),
+            payload is UriPayload ? PreviewWarning : PreviewText, hint);
     }
 
     private void DrawHover(Payload payload)
@@ -429,7 +499,9 @@ public sealed class PayloadHandler
     private void HoverUri(UriPayload uri)
     {
         ImGui.TextUnformatted(string.Format(Language.Context_URLDomain, uri.Uri.Authority));
-        ImGuiUtil.WarningText(Language.Context_URLWarning);
+        // Avoid rebuilding/looking up Dalamud style metadata on every hover frame.
+        using (ImRaii.PushColor(ImGuiCol.Text, new Vector4(1f, .72f, .38f, 1f)))
+            ImGui.TextUnformatted(Language.Context_URLWarning);
     }
 
     private static bool CanActivateLink(Payload? payload) =>
