@@ -28,6 +28,7 @@ public sealed class PayloadHandler
     private readonly string PopupId = "chat2-context-popup";
 
     private InputHandler InputHandler { get; }
+    internal readonly MessageTextSelection TextSelection = new();
     private (Chunk, Payload?)? Popup { get; set; }
 
     public bool HandleTooltips;
