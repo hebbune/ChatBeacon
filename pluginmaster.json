@@ -3,7 +3,7 @@
         "Author":  "Infi, Anna; ChatBeacon contributors",
         "Name":  "ChatBeacon",
         "InternalName":  "ChatBeacon",
-        "AssemblyVersion":  "0.2.40.0",
+        "AssemblyVersion":  "0.2.41.0",
         "Description":  "An unofficial fork of Chat 2 (1.41.2) with a social sidebar, sender tags, mention alerts, automatic tell windows, and custom themes.\nOriginal chat engine, links, emotes, tabs and history retained. Custom themes, separate private conversations and configurable notification sounds. No FriendBeacon dependency.\nDisable Chat 2 before loading this fork.",
         "Punchline":  "Professional yapper equipment.",
         "RepoUrl":  "https://github.com/hebbune/ChatBeacon",
@@ -18,10 +18,10 @@
         "IsHide":  false,
         "IsTestingExclusive":  false,
         "AcceptsFeedback":  false,
-        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.40.0/ChatTwo/images/icon.png",
-        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.40.0/ChatBeacon.zip",
-        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.40.0/ChatBeacon.zip",
-        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.40.0/ChatBeacon.zip",
-        "LastUpdate":  "1797531282"
+        "IconUrl":  "https://raw.githubusercontent.com/hebbune/ChatBeacon/v0.2.41.0/ChatTwo/images/icon.png",
+        "DownloadLinkInstall":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.41.0/ChatBeacon.zip",
+        "DownloadLinkUpdate":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.41.0/ChatBeacon.zip",
+        "DownloadLinkTesting":  "https://github.com/hebbune/ChatBeacon/releases/download/v0.2.41.0/ChatBeacon.zip",
+        "LastUpdate":  "1798053348"
     }
 ]
