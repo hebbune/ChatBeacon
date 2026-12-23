@@ -557,6 +557,11 @@ internal sealed class BeaconMessenger
             var end = new Vector2(top.X + width, bottom);
             draw.AddRectFilled(top, end,
                 ColourUtil.Vector4ToAbgr(BubbleColor(Plugin.Config, outgoing, BubbleHovered(top, end))), rounding);
+            if (plugin.Social.HighlightMention(message))
+            {
+                draw.AddRectFilled(top, end, ColourUtil.Vector4ToAbgr(BeaconSocial.MentionTint(Plugin.Config)), rounding);
+                BeaconSocial.DrawMentionAccent(draw, top + new Vector2(1f, 2f), end - new Vector2(1f, 2f), Plugin.Config);
+            }
         }
         finally { draw.ChannelsMerge(); }
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Right) && ImGui.IsWindowHovered() &&

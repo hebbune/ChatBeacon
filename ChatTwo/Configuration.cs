@@ -115,6 +115,9 @@ public class Configuration : IPluginConfiguration
 
     public System.Numerics.Vector4 BeaconAccent = new(1f,.63f,.25f,1f);
     public System.Numerics.Vector4 BeaconFriendColor = new(1f,.63f,.25f,1f);
+    public bool BeaconMentionHighlight = true;
+    public float BeaconMentionHighlightOpacity = .14f;
+    public bool BeaconMentionAccentBar = true;
     public System.Numerics.Vector4 BeaconMentionColor = new(1f,.80f,.48f,1f);
     public System.Numerics.Vector4 BeaconBackground = new(.075f,.085f,.105f,1f);
     public System.Numerics.Vector4 BeaconTabColor = new(.32f,.20f,.09f,1f);
@@ -290,6 +293,9 @@ public class Configuration : IPluginConfiguration
         BeaconAccent = other.BeaconAccent;
         BeaconFriendColor = other.BeaconFriendColor;
         BeaconMentionColor = other.BeaconMentionColor;
+        BeaconMentionHighlight = other.BeaconMentionHighlight;
+        BeaconMentionHighlightOpacity = other.BeaconMentionHighlightOpacity;
+        BeaconMentionAccentBar = other.BeaconMentionAccentBar;
         BeaconBackground = other.BeaconBackground;
         BeaconTabColor = other.BeaconTabColor;
         BeaconControlColor = other.BeaconControlColor;

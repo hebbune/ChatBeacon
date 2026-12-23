@@ -172,6 +172,13 @@ internal sealed class BeaconSocial
 
     public int Flags(Message m) => Sender(m.SenderSource) is { } id && id != snapshot.Self ? snapshot.Flags.GetValueOrDefault(id) : 0;
     public bool IsMention(Message m) => SocialType(m.Code.Type) && m.Code.Type != ChatType.TellOutgoing && m.Code.Source != XivChatRelationKind.LocalPlayer && Sender(m.SenderSource) is { } id && id != snapshot.Self && Mention(m.ContentSource.TextValue, Plugin.Config, snapshot.Self.Name);
+    public bool HighlightMention(Message m) => !PlayerUtil.ScreenshotMode && Plugin.Config.BeaconMentions && Plugin.Config.BeaconMentionHighlight && IsMention(m);
+    public static Vector4 MentionTint(Configuration c) => c.BeaconMentionColor with { W = float.IsFinite(c.BeaconMentionHighlightOpacity) ? Math.Clamp(c.BeaconMentionHighlightOpacity, 0f, .4f) : .14f };
+    public static void DrawMentionAccent(ImDrawListPtr draw, Vector2 min, Vector2 max, Configuration c)
+    {
+        if (!c.BeaconMentionAccentBar || max.Y <= min.Y || max.X <= min.X) return;
+        draw.AddRectFilled(min, new Vector2(MathF.Min(min.X + 2f, max.X), max.Y), ColourUtil.Vector4ToAbgr(c.BeaconMentionColor), 1f);
+    }
     public void DrawTags(Message m, PayloadHandler handler, ChunkHandler chunks, float width)
     {
         if (PlayerUtil.ScreenshotMode || !SocialType(m.Code.Type)) return;
@@ -185,7 +192,13 @@ internal sealed class BeaconSocial
             if ((flags & 2) != 0) Tag(c.BeaconPlayerSyncSymbol, c.BeaconPlayerSyncColor);
             if ((flags & 4) != 0) Tag(c.BeaconSnowcloakSymbol, c.BeaconSnowcloakColor);
         }
-        if (c.BeaconMentions && IsMention(m)) Tag("@ ", c.BeaconMentionColor);
+        if (c.BeaconMentions && IsMention(m))
+        {
+            var pos = ImGui.GetCursorScreenPos();
+            var size = ImGui.CalcTextSize("@");
+            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + size, ColourUtil.Vector4ToAbgr(c.BeaconMentionColor with { W = .22f }), 2f);
+            Tag("@", c.BeaconMentionColor);
+        }
     }
     public void Play(Configuration c, int kind, bool test = false, BeaconSoundChoice? choice = null)
     {

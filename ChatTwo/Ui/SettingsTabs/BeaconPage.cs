@@ -405,6 +405,13 @@ internal sealed class BeaconPage(Configuration c, Plugin plugin, int page) : ISe
             ImGuiUtil.HelpText("Adds an @ marker to messages matching your character name or the nicknames below.");
             ImGui.InputTextWithHint("Nicknames", "Comma-separated words or names", ref c.BeaconKeywords, 256);
             ImGui.ColorEdit4("Mention color", ref c.BeaconMentionColor);
+            ImGui.Checkbox("Highlight mentioned messages", ref c.BeaconMentionHighlight);
+            if (c.BeaconMentionHighlight)
+            {
+                ImGui.SliderFloat("Mention highlight opacity", ref c.BeaconMentionHighlightOpacity, 0f, .4f, "%.2f");
+                ImGui.Checkbox("Mention accent bar", ref c.BeaconMentionAccentBar);
+            }
+            ImGuiUtil.HelpText("Disable the highlight to keep only the @ marker. Screenshot mode hides mention highlights.");
             ImGui.TextWrapped("Matches your full character name or custom text, ignoring case. A match is not proof a message was directed at you.");
             ImGui.Spacing();
             ImGui.Separator();

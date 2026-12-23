@@ -1015,57 +1015,80 @@ public partial class ChatLog : Window, IChatWindow
                     message.IsVisible[tab.Identifier] = nowVisible;
                 }
 
-                if (tab.DisplayTimestamp)
+                bool mentionHighlight = Plugin.Social.HighlightMention(message);
+                var mentionStart = ImGui.GetCursorScreenPos();
+                var mentionWidth = ImGui.GetContentRegionAvail().X;
+                var mentionDraw = ImGui.GetWindowDrawList();
+                bool splitMention = mentionHighlight && !isTable;
+                if (splitMention) mentionDraw.ChannelsSplit(2);
+                try
                 {
-                    var localTime = message.Date.ToLocalTime();
-                    var timestamp = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.GetCultureInfo("de-DE"));
-                    if (isTable)
+                    if (splitMention) mentionDraw.ChannelsSetCurrent(1);
+                    if (mentionHighlight && isTable)
+                        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ColourUtil.Vector4ToAbgr(BeaconSocial.MentionTint(Plugin.Config)));
+                    if (tab.DisplayTimestamp)
                     {
-                        if (!Plugin.Config.HideSameTimestamps || timestamp != lastTimestamp)
+                        var localTime = message.Date.ToLocalTime();
+                        var timestamp = localTime.ToString("t", !Plugin.Config.Use24HourClock ? null : CultureInfo.GetCultureInfo("de-DE"));
+                        if (isTable)
                         {
-                            lastTimestamp = timestamp;
-                            ImGui.TextUnformatted(timestamp);
+                            if (!Plugin.Config.HideSameTimestamps || timestamp != lastTimestamp)
+                            {
+                                lastTimestamp = timestamp;
+                                ImGui.TextUnformatted(timestamp);
 
-                            // We use an IsItemHovered() check here instead of
-                            // just calling Tooltip() to avoid computing the
-                            // tooltip string for all visible items on every
-                            // frame.
-                            if (ImGui.IsItemHovered())
-                                ImGuiUtil.Tooltip(localTime.ToString("F"));
+                                // We use an IsItemHovered() check here instead of
+                                // just calling Tooltip() to avoid computing the
+                                // tooltip string for all visible items on every
+                                // frame.
+                                if (ImGui.IsItemHovered())
+                                    ImGuiUtil.Tooltip(localTime.ToString("F"));
+                            }
+                            else
+                            {
+                                // Avoids rendering issues caused by emojis in
+                                // message content.
+                                ImGui.TextUnformatted("");
+                            }
                         }
                         else
                         {
-                            // Avoids rendering issues caused by emojis in
-                            // message content.
-                            ImGui.TextUnformatted("");
+                            InputHandler.ChunkHandler.DrawChunk(new TextChunk(ChunkSource.None, null, $"[{timestamp}] ") { Foreground = 0xFFFFFFFF, Color = ColourUtil.RgbaToVector4(0xFFFFFFFF)});
+                            ImGui.SameLine();
                         }
                     }
-                    else
+
+                    if (isTable)
+                        ImGui.TableNextColumn();
+
+                    var lineWidth = ImGui.GetContentRegionAvail().X;
+                    if (message.Sender.Count > 0)
                     {
-                        InputHandler.ChunkHandler.DrawChunk(new TextChunk(ChunkSource.None, null, $"[{timestamp}] ") { Foreground = 0xFFFFFFFF, Color = ColourUtil.RgbaToVector4(0xFFFFFFFF)});
-                        ImGui.SameLine();
+                        Plugin.Social.DrawTags(message, handler, InputHandler.ChunkHandler, lineWidth);
+                        InputHandler.ChunkHandler.DrawChunks(BeaconMessenger.DisplaySender(Plugin, message), true, handler, lineWidth);
+                        if (!Plugin.Config.BeaconStacked || !message.Code.IsPlayerMessage())
+                            ImGui.SameLine();
+                    }
+
+                    // We need to draw something otherwise the item visibility check below won't work.
+                    if (message.Content.Count == 0)
+                        InputHandler.ChunkHandler.DrawChunks([new TextChunk(ChunkSource.Content, null, " ")], true, handler, lineWidth);
+                    else
+                        InputHandler.ChunkHandler.DrawChunks(message.Content, true, handler, lineWidth);
+
+                    message.IsVisible[tab.Identifier] = ImGui.IsItemVisible();
+                    if (mentionHighlight)
+                    {
+                        var end = new Vector2(mentionStart.X + mentionWidth, ImGui.GetCursorScreenPos().Y);
+                        if (splitMention)
+                        {
+                            mentionDraw.ChannelsSetCurrent(0);
+                            mentionDraw.AddRectFilled(mentionStart, end, ColourUtil.Vector4ToAbgr(BeaconSocial.MentionTint(Plugin.Config)), 2f);
+                        }
+                        BeaconSocial.DrawMentionAccent(mentionDraw, mentionStart, end, Plugin.Config);
                     }
                 }
-
-                if (isTable)
-                    ImGui.TableNextColumn();
-
-                var lineWidth = ImGui.GetContentRegionAvail().X;
-                if (message.Sender.Count > 0)
-                {
-                    Plugin.Social.DrawTags(message, handler, InputHandler.ChunkHandler, lineWidth);
-                    InputHandler.ChunkHandler.DrawChunks(BeaconMessenger.DisplaySender(Plugin, message), true, handler, lineWidth);
-                    if (!Plugin.Config.BeaconStacked || !message.Code.IsPlayerMessage())
-                        ImGui.SameLine();
-                }
-
-                // We need to draw something otherwise the item visibility check below won't work.
-                if (message.Content.Count == 0)
-                    InputHandler.ChunkHandler.DrawChunks([new TextChunk(ChunkSource.Content, null, " ")], true, handler, lineWidth);
-                else
-                    InputHandler.ChunkHandler.DrawChunks(message.Content, true, handler, lineWidth);
-
-                message.IsVisible[tab.Identifier] = ImGui.IsItemVisible();
+                finally { if (splitMention) mentionDraw.ChannelsMerge(); }
             }
         }
         catch (ApplicationException)
