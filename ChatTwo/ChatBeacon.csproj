@@ -17,7 +17,7 @@
         <PackageReference Include="SQLitePCLRaw.config.e_sqlite3" Version="3.0.5" />
         <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
         <PackageReference Include="morelinq" Version="4.4.0" />
-        <PackageReference Include="Pidgin" Version="3.3.0" />
+        <PackageReference Include="Pidgin" Version="3.5.1" />
         <PackageReference Include="SkiaSharp" Version="4.153.1" />
         <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.153.1" />
         <PackageReference Include="Watson.Lite" Version="6.3.9" />
