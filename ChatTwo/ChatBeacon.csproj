@@ -18,8 +18,8 @@
         <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
         <PackageReference Include="morelinq" Version="4.4.0" />
         <PackageReference Include="Pidgin" Version="3.3.0" />
-        <PackageReference Include="SkiaSharp" Version="4.153.1" />
-        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.153.1" />
+        <PackageReference Include="SkiaSharp" Version="4.159.0" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
         <PackageReference Include="Watson.Lite" Version="6.3.9" />
     </ItemGroup>
 
